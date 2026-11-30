@@ -1,0 +1,21 @@
+name: gate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: every rule is proven to fire
+        run: python tests/test_rules.py
+      - name: rule table matches the code
+        run: python tools/lt_check.py rules | diff - RULES.md
+      - name: shipped examples carry a valid stamp
+        run: for f in examples/*.md; do python tools/lt_check.py verify "$f"; done
+      - name: every skill has a name and a description
+        run: python tests/test_skills.py

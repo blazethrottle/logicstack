@@ -1,0 +1,17 @@
+{
+  "name": "logicstack",
+  "version": "0.1.0",
+  "description": "Structured reasoning for agent-written documents, with gates that fail the work when the structure is missing.",
+  "homepage": "https://github.com/blazethrottle/logicstack",
+  "repository": "https://github.com/blazethrottle/logicstack",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "reports",
+    "analysis",
+    "mece",
+    "review",
+    "gates",
+    "hooks"
+  ]
+}

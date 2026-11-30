@@ -1,0 +1,114 @@
+{
+  "questions": [
+    {
+      "text": "Should the team newsletter go out weekly or every two weeks?",
+      "type": "which"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "explain",
+  "conclusion": {
+    "text": "Start with a newsletter every two weeks.",
+    "choice": "biweekly",
+    "because": [
+      "sustain",
+      "quality"
+    ]
+  },
+  "options": [
+    {
+      "id": "weekly",
+      "name": "Weekly"
+    },
+    {
+      "id": "biweekly",
+      "name": "Every two weeks"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "sustain",
+      "name": "Can it be sustained",
+      "why": "There is one writer, so not missing an issue matters most"
+    },
+    {
+      "id": "reach",
+      "name": "Staying in touch",
+      "why": "Subscribers should hear from us often enough to remember us"
+    },
+    {
+      "id": "quality",
+      "name": "Quality per issue",
+      "why": "A run of thin issues drives unsubscribes"
+    }
+  ],
+  "matrix": {
+    "weekly": {
+      "sustain": "Low: one holiday week breaks the run",
+      "reach": "High: 4 issues a month",
+      "quality": "At risk: some weeks have too little material"
+    },
+    "biweekly": {
+      "sustain": "High: a slipped week can be recovered",
+      "reach": "Medium: 2 issues a month",
+      "quality": "Good: two weeks of material to choose from"
+    }
+  },
+  "groups": [
+    {
+      "title": "Where we are",
+      "basis": "facts vs. judgments: the facts",
+      "items": [
+        {
+          "text": "There are 800 subscribers",
+          "kind": "fact",
+          "source": "subscriber count in the mailing tool"
+        },
+        {
+          "text": "One person writes every issue",
+          "kind": "fact",
+          "source": "stated by the requester"
+        }
+      ]
+    },
+    {
+      "title": "Criteria and evaluation",
+      "basis": "facts vs. judgments: the judgments",
+      "items": [
+        {
+          "text": "Every two weeks wins on sustainability and quality",
+          "kind": "judgment",
+          "criterion": "sustain, quality"
+        },
+        {
+          "text": "Weekly wins only on staying in touch",
+          "kind": "judgment",
+          "criterion": "reach"
+        }
+      ]
+    },
+    {
+      "title": "How to run it",
+      "basis": "what follows from the conclusion",
+      "items": [
+        {
+          "text": "Send 6 issues over 3 months, on alternate Tuesdays",
+          "kind": "judgment",
+          "criterion": "sustain"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "Time-sensitive news reaches subscribers up to two weeks late"
+  ],
+  "if_not": "Starting weekly means the run breaks the first week the single writer is away",
+  "unverified": [
+    "Whether the content is mostly time-sensitive"
+  ],
+  "stamp": {
+    "sha256": "c2a22560300575fbbc76dfeebe41588b9f4d45be0dc2e53397b8082ef6264875",
+    "reviewed": false,
+    "rules": 23
+  }
+}
