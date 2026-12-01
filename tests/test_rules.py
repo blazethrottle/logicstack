@@ -49,6 +49,11 @@ SKELETON_MUTATIONS = {
 }
 CONCLUSION_LINE = "**Conclusion**: Start with a newsletter every two weeks. It wins on sustainability and quality." + NL
 TAKEAWAY_LINE = "Takeaway: weekly wins on one criterion only, staying in touch." + NL
+# Report-style Korean claims a change in polite, connective, adnominal and nominal forms, not only in the past tense.
+KO_CHANGE = ["매출이 증가합니다.", "비용이 감소합니다.", "증가한 매출이 이어진다.", "매출이 증가하고 있다.",
+             "응답 시간이 개선되어 만족도가 올랐다.", "응답 시간이 개선되어 만족도가 높다.", "이익이 증가함.", "비용이 감소해 여유가 생겼다.", "처리 속도가 향상됩니다.",
+             "매출 증가세가 이어진다.", "개선된 흐름이 보인다.", "시장이 확대됐다.", "오픈율이 떨어졌다.", "가격이 올랐다.",
+             "참석 가능한 날이 줄고 있다.", "비용을 절감했다.", "처리 시간이 단축되었다.", "응답 시간이 개선됩니다."]
 DOC_MUTATIONS = {
     "D1": [lambda d: d.replace(CONCLUSION_LINE, "") + NL + "Conclusion: Start with a newsletter every two weeks." + NL],
     "D2": [lambda d: d.replace("## How to run it", "## Next")],
@@ -61,7 +66,8 @@ DOC_MUTATIONS = {
            lambda d: d + NL + "Engagement increased after the v2 template." + NL,
            lambda d: d + NL + "The open rate dropped after the redesign." + NL,
            lambda d: d + NL + "Pages load faster." + NL,
-           lambda d: d + NL + "The open rate improved" + NL + "after the redesign." + NL],   # a hard-wrapped sentence is one sentence
+           lambda d: d + NL + "The open rate improved" + NL + "after the redesign." + NL,    # a hard-wrapped sentence is one sentence
+           *[lambda d, s=s: d + NL + s + NL for s in KO_CHANGE]],
     "D5": [lambda d: d + NL + "First, I read the data." + NL * 2 + "Then, I built the table." + NL * 2 + "Finally, I picked one." + NL,
            lambda d: d + NL + "First I read the data." + NL * 2 + "Then I built the table." + NL * 2 + "Next I picked one." + NL,
            lambda d: d + NL + "먼저 자료를 봤다." + NL * 2 + "그다음 표를 만들었다." + NL * 2 + "마지막으로 결론을 냈다." + NL],
@@ -86,7 +92,14 @@ MUST_PASS = {
            "We dropped the podcast idea because nobody owns it.",
            "The editor needs a faster review step before each issue.",
            "The open rate improved" + NL + "from 31% to 38% after the redesign.",
-           "The open rate improved" + NL + "after the redesign. <!-- lt-allow: D4 the export lost the numbers -->"],
+           "The open rate improved" + NL + "after the redesign. <!-- lt-allow: D4 the export lost the numbers -->",
+           # a goal, a condition or an action still to come is not a claim that something moved
+           "다음 분기에는 온보딩을 개선해야 한다.", "응답 시간을 개선하기 위해 담당자를 둔다.", "비용을 절감하고자 공급처를 바꾼다.",
+           "구독자가 증가하면 발송 도구를 바꾼다.", "처리 속도가 개선되어야 한다.", "개선할 점은 회의에서 정한다.",
+           "이번 분기에 배송 시간을 단축합니다.",
+           # a change word followed by a separate word that only starts like an ending
+           "비용 절감 한계는 재무팀이 정한다.", "개선 해법은 다음 회의에서 정한다.", "품질 개선 함께 검토한다.",
+           "매출 감소 세부 원인은 재무팀이 본다.", "가격 하락 위험은 낮다."],
     "D5": ["- 우선순위 1: 담당자 확정" + NL + "- 우선순위 2: 일정표 공유" + NL + "- 우선순위 3: 발송 도구 교체",
            "First issue goes out on 6 May." + NL * 2 + "Next issue covers pricing." + NL * 2 + "Then it moves to every two weeks."],
     "D8": ["The shorter trial cost about 11 points of import completion and the release a further 20." + NL * 2 + "- one" + NL + "- two",
