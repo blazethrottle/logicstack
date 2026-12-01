@@ -9,9 +9,10 @@ description: "Router for any work a person will read and act on: a report, a dec
 
 ## Non-negotiables
 
+- Work starts by confirming the purpose with the person through a card; nothing is written before that. Draft its four parts (why, for what, what to achieve, the end state) from the conversation, register them with `ENGINE purpose <doc>`, and ask the card that `ENGINE next <doc>` prints. The gates check whether the document serves that purpose; passing them is not the goal.
 - Do not start writing. Open a job, and let the engine say what comes next: `ENGINE next <doc>`, then `ENGINE check <doc>`, until the stamp.
 - The engine holds the order of the stages: intake, skeleton, draft, review, stamped. It refuses a step whose earlier step has not passed. When it refuses, do what its message says. Do not work around it.
-- Ask the person only for the inputs you cannot fill from the conversation or a document. Ask once, in one message, in their language. Record a guess as `assumed`.
+- Ask the person only for the inputs you cannot fill from the conversation or a document. Ask once, in one message, in their language. Record a guess for an input as `assumed`. The purpose is never assumed.
 - You do not review your own reasoning. The `logic-adversary` agent does, with nothing but the document and the skeleton.
 - When a gate fails, fix the document. Do not weaken the skeleton to match weak prose.
 - A document without a stamp is a draft, and you call it a draft.
@@ -38,7 +39,7 @@ A one-line answer, a typo fix, a lookup or a reply that stays in the chat needs 
 
 ## Reply
 
-Open with the question and the conclusion. Then paste the stamp line the engine printed: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs. List what is unverified. If a gate did not pass, say which one and why.
+Open with the question and the conclusion. Say against the confirmed purpose what the document now makes possible, and what still has to happen for the end state to be reached. Then paste the stamp line the engine printed: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs. List what is unverified. If a gate did not pass, say which one and why.
 
 ## The same correction arrives a second time
 

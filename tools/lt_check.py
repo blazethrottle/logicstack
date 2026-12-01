@@ -48,6 +48,7 @@ RULES = {
     "S12": ("type", "Unverified items are listed (an explicit empty list when there are none)"),
     "S13": ("type", "Every required input of the task is answered and carries its source (user, document or assumed)"),
     "S14": ("type", "A how-question lists the method: who does what by when"),
+    "S15": ("type", "The skeleton carries the purpose in four parts (why, for, achieve, state), equal to the purpose the person confirmed"),
     "T1": ("type", "The question type, the expected response and the form fit the task's spec"),
     "L1": ("lint", "A slide title states its point as a sentence, not a topic label such as 'Market overview'"),
     "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
@@ -65,9 +66,12 @@ RULES = {
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs"),
     "O1": ("gate", "The skeleton passes before the document has text, unless the job records that it adopted an existing one"),
+    "O2": ("gate", "The person confirmed the purpose on a card before the skeleton: no job passes intake without it"),
     "G1": ("gate", "Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped"),
 }
 STAMP_FORMAT = 2
+# The purpose of a job, in the four parts the person confirms. The skeleton carries them under "purpose".
+PURPOSE_PARTS = ("why", "for", "achieve", "state")
 
 # The word lists match whole words only (see as_word), so a term inside a longer word does not fire. A longer word that
 # starts with a vague term but is not vague goes in NOT_VAGUE.
@@ -229,9 +233,12 @@ def skeleton_shape(sk) -> str | None:
     problem = text(sk, ("expected_response", "form", "if_not"), "")
     if problem:
         return problem
-    for key in ("conclusion", "matrix"):
+    for key in ("conclusion", "matrix", "purpose"):
         if sk.get(key) is not None and not isinstance(sk[key], dict):
             return bad(key, sk[key], "an object {...}")
+    problem = text(sk.get("purpose") or {}, PURPOSE_PARTS, "purpose")
+    if problem:
+        return problem
     concl = sk.get("conclusion") or {}
     because = concl.get("because")
     problem = text(concl, ("text",), "conclusion", null_ok=False)
@@ -575,6 +582,31 @@ def sentences(lines) -> list[tuple[list[int], str]]:
     return out
 
 
+def vague_terms(text: str) -> list[str]:
+    """The vague terms (VAGUE) in a text, once each, in the order they appear."""
+    low = NOT_VAGUE_RE.sub(" ", text.lower())
+    return list(dict.fromkeys(m.group(0) for m in VAGUE_RE.finditer(low)))
+
+
+def flat(text) -> str:
+    """Text with its whitespace collapsed: how a purpose part is compared, word for word."""
+    return " ".join(str(text or "").split())
+
+
+def check_purpose(sk: dict, confirmed: dict | None) -> list[tuple[str, str]]:
+    """S15: the skeleton carries the purpose the person confirmed, all four parts, word for word (whitespace aside)."""
+    got = sk.get("purpose")
+    missing = [k for k in PURPOSE_PARTS if not isinstance(got, dict) or not flat(got.get(k))]
+    if missing:
+        return [("S15", "The skeleton needs a top-level purpose with four parts: why, for, achieve, state "
+                        f"(missing: {', '.join(missing)}). Copy the confirmed purpose that next prints.")]
+    differ = [k for k in PURPOSE_PARTS if confirmed and flat(got.get(k)) != flat(confirmed.get(k))]
+    if differ:
+        return [("S15", f"The skeleton's purpose differs from the purpose the person confirmed in: {', '.join(differ)}. Copy it word "
+                        "for word. A different purpose is a new proposal and a new card, not an edit of the skeleton.")]
+    return []
+
+
 def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     waived: dict[int, set[str]] = {}
@@ -607,7 +639,7 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
     seq_hits = []
     for n, l in prose:
         low = NOT_VAGUE_RE.sub(" ", l.lower()).strip()
-        for term in dict.fromkeys(m.group(0) for m in VAGUE_RE.finditer(low)):
+        for term in vague_terms(l):
             add("D3", n, f"Vague condition {term!r}. Replace it with a number or an observable condition.")
         if not low.startswith(("#", "|")) and SEQ_RE.match(re.sub(r"^[-*\d.\s)]+", "", low)):
             seq_hits.append(n)
@@ -669,14 +701,17 @@ RESOLVED_HOW = ("a reason in words: at least two words or 10 letters, such as wh
                 "true, 'x', 'ok' or 'n/a' closes nothing")
 
 
-def is_resolved(f: dict) -> bool:
-    """resolved closes a finding only as a real reason: at least two words, or 10 letters or digits. true, "", "x", "ok"
-    and "n/a" are not reasons."""
-    reason = f.get("resolved")
-    if not isinstance(reason, str):
+def real_text(text) -> bool:
+    """At least two words, or 10 letters or digits: true, "", "x", "ok" and "n/a" are not real text."""
+    if not isinstance(text, str):
         return False
-    words = [w for w in reason.split() if re.search(r"\w", w)]
-    return len(words) >= 2 or len(re.findall(r"\w", reason)) >= 10
+    words = [w for w in text.split() if re.search(r"\w", w)]
+    return len(words) >= 2 or len(re.findall(r"\w", text)) >= 10
+
+
+def is_resolved(f: dict) -> bool:
+    """resolved closes a finding only as a real reason (real_text)."""
+    return real_text(f.get("resolved"))
 
 
 def digest(doc: Path, sk: dict) -> str:

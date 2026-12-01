@@ -43,11 +43,11 @@ Takeaway: a job moves one stage at a time, and only `ENGINE check` moves it.
 
 | stage | the agent does | the gate passes when | if it fails |
 |---|---|---|---|
-| intake | `ENGINE start <task> <doc>` while the document has no text (`--adopt` for one that has), then `ENGINE answer` for each input | every required input has a value and a source (S13) | fill it from the conversation or a document, or ask the person |
-| skeleton | writes `<name>.logic.json` | no S rule fails, the question fits the task (T1), and the document is still empty unless the job adopted it (O1) | write no prose; settle the question, conclusion and criteria |
+| intake | `ENGINE start <task> <doc>` while the document has no text (`--adopt` for one that has), `ENGINE purpose` and the purpose card, then `ENGINE answer` for each input | the person confirmed the purpose on the card (O2), and every required input has a value and a source (S13) | register a proposal and ask its card; fill an input from the conversation or a document, or ask the person |
+| skeleton | writes `<name>.logic.json`, starting from the template `next` prints | no S rule fails, the purpose is the confirmed one word for word (S15), the question fits the task (T1), and the document is still empty unless the job adopted it (O1) | write no prose; settle the question, conclusion and criteria |
 | draft | writes `<name>.md` from the skeleton | no D rule fails | fix the line named in the failure; a justified exception gets a waiver with a reason on that line |
 | review | gets an independent review, runs `ENGINE review`, fixes or resolves, runs `ENGINE stamp` | this job recorded a review, no finding is open, at most two rounds per document across all its jobs (F1, F3) | fix each finding, or add a `resolved` reason in words; deleting a finding closes nothing |
-| stamped | reports the stamp line | `ENGINE verify` matches the current files and claims (G1) | after an edit, `ENGINE check` reopens the job at review |
+| stamped | reports against the purpose (what the document now makes possible, what still has to happen for the end state), then the stamp line | `ENGINE verify` matches the current files and claims, and the job holds the purpose the person confirmed (G1) | after an edit, `ENGINE check` reopens the job at review |
 
 `ENGINE drop <doc>` abandons a job in any stage and removes its stamp. The files stay as a draft, and the review rounds the job used still count.
 
@@ -59,15 +59,17 @@ The stamp is stored in the skeleton file and says what it can prove:
 - `review_rounds`: the review rounds this document has had, across all its jobs.
 - `skeleton_first: true` or `false`: true only when the skeleton passed before the document had text. It is false for an adopted document, when text appeared before the skeleton passed, and when an earlier job for the same document had text.
 - `assumed_inputs`: the inputs the agent guessed. Treat them as unverified.
+- `purpose: "card"` and `purpose_confirmed`: the person confirmed the purpose on a card, and when. The skeleton the hash covers carries that purpose.
 - `format: 2` and `engine: true`. The hash covers the document, the skeleton and every field of the stamp, so editing a claim voids it.
 
-The job file and the event log are checked against each other. Each `ENGINE review` logs how many findings it kept and a short hash of them. `ENGINE stamp` (F1) and `ENGINE verify` (G1) refuse when the job's review records do not match the reviews logged for the document since its last `start`, in number, kept count or hash. `verify` also refuses a stamped job with no review record or with inputs that fail intake, unless the stamp says `migrated: true`. When the log holds no `start` for the document (a fresh clone, a deleted log), there is nothing to compare, and the job file is checked alone.
+The job file and the event log are checked against each other. Each `ENGINE review` logs how many findings it kept and a short hash of them. `ENGINE stamp` (F1) and `ENGINE verify` (G1) refuse when the job's review records do not match the reviews logged for the document since its last `start`, in number, kept count or hash. `verify` also refuses a stamped job with no review record, with inputs that fail intake, or without the purpose the person confirmed (a confirmed purpose in the job, the stamp's `purpose: "card"` and its time, the same purpose in the skeleton, and a matching `purpose-confirmed` event), unless the stamp says `migrated: true`. `check` reopens such a job, and the Stop hook reports it. When the log holds no `start` for the document (a fresh clone, a deleted log), there is nothing to compare, and the job file is checked alone.
 
-A document stamped by the previous engine version needs `ENGINE migrate <doc>` once: its stamp has no `format` field, and `verify` refuses it. `migrate` rewrites the stamp, marks it `migrated: true` and logs the change. It does so only when the old stamp still matches the files, its claims match the job file, the job is stamped with a review record and inputs that pass intake, and the event log holds an ok `stamp` event for the document after its last `start`. Otherwise it refuses and says to start again with `ENGINE start <task> <doc> --adopt`.
+A document stamped by the previous engine version needs `ENGINE migrate <doc>` once: its stamp has no `format` field, and `verify` refuses it. `migrate` rewrites the stamp, marks it `migrated: true` and `purpose: "none (migrated)"` (no person confirmed a purpose for it) and logs the change. It does so only when the old stamp still matches the files, its claims match the job file, the job is stamped with a review record and inputs that pass intake, and the event log holds an ok `stamp` event for the document after its last `start`. Otherwise it refuses and says to start again with `ENGINE start <task> <doc> --adopt`.
 
 ### What the stamp does not prove
 
 - That a reviewer ran. Nothing attests the reviewer's run: an agent could write an empty review itself.
+- That the person read the purpose card. The hook checks that the card showed the registered purpose word for word and that the answer was the confirm label.
 - That nobody edited the files. The job file, the findings file and the event log are plain files that an agent with file access can edit. The cross-checks raise the cost of a false stamp from one edited file to two forged ones; they do not make it impossible.
 - That the engine computed the hash. The hash has no secret key, so anyone can recompute it.
 - That the review count is complete. Renaming the document or deleting the event log (it is not committed) starts a new history: the two-round limit and the cross-checks start again.
@@ -83,14 +85,15 @@ Takeaway: the further down the table, the harder to skip.
 | point | what enforces it | can it be skipped |
 |---|---|---|
 | deciding to open a job | the session-start note and the skill descriptions | yes, both are text |
+| the purpose | only the Claude Code card-answer hook records the person's confirmation; the engine refuses intake without it (O2) and a skeleton whose purpose differs (S15) | not through the engine; in a harness without the hook no job passes intake |
 | the order of the steps | the engine refuses a command the current stage does not accept | not through the engine; an agent that never opens a job is not in it |
 | before a write | Claude Code `PreToolUse` hook refuses a `Write`, `Edit` or `MultiEdit` of a markdown file in a deliverables folder that has no job, whose job was dropped, or whose skeleton has not passed | yes: outside the folders named in `.logicstack.json`, and by any other tool (a shell command, a connector, an artifact), which the hook never sees |
 | right after a write | Claude Code `PostToolUse` hook runs the document rules after a `Write`, `Edit` or `MultiEdit` of a document that has a skeleton | yes: by having no skeleton, or by writing with another tool |
-| at the end of a turn | Claude Code `Stop` hook, inside a project (the nearest folder with `.logicstack.json` or `.git`), blocks once while a job has no stamp (unless it waits in intake with no text yet, or was dropped), a skeleton has no valid engine stamp, or a markdown file in a deliverables folder has none, whatever wrote it | it blocks once, then shows the list to the person and lets the turn end, so a session cannot be trapped; it does not block while a subagent runs in the background; a document outside the deliverables folders with no job and no skeleton is not seen, nor is a copy sent to a connector, nor anything when the working directory is in no project |
+| at the end of a turn | Claude Code `Stop` hook, inside a project (the nearest folder with `.logicstack.json` or `.git`), blocks once while a job has no stamp (unless it waits in intake, for its purpose confirmation or its inputs, with no text yet, or was dropped), a skeleton has no valid engine stamp, or a markdown file in a deliverables folder has none, whatever wrote it | it blocks once, then shows the list to the person and lets the turn end, so a session cannot be trapped; it does not block while a subagent runs in the background; a document outside the deliverables folders with no job and no skeleton is not seen, nor is a copy sent to a connector, nor anything when the working directory is in no project |
 | on commit or merge | `ENGINE verify` in pre-commit or CI, which accepts only an engine stamp | not without changing the repository's settings |
 | the rules themselves | CI: every rule has a proving test, `RULES.md` matches the code, the skills match the specs | no |
 
-Harnesses without hooks rely on the first, second, sixth and seventh rows.
+Harnesses without Claude Code hooks cannot confirm a purpose, so they cannot run a job through the engine; they can still run `lt_check.py` on a skeleton and a document, and the last two rows.
 
 To require the gate in your own repository, add a CI step:
 
@@ -100,7 +103,7 @@ for f in reports/*.md; do python path/to/logicstack/tools/logicstack.py verify "
 
 ## 4. Measuring
 
-`ENGINE log <folder>` reads the event log the engine keeps in `<project>/.logicstack/log.jsonl` and prints, each with its denominator: jobs started (one per document; a restarted job counts once), jobs stamped, dropped and still open, intake answers by source, reviews, and gate failures by rule. The engine also counts each document's review rounds from this log, so keep it.
+`ENGINE log <folder>` reads the event log the engine keeps in `<project>/.logicstack/log.jsonl` and prints, each with its denominator: jobs started (one per document; a restarted job counts once), jobs stamped, dropped and still open, jobs waiting for a purpose confirmation, the purpose corrections the person made out of the purpose cards answered, intake answers by source, reviews, and gate failures by rule. The engine also counts each document's review rounds from this log, so keep it.
 
 The log holds only jobs. A request that never opened a job is not in it. To know how often the agent opens a job when it should, count the requests from the conversation history and compare.
 
@@ -119,7 +122,8 @@ A task is `specs/<task>/spec.json` (the inputs, the question types, the form) an
 
 ## 7. What a report says about the gates
 
-- The stamp line as the engine printed it: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs.
+- Against the confirmed purpose: what the document now makes possible, and what still has to happen for the end state to be reached.
+- The stamp line as the engine printed it: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs, `purpose=card`.
 - How many waivers the document carries, and their reasons.
 - Which findings were marked resolved without a change, and why.
 - What is unverified.

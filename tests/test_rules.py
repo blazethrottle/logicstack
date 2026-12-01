@@ -118,7 +118,8 @@ def shape_never_crashes():
     """Every field of a skeleton set to every wrong JSON type is either refused by the loader or checked: never a traceback."""
     base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
                                           "evidence": "x", "source": "y"}],
-                                 method=[{"who": "a", "what": "b", "by": "c"}]))
+                                 method=[{"who": "a", "what": "b", "by": "c"}],
+                                 purpose={"why": "w", "for": "f", "achieve": "a", "state": "s"}))
     spec = {"task": "decision", "question_types": ["which"], "responses": ["decide"], "form": "explain"}
     wrong = [None, 42, 1.5, True, "x", "", [], {}, ["x"], [{}], [None], {"a": 1}, [["x"]]]
 
@@ -139,6 +140,7 @@ def shape_never_crashes():
             try:
                 if lt.skeleton_shape(s) is None:
                     lt.check_skeleton(s), lt.check_doc(DOC, s), lt.check_slides(s), lt.check_storyline(DOC, s), lt.check_task(s, spec)
+                    lt.check_purpose(s, base["purpose"])
             except Exception as e:  # the point of the test: any exception here is the bug
                 bad.append(f"skeleton field {list(p)} = {w!r} crashed the checker: {e!r}")
                 break
@@ -297,7 +299,7 @@ def main():
         extra.add("L2")
     if "L3" in {r for r, _ in lt.check_storyline(f"1. {titles[1]}" + NL + f"2. {titles[0]}" + NL, deck)}:
         extra.add("L3")
-    engine_proven, engine_bad = test_engine.run()   # S13, T1, O1, F2 fire only through the engine's stages
+    engine_proven, engine_bad = test_engine.run()   # S13, S15, T1, O1, O2, F2 fire only through the engine's stages
     bad += engine_bad
     proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | extra | engine_proven
     for rule in lt.RULES:

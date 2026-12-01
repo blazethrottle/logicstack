@@ -10,17 +10,25 @@ disable-model-invocation: true
 
 A deliverable is done when `ENGINE verify <doc>` passes. Not before.
 
+## The purpose comes first
+
+Every job is driven by its purpose, in four parts: `why` (why this work is being done), `for` (whom or what it serves), `achieve` (what the person wants to achieve through it) and `state` (the end state, observable: someone could look and say yes or no). Draft them from the conversation and register them: `ENGINE purpose <doc> --why="..." --for="..." --achieve="..." --state="..."`. Each part needs real text, and `state` may not use a vague term. A proposal is not a confirmation.
+
+`ENGINE next <doc>` then prints the card. Ask it with AskUserQuestion, as it is: the header `purpose`, the four parts word for word, and the two labels (`맞다` / `다르다` for a Korean proposal, `Correct` / `Not quite` otherwise). Only the person's answer, recorded by the card-answer hook, confirms the purpose; no command does. Any other answer is kept as a correction: register a new proposal that takes it in, and ask again. A card that does not show the registered parts confirms nothing, and with two jobs waiting for a confirmation nothing is recorded: ask about one job at a time.
+
+Until the purpose is confirmed, `ENGINE answer` is refused and nothing is written. Registering a new proposal later clears the confirmation and moves the job back to intake. The gates check whether the document serves the purpose; passing them is not the goal.
+
 ## Stages
 
 Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forward only when the gate passes.
 
 | stage | you do | the gate |
 |---|---|---|
-| intake | `ENGINE answer <doc> <id> --source user\|document\|assumed --value="..."` for each input of the task | every required input is answered and has a source |
-| skeleton | write `<name>.logic.json`; write no prose | the S rules, the task's fit, and the document is still empty |
+| intake | register the purpose and ask its card; then `ENGINE answer <doc> <id> --source user\|document\|assumed --value="..."` for each input of the task | the person confirmed the purpose (O2); every required input is answered and has a source |
+| skeleton | write `<name>.logic.json` with the confirmed purpose; write no prose | the S rules, the purpose word for word (S15), the task's fit, and the document is still empty |
 | draft | write `<name>.md` from the skeleton | the D rules |
 | review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | a review recorded in this job, no open finding, at most two rounds for the document across all its jobs |
-| stamped | report the stamp line | any edit to the document, the skeleton or the stamp voids it; `ENGINE check <doc>` reopens the job |
+| stamped | report against the purpose: what the document now makes possible, what still has to happen for the end state; then the stamp line | any edit to the document, the skeleton or the stamp voids it; `ENGINE check <doc>` reopens the job |
 
 `ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE tasks` lists the tasks. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job and removes its stamp: the files stay, the hooks stop asking for a stamp, the review rounds it used still count, and writing the document again inside a deliverables folder needs a new job. `ENGINE migrate <doc>` rewrites, once, a stamp from an earlier engine version that `ENGINE verify` refuses as old.
 
@@ -30,7 +38,7 @@ Takeaway: the engine writes the job file; you write the other two.
 
 | file | holds | written by |
 |---|---|---|
-| `report.job.json` | task, stage, intake answers, each review round with the findings it kept, and the text the review was handed out for | the engine |
+| `report.job.json` | task, stage, the purpose (proposal, confirmation, corrections), intake answers, each review round with the findings it kept, and the text the review was handed out for | the engine and, for the purpose confirmation, the card-answer hook |
 | `report.logic.json` | the reasoning skeleton, and the stamp | you; the engine adds the stamp |
 | `report.findings.json` | the reviewer's JSON array, and your `resolved` reasons | you, from the reviewer's output |
 
@@ -38,6 +46,7 @@ Takeaway: the engine writes the job file; you write the other two.
 
 ```json
 {
+  "purpose": {"why": "…", "for": "…", "achieve": "…", "state": "…"},
   "questions": [{"text": "…?", "type": "status|whether|which|how|what"}],
   "expected_response": "understand|feedback|decide|act",
   "form": "parallel|explain",
@@ -57,7 +66,7 @@ Takeaway: the engine writes the job file; you write the other two.
 }
 ```
 
-`stance` is for a whether-question. `choice`, `options`, `criteria`, `matrix` and `because` are for the explain form. `method` is for a how-question. `slides` is for the `slides` task. A complete example for each task is in `<plugin>/examples/`.
+`purpose` is the purpose the person confirmed, word for word: the template `ENGINE next <doc>` prints has it filled in. `stance` is for a whether-question. `choice`, `options`, `criteria`, `matrix` and `because` are for the explain form. `method` is for a how-question. `slides` is for the `slides` task. A complete example for each task is in `<plugin>/examples/`.
 
 ## The review
 
@@ -84,4 +93,6 @@ An exception goes on the offending line with its reason: `<!-- lt-allow: D4 quot
 
 ## Without hooks
 
-In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job or whose job was dropped, run the document rules after every write, and block the end of the turn once while a job, a skeleton or a markdown file in a deliverables folder has no engine stamp (a job that waits for the person's answers before its document has text, or was dropped, does not block). A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. The write hooks see only Write, Edit and MultiEdit: write the deliverable as the local file with those tools, and send a connector or an artifact only text the engine has stamped. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.
+In Claude Code the plugin's hooks tell the agent about the engine when a session starts, record the person's answer to the purpose card, refuse a write into a deliverables folder that has no job, whose job was dropped or whose purpose is not confirmed, run the document rules after every write, and block the end of the turn once while a job, a skeleton or a markdown file in a deliverables folder has no engine stamp (a job that waits for the person's purpose confirmation or answers before its document has text, or was dropped, does not block). A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. The write hooks see only Write, Edit and MultiEdit: write the deliverable as the local file with those tools, and send a connector or an artifact only text the engine has stamped.
+
+In a harness without Claude Code hooks nothing can record that the person confirmed the purpose, so no job passes intake there and the engine cannot run a job to a stamp. There is no fallback. `python <plugin>/tools/lt_check.py` still checks a skeleton and a document.

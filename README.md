@@ -8,7 +8,8 @@ Agents write fluent documents that bury the answer, recommend without criteria, 
 
 - One **task** per kind of business deliverable: a report, a decision request, a strategy, a work plan, a market analysis, a research brief, a slide storyline. Each task is a small spec file.
 - The **engine** opens a job for a document and keeps its stage in a file: intake, skeleton, draft, review, stamped. It refuses a step whose earlier step has not passed.
-- The engine first lists what the work needs from the person. The agent fills what it can from the conversation and asks only for the rest.
+- Every job is driven by its **purpose**: why the work is done, what it is for, what the person wants to achieve, and the end state that must be reached. The agent drafts the four parts from the conversation; the purpose counts only when the person confirms it on a card. Nothing else moves before that. The gates then check whether the document serves this purpose; passing them is not the goal.
+- The engine then lists what the work needs from the person. The agent fills what it can from the conversation and asks only for the rest.
 - The agent writes a **skeleton** before any prose: the question, the conclusion, the groups of grounds, and for a choice the full option x criterion grid. A script rejects a skeleton with holes in it.
 - The document is checked against the skeleton: conclusion first, one heading per group, numbers on every claimed change, no vague conditions, no work log.
 - An **independent agent** that did not write the document tries to break its reasoning. A finding survives only if it quotes the document exactly.
@@ -26,7 +27,7 @@ Claude Code:
 
 Or try it without installing: `claude --plugin-dir /path/to/logicstack`.
 
-Cursor and other harnesses: keep the whole logicstack folder in one place and link its `skills/` into the folder your harness reads. Every skill runs the engine in `tools/` and reads `specs/` two folders above itself, so a skill moved out of the folder cannot find them. See [docs/harness.md](docs/harness.md). There are no hooks outside Claude Code. The engine still refuses out-of-order steps there, because the order lives in the engine and not in a hook.
+Cursor and other harnesses: keep the whole logicstack folder in one place and link its `skills/` into the folder your harness reads. Every skill runs the engine in `tools/` and reads `specs/` two folders above itself, so a skill moved out of the folder cannot find them. See [docs/harness.md](docs/harness.md). There are no hooks outside Claude Code, and only the Claude Code card-answer hook can record that the person confirmed a purpose. Without it no job passes intake, so other harnesses cannot run a job through the engine. They can still check a skeleton and a document with `tools/lt_check.py`.
 
 Requires Python 3.9 or later on the PATH as `python3`, `python` or `py -3`. No packages. On Windows the Claude Code hooks run under Git Bash, so install Git for Windows.
 
@@ -58,7 +59,9 @@ The task skills are generated from `specs/<task>/`, which the engine also reads.
 python tools/logicstack.py tasks                               # the tasks and what each is for
 python tools/logicstack.py start decision reports/pricing.md   # open a job; the document must have no text yet
 python tools/logicstack.py start report reports/q3.md --adopt  # open a job for a document that already has text
-python tools/logicstack.py next reports/pricing.md             # what the current stage needs
+python tools/logicstack.py purpose reports/pricing.md --why="..." --for="..." --achieve="..." --state="..."
+                                                               # register the purpose; the person confirms it on a card
+python tools/logicstack.py next reports/pricing.md             # what the current stage needs; first, the purpose card
 python tools/logicstack.py answer reports/pricing.md decider --source user --value="Head of sales"
 python tools/logicstack.py check reports/pricing.md            # run the stage's gate; on pass, move on
 python tools/logicstack.py review reports/pricing.md           # record the independent review
@@ -80,6 +83,7 @@ Takeaway: the higher the row, the harder it is to skip.
 
 | level | enforced by | catches |
 |---|---|---|
+| purpose | the purpose card, rules O2 and S15 | work toward a goal the person never confirmed, a skeleton that drifts from the confirmed purpose |
 | order | the engine's stages | prose before the skeleton, a stamp before a review, a step taken out of turn |
 | inputs | the task spec, rule S13 | starting without knowing who decides, by when, or what is fixed |
 | type | the skeleton rules | a conclusion that does not answer the question, one-option "choices", judgments without criteria, a plan with no owner or date, no stated risk |
@@ -89,6 +93,8 @@ Takeaway: the higher the row, the harder it is to skip.
 
 Known limits:
 
+- Only the person confirms a purpose, by answering the card in Claude Code, and only the card-answer hook records it. A harness without Claude Code hooks cannot confirm a purpose, so it cannot run a job through the engine. There is no fallback.
+- The hook checks that the card showed the registered purpose word for word and that the answer was the confirm label. It cannot see whether the person read it.
 - Whether the agent opens a job at all still rests on text: the session-start note and the skill descriptions. A document written outside a deliverables folder with no job is not seen by anything.
 - The write hooks see only `Write`, `Edit` and `MultiEdit`. A file written by a shell command is caught only at the end of the turn, and only inside a deliverables folder. A write through a connector or an artifact leaves no local file, so no hook sees it, and the stamp does not cover that copy.
 - The engine records that the skeleton passed before the document was registered. It cannot see prose drafted somewhere else first.
@@ -96,7 +102,7 @@ Known limits:
 - The engine refuses findings for a text that changed after it handed out the review. Running `next` after an edit hands out the new text, so findings about the old text can then be recorded against it.
 - A review of a text that keeps changing does not converge. The engine takes at most two review rounds per document, counted across its jobs in the event log, so dropping or restarting a job does not reset them while the log is kept. Renaming the document or deleting the log (it is not committed) starts the count again. A job with no review of its own cannot be stamped, so a document whose two rounds were used by an earlier job stays a draft. The stamp records `reviewed: before-edit` when the document or the skeleton changed after the last review.
 - The job file, the findings file and the event log are plain files that an agent with file access can edit, and the stamp's hash has no secret key. `stamp` and `verify` check the job's reviews against the log, so a false stamp takes two forged files instead of one edit; that makes it harder, not impossible. In a folder without job files (for example a repository that does not commit them), a stamp computed by hand passes `verify`.
-- A document stamped by the previous engine version needs `logicstack.py migrate` once before `verify` accepts it.
+- A document stamped by the previous engine version needs `logicstack.py migrate` once before `verify` accepts it. The migrated stamp says `purpose: "none (migrated)"`: no person confirmed a purpose for it. A stamp from before the purpose step that was not migrated does not count; open the job again.
 - The `Stop` hook looks at the whole project, so it also reports another session's unstamped job in the same repository.
 - The deck task stamps the storyline document. It does not check a slide file: many decks keep titles in plain text boxes, where a script cannot tell which text is the title.
 - The word lists cover English and Korean, and they lean towards missing a case rather than blocking correct prose. D4 accepts any number as the amount of a change, so a date or a year satisfies it.

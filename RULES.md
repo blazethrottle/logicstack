@@ -14,6 +14,7 @@
 | S12 | type | Unverified items are listed (an explicit empty list when there are none) |
 | S13 | type | Every required input of the task is answered and carries its source (user, document or assumed) |
 | S14 | type | A how-question lists the method: who does what by when |
+| S15 | type | The skeleton carries the purpose in four parts (why, for, achieve, state), equal to the purpose the person confirmed |
 | T1 | type | The question type, the expected response and the form fit the task's spec |
 | L1 | lint | A slide title states its point as a sentence, not a topic label such as 'Market overview' |
 | L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
@@ -31,4 +32,5 @@
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
 | F3 | gate | A document takes at most two review rounds, counted across all its jobs |
 | O1 | gate | The skeleton passes before the document has text, unless the job records that it adopted an existing one |
+| O2 | gate | The person confirmed the purpose on a card before the skeleton: no job passes intake without it |
 | G1 | gate | Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped |

@@ -18,13 +18,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "hooks"))
+import gate  # noqa: E402
 import gen_skills  # noqa: E402
 import logicstack as ls  # noqa: E402
 import lt_check as lt  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
+# The purpose a person confirms for the fixture's newsletter decision. The skeleton carries it (S15).
+PURPOSE = {"why": "One editor writes every issue and cannot keep a weekly rhythm going",
+           "for": "the 800 subscribers and the editor who writes for them",
+           "achieve": "a publishing rhythm the editor can keep for a whole year",
+           "state": "one rhythm is agreed and the date of the first issue is on the team calendar"}
 SK = json.loads((FIXTURES / "newsletter.logic.json").read_text(encoding="utf-8"))
 SK.pop("stamp", None)
+SK = {"purpose": dict(PURPOSE), **SK}
 DOC = (FIXTURES / "newsletter.md").read_text(encoding="utf-8")
 INPUTS = ["decider", "deadline", "constraints", "options"]
 QUOTE = "There are 800 subscribers"
@@ -57,9 +65,60 @@ def answer_all(doc: Path, source="user") -> None:
         assert call("answer", doc, i, "--source", source, "--value", "x")[0] == 0
 
 
+def register(doc: Path, purpose=None, **parts) -> tuple[int, str]:
+    """Register a purpose proposal the way the agent does: the engine's purpose command."""
+    parts = {**(purpose or PURPOSE), **parts}
+    return call("purpose", doc, *[f"--{k}={v}" for k, v in parts.items()])
+
+
+def card_answer(cwd: Path, questions: list, answers: dict) -> str:
+    """Pipe an AskUserQuestion result into the card-answer hook, in the shape Claude Code records it, and return the
+    note the hook gives the agent."""
+    payload = {"cwd": str(cwd), "tool_name": "AskUserQuestion", "tool_input": {"questions": questions},
+               "tool_response": {"questions": questions, "answers": answers}}
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        gate.card_answer(payload)
+    text = out.getvalue().strip()
+    return json.loads(text)["hookSpecificOutput"]["additionalContext"] if text else ""
+
+
+def printed_card(doc: Path) -> dict:
+    """The card `next` prints for the registered proposal: the JSON object between the lines that open and close it."""
+    out = call("next", doc)[1]
+    start = out.find('{\n "header"')
+    end = out.find("\n}", start)
+    return json.loads(out[start:end + 2]) if start >= 0 and end > start else {}
+
+
+def ask_purpose(doc: Path, answer: str | None = None, question: str | None = None, extra=()) -> str:
+    """The person answers the purpose card `next` printed (by default with its first option, the confirm label)."""
+    card = printed_card(doc)
+    if question is not None:
+        card["question"] = question
+    answers = {card["question"]: answer if answer is not None else card["options"][0]["label"]}
+    answers.update({q["question"]: a for q, a in extra})
+    return card_answer(ls.project_root(doc.resolve().parent), [card, *[q for q, _ in extra]], answers)
+
+
+def confirm(doc: Path, purpose=None) -> None:
+    """Register the purpose and let the person confirm it on the card: the only way a job passes intake."""
+    code, out = register(doc, purpose)
+    assert code == 0, out
+    note = ask_purpose(doc)
+    assert "confirmed" in note and ls.confirmed(ls.read_job(doc.with_suffix(".job.json"))), note
+
+
+def begin(doc: Path, *flags, task="decision") -> None:
+    """Open a job and have its purpose confirmed."""
+    code, out = call("start", task, doc, *flags)
+    assert code == 0, out
+    confirm(doc)
+
+
 def to_review(doc: Path) -> None:
     """Drive a fresh job to the review stage the only way the engine allows."""
-    assert call("start", "decision", doc)[0] == 0
+    begin(doc)
     answer_all(doc)
     assert call("check", doc)[0] == 0
     write_skeleton(doc)
@@ -142,6 +201,20 @@ def flow(proven: set, bad: list) -> None:
     code, out = call("next", doc)
     expect(code == 1 and "No job" in out, "next without a job was not refused")
     expect(call("start", "decision", doc)[0] == 0, "start failed")
+    # O2: nothing passes intake before the person confirmed the purpose, not even with every input known
+    code, out = call("check", doc)
+    expect(code == 1 and "O2" in out and "S13" not in out, f"intake did not stop at the purpose first: {out.strip()[-200:]}")
+    code, out = call("answer", doc, "decider", "--source", "user", "--value", "x")
+    expect(code == 1 and "purpose" in out and not ls.read_job(doc.with_suffix(".job.json"))["inputs"],
+           f"answer recorded an input before the purpose was confirmed: {out.strip()[-200:]}")
+    code, out = register(doc)
+    expect(code == 0, f"a purpose with four real parts was not registered: {out.strip()[-200:]}")
+    code, out = call("check", doc)
+    if code == 1 and "O2" in out:
+        proven.add("O2")
+    else:
+        bad.append(f"O2: a registered proposal passed intake without the person's card: exit {code}")
+    expect("confirmed" in ask_purpose(doc), "the person's card did not confirm the registered purpose")
     code, out = call("check", doc)
     expect(code == 1 and "S13" in out, "intake passed with no answers")
     if code == 1 and "S13" in out:
@@ -155,7 +228,19 @@ def flow(proven: set, bad: list) -> None:
     if code == 1 and "O1" in out:
         proven.add("O1")
     doc.write_text("", encoding="utf-8")
-    expect(call("check", doc)[0] == 0, "skeleton stage did not pass")
+    # S15: the skeleton carries the confirmed purpose, all four parts, word for word
+    for label, purpose in (("no purpose", None), ("three parts", {k: v for k, v in PURPOSE.items() if k != "state"}),
+                           ("a different end state", {**PURPOSE, "state": "the editor feels better about the newsletter"})):
+        write_skeleton(doc, {k: v for k, v in SK.items() if k != "purpose"} if purpose is None else {**SK, "purpose": purpose})
+        code, out = call("check", doc)
+        if code == 1 and "S15" in out:
+            proven.add("S15")
+        else:
+            proven.discard("S15")
+            bad.append(f"S15: a skeleton with {label} passed: exit {code}")
+            break
+    write_skeleton(doc, {**SK, "purpose": {k: "  " + v.replace(" ", "\n ") for k, v in PURPOSE.items()}})
+    expect(call("check", doc)[0] == 0, "skeleton stage did not pass with the confirmed purpose, written across lines")
     code, out = call("check", doc)
     expect(code == 1 and "empty" in out, "draft passed with an empty document")
     doc.write_text(DOC, encoding="utf-8")
@@ -202,7 +287,7 @@ def flow(proven: set, bad: list) -> None:
 
     # T1: the wrong task for the question
     doc3 = t / "c.md"
-    call("start", "decision", doc3)
+    begin(doc3)
     answer_all(doc3, "assumed")
     call("check", doc3)
     wrong = json.loads(json.dumps(SK))
@@ -218,6 +303,9 @@ def flow(proven: set, bad: list) -> None:
     doc4.write_text(DOC, encoding="utf-8")
     expect(call("start", "decision", doc4)[0] == 1, "start accepted an existing document without --adopt")
     expect(call("start", "decision", doc4, "--adopt")[0] == 0, "--adopt was refused")
+    code, out = call("check", doc4)
+    expect(code == 1 and "O2" in out, "an adopted job passed intake without a confirmed purpose")
+    confirm(doc4)
     answer_all(doc4, "assumed")
     call("check", doc4); write_skeleton(doc4); call("check", doc4); call("check", doc4)
     doc4.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
@@ -234,7 +322,9 @@ def flow(proven: set, bad: list) -> None:
             doc5.write_text(DOC, encoding="utf-8")
             write_skeleton(doc5)
             ls.save_job(doc5, {"task": "decision", "stage": stage, "adopted": False, "reviews": [],
-                               "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}})
+                               "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS},
+                               "purpose": {"proposal": None, "confirmed": {**PURPOSE, "at": "2026-01-01T00:00:00", "by": "card"},
+                                           "corrections": []}})
             doc5.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
             args = [cmd, doc5] + (["decider", "--source", "user", "--value", "y"] if cmd == "answer" else [])
             code, out = call(*args)
@@ -261,7 +351,8 @@ def flow(proven: set, bad: list) -> None:
 
     # a value the file cannot hold must not destroy the job that was already saved
     doc7 = t / "broken-write.md"
-    assert call("start", "decision", doc7)[0] == 0 and call("answer", doc7, "decider", "--source", "user", "--value", "the lead")[0] == 0
+    begin(doc7)
+    assert call("answer", doc7, "decider", "--source", "user", "--value", "the lead")[0] == 0
     try:
         call("answer", doc7, "deadline", "--source", "user", "--value", "Fri" + chr(0xDCEC))
     except UnicodeEncodeError:
@@ -432,6 +523,7 @@ def rounds_hold_across_restarts(c: Case) -> None:
     text = d.read_text(encoding="utf-8")
     d.unlink()
     c.expect(call("start", "decision", d)[0] == 0, "restart after a drop failed")
+    confirm(d)
     answer_all(d)
     call("check", d)
     call("check", d)
@@ -453,6 +545,7 @@ def rounds_hold_across_restarts(c: Case) -> None:
     d.unlink()
     code, out = call("start", "decision", d)
     c.expect(code == 0 and "skeleton_first: false" in out, "a restart of a document that had text does not say it is not skeleton-first")
+    confirm(d)
     answer_all(d)
     call("check", d)
     call("check", d)
@@ -497,7 +590,7 @@ def malformed_input_is_refused(c: Case) -> None:
                         ("true as the questions", json.dumps({**SK, "questions": True})),
                         ("a null group title", json.dumps({**SK, "groups": [{**g, "title": None} for g in SK["groups"]]}))):
         d = t / f"skeleton-{len(cases)}.md"
-        call("start", "decision", d)
+        begin(d)
         answer_all(d)
         call("check", d)
         d.with_suffix(".logic.json").write_text(body, encoding="utf-8")
@@ -516,7 +609,7 @@ def malformed_input_is_refused(c: Case) -> None:
     d.with_suffix(".job.json").write_bytes(json.dumps({"task": "decision"}).encode("utf-16"))
     cases.append(("status with a job file that is not UTF-8", d.with_suffix(".job.json").name, ("status", d.parent)))
     d = t / "answer.md"
-    call("start", "decision", d)
+    begin(d)
     cases.append(("answer with a value that is not text", "decider", ("answer", d, "decider", "--source", "user", "--value", "Fri" + chr(0xDCEC))))
     for label, name, argv in cases:
         code, out = clean(*argv)
@@ -540,7 +633,7 @@ def log_counts_each_job_once(c: Case) -> None:
     # Where the file system ignores case, Plan.md and plan.md are one document and one job.
     if os.path.normcase("A") == "a":
         t = c.new()
-        call("start", "decision", t / "Plan.md")
+        begin(t / "Plan.md")
         d = t / "plan.md"
         answer_all(d)
         call("check", d)
@@ -556,10 +649,17 @@ def log_counts_each_job_once(c: Case) -> None:
 
 def printed_commands_survive_a_space(c: Case) -> None:
     d = c.new() / "my docs" / "plan.md"
-    line = next((l for l in call("start", "decision", d)[1].splitlines() if l.startswith("Then: ")), "Then: ")[len("Then: "):]
-    argv = shlex.split(line)
-    c.expect(len(argv) == 4 and runs_this_python(argv[0]) and Path(argv[1]).name == "logicstack.py" and argv[2] == "check"
-             and Path(argv[3]) == d and call(*argv[2:])[0] == 1, f"the printed next command does not survive a space in the path: {argv}")
+    # The printed purpose template runs when pasted, also for a part that starts with '-'.
+    line = next((l for l in call("start", "decision", d)[1].splitlines() if l.startswith("Register it: ")), "")
+    pasted = line[len("Register it: "):]
+    for k, v in PURPOSE.items():
+        pasted = pasted.replace(f'--{k}="..."', f'--{k}="{"-" + v if k == "why" else v}"')
+    argv = shlex.split(pasted) if pasted else ["", "", ""]
+    c.expect(len(argv) == 8 and runs_this_python(argv[0]) and Path(argv[1]).name == "logicstack.py" and argv[2] == "purpose"
+             and Path(argv[3]) == d and call(*argv[2:])[0] == 0
+             and (ls.proposal(ls.read_job(d.with_suffix(".job.json"))) or {}).get("why") == "-" + PURPOSE["why"],
+             f"the printed purpose command does not survive a space in the path or a part that starts with '-': {argv}")
+    ask_purpose(d)
     # The printed answer template runs when pasted, also for a value that starts with '-'.
     line = next((l for l in call("next", d)[1].splitlines() if l.startswith("Record each one: ")), "")
     pasted = line[len("Record each one: "):].replace("<id>", "decider").replace("user|document|assumed", "user").replace('"..."', '"-5%"')
@@ -573,7 +673,7 @@ def printed_commands_survive_a_space(c: Case) -> None:
     sk_path = d.with_suffix(".logic.json")
     out = call("check", d)[1]
     c.expect(ls.sh(sk_path) in out, f"the skeleton stage prints the skeleton path unquoted: {out[:200]!r}")
-    write_skeleton(d)
+    write_skeleton(d, {**SK, "purpose": {**PURPOSE, "why": "-" + PURPOSE["why"]}})
     out = call("check", d)[1]
     c.expect(f"Write {ls.sh(d)} from" in out, f"the draft stage prints the document path unquoted: {out[:200]!r}")
     d.write_text(DOC, encoding="utf-8")
@@ -604,6 +704,8 @@ def old_stamps_migrate_once(c: Case) -> None:
         sk_path, job_path = doc.with_suffix(".logic.json"), doc.with_suffix(".job.json")
         sk, job = json.loads(sk_path.read_text(encoding="utf-8")), json.loads(job_path.read_text(encoding="utf-8"))
         sk.pop("stamp")
+        sk.pop("purpose")       # the previous engine knew no purpose
+        job.pop("purpose")
         h = hashlib.sha256(doc.read_bytes().replace(b"\r\n", b"\n"))
         h.update(json.dumps(sk, ensure_ascii=False, sort_keys=True).encode())
         sk["stamp"] = {"sha256": h.hexdigest(), "task": "decision", "reviewed": "current", "review_rounds": 1,
@@ -621,8 +723,9 @@ def old_stamps_migrate_once(c: Case) -> None:
              "check reopened an old-format stamp that only needs a migration")
     code, out = call("migrate", d)
     s = stamp_of(d)
-    c.expect(code == 0 and call("verify", d)[0] == 0 and s.get("migrated") is True and s.get("reviewed") == "current",
-             f"migrate did not produce a current engine stamp: {out.strip()[-160:]}")
+    c.expect(code == 0 and call("verify", d)[0] == 0 and s.get("migrated") is True and s.get("reviewed") == "current"
+             and s.get("purpose") == "none (migrated)",
+             f"migrate did not produce a current engine stamp marked as having no purpose: {out.strip()[-160:]} {s}")
     log = t / ".logicstack" / "log.jsonl"
     c.expect(log.is_file() and any(json.loads(l).get("event") == "migrate" for l in log.read_text(encoding="utf-8").splitlines()),
              "migrate did not log a migrate event")
@@ -732,7 +835,9 @@ def job_file_agrees_with_the_log(c: Case) -> None:
     # T2b: a hand-computed engine stamp beside a hand-written stamped job with no inputs or no review
     for label, job in (("no inputs and no review", {"inputs": {}, "reviews": []}),
                        ("no review", {"inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}, "reviews": []}),
-                       ("no inputs", {"inputs": {}, "reviews": [{"round": 1, "target": "x", "findings": [], "dropped": 0}]})):
+                       ("no inputs", {"inputs": {}, "reviews": [{"round": 1, "target": "x", "findings": [], "dropped": 0}]}),
+                       ("no confirmed purpose", {"inputs": {i: {"value": "x", "source": "user"} for i in INPUTS},
+                                                 "reviews": [{"round": 1, "target": "x", "findings": [], "dropped": 0}]})):
         d = c.new() / "forged.md"
         d.write_text(DOC, encoding="utf-8")
         write_skeleton(d)
@@ -744,6 +849,142 @@ def job_file_agrees_with_the_log(c: Case) -> None:
         c.expect(code == 1 and "G1" in out, f"verify accepted a forged stamp beside a hand-written stamped job with {label}: {out.strip()[-200:]}")
         code, out = call("check", d)
         c.expect(code == 1, f"check accepted a forged stamp beside a hand-written stamped job with {label}: {out.strip()[-200:]}")
+
+
+def job_of(doc: Path) -> dict:
+    return ls.read_job(doc.with_suffix(".job.json"))
+
+
+def events(doc: Path, name: str) -> list[dict]:
+    return [r for r in ls.history(doc) if r["event"] == name]
+
+
+def purpose_comes_first(c: Case) -> None:
+    """P-1 to P-5, P-10, P-12: the person confirms the purpose on a card before anything else, and only the card-answer
+    hook records it."""
+    t = c.new()
+    d = t / "p.md"
+    call("start", "decision", d)
+    out = call("next", d)[1]
+    c.expect("Register it: " in out and "[decider]" not in out,
+             f"next showed more than the purpose step before the purpose was confirmed: {out[:300]!r}")
+    # P-2: four parts with real text, and an end state that is not vague
+    for label, parts in (("a missing part", {"state": None}), ("a blank part", {"for": "   "}), ("a one-word part", {"achieve": "x"}),
+                         ("a vague end state", {"state": "the rhythm is changed as needed after each issue"}),
+                         ("a vague Korean end state", {"state": "필요시 발행 주기를 바꾼다는 데 합의했다"})):
+        argv = ["purpose", d] + [f"--{k}={v}" for k, v in {**PURPOSE, **parts}.items() if v is not None]
+        code, out = call(*argv)
+        c.expect(code == 1 and not ls.proposal(job_of(d)), f"purpose accepted {label}: exit {code} {out.strip()[-160:]}")
+    # P-3: no command line confirms
+    c.expect(call("purpose", d, *[f"--{k}={v}" for k, v in PURPOSE.items()], "--confirmed")[0] == 2, "purpose took a confirming flag")
+    c.expect(not any(w.startswith("confirm") for w in re.findall(r"\{([a-z,]+)\}", call("--help")[1])[0].split(",")),
+             "the engine has a command that confirms")
+    register(d)
+    c.expect(call("answer", d, "purpose", "--source", "user", "--value", "Correct")[0] == 1 and not ls.confirmed(job_of(d)),
+             "answer confirmed a purpose from the command line")
+    c.expect(call("check", d)[0] == 1 and not ls.confirmed(job_of(d)), "a registered proposal counted as confirmed")
+    # the card next prints: header purpose, the four parts, the two English labels
+    card = printed_card(d)
+    c.expect(card.get("header") == "purpose" and [o["label"] for o in card.get("options", [])] == ["Correct", "Not quite"]
+             and all(v in card.get("question", "") for v in PURPOSE.values()) and card.get("multiSelect") is False,
+             f"next did not print the purpose card with the four parts and the two labels: {card}")
+    # a card that does not show the registered proposal records nothing, whatever the answer
+    for answer in ("Correct", "Not quite"):
+        note = ask_purpose(d, answer, question=card["question"].replace(PURPOSE["state"], "the newsletter is better"))
+        j = job_of(d)
+        c.expect("must show" in note and not ls.confirmed(j) and ls.proposal(j) and not j["purpose"]["corrections"],
+                 f"a card that did not show the registered purpose recorded {answer!r}: {note[-200:]}")
+    # whitespace inside the question does not matter; the words do
+    note = ask_purpose(d, "Not quite", question="  " + card["question"].replace(" ", "\n  "))
+    j = job_of(d)
+    c.expect(not ls.confirmed(j) and not ls.proposal(j) and [x["text"] for x in j["purpose"]["corrections"]] == ["Not quite"]
+             and "register a new proposal" in note.lower() and len(events(d, "purpose-corrected")) == 1,
+             f"the not-quite label was not kept as a correction, or the proposal was not cleared: {note[-200:]} {j.get('purpose')}")
+    # no proposal registered: nothing is recorded
+    note = card_answer(t, [card], {card["question"]: "Correct"})
+    c.expect("register" in note.lower() and not ls.confirmed(job_of(d)), f"a card with no registered proposal was recorded: {note[-200:]}")
+    # a typed answer is a correction too, and next shows the corrections to take in
+    register(d, state="the editor and the publisher both signed off one rhythm and the first issue date")
+    typed = "It is for the publisher, who pays for the newsletter"
+    ask_purpose(d, typed)
+    c.expect([x["text"] for x in job_of(d)["purpose"]["corrections"]] == ["Not quite", typed] and typed in call("next", d)[1],
+             "a typed answer was not kept as a correction, or next does not show it")
+    # two jobs with an unconfirmed proposal: nothing is recorded
+    other = t / "q.md"
+    call("start", "decision", other)
+    register(other)
+    register(d)
+    note = ask_purpose(d)
+    c.expect("one job at a time" in note and not ls.confirmed(job_of(d)) and not ls.confirmed(job_of(other)),
+             f"a card was recorded while two jobs waited for a purpose confirmation: {note[-200:]}")
+    call("drop", other)
+    # a card that mixes the purpose with an input: the purpose is confirmed, the input waits for its own card
+    decider = {"header": "decider", "question": "Who decides?", "multiSelect": False,
+               "options": [{"label": "A", "description": "a"}, {"label": "B", "description": "b"}]}
+    note = ask_purpose(d, extra=[(decider, "The editor")])
+    j = job_of(d)
+    c.expect(ls.confirmed(j) and j["purpose"]["confirmed"]["by"] == "card" and j["purpose"]["confirmed"]["at"]
+             and "decider" not in j["inputs"] and "decider" in note and len(events(d, "purpose-confirmed")) == 1,
+             f"the mixed card did not confirm the purpose and hold back the input: {note[-300:]} {j.get('inputs')}")
+    # P-8: once confirmed, every next begins with the four parts and the sentence about the gates
+    out = call("next", d)[1].splitlines()
+    c.expect([l.split(":", 1)[1].strip() for l in out[:4]] == [PURPOSE[k] for k in ls.PARTS] and "passing them is not the goal" in out[4],
+             f"next does not begin with the confirmed purpose: {out[:6]}")
+    # registering the same purpose again changes nothing
+    code, out = register(d)
+    c.expect(code == 0 and ls.confirmed(job_of(d)), f"registering the confirmed purpose again cleared it: {out.strip()[-160:]}")
+    # Korean: the engine prints the Korean labels and question; the hook takes either pair
+    k = t / "k.md"
+    call("start", "decision", k)
+    korean = {"why": "편집자 혼자 매주 발행을 이어가기 어렵다", "for": "구독자 800명과 글을 쓰는 편집자",
+              "achieve": "편집자가 1년 동안 지킬 수 있는 발행 주기", "state": "발행 주기 하나를 합의하고 첫 호 날짜를 팀 일정표에 올렸다"}
+    register(k, korean)
+    card = printed_card(k)
+    c.expect([o["label"] for o in card.get("options", [])] == ["맞다", "다르다"]
+             and card.get("question", "").endswith("이것이 이 작업을 지시하신 목적인 것 같은데 맞습니까?"),
+             f"a Korean proposal did not get the Korean card: {card}")
+    c.expect("confirmed" in ask_purpose(k, "Correct") and ls.confirmed(job_of(k)), "the hook did not accept the English confirm label on a Korean card")
+    # P-5: a new proposal on a stamped job clears the confirmation and moves the job back to intake
+    s = t / "s.md"
+    stamped(s)
+    code, out = register(s, state="the publisher signed off one rhythm and the first issue date is on the calendar")
+    j = job_of(s)
+    c.expect(code == 0 and j["stage"] == "intake" and not ls.confirmed(j) and "back to intake" in out
+             and call("verify", s)[0] == 1 and "stamp" not in json.loads(s.with_suffix(".logic.json").read_text(encoding="utf-8")),
+             f"a new proposal on a stamped job did not move it back to intake: exit {code} {out.strip()[-200:]} stage {j['stage']}")
+    c.expect(events(s, "purpose-proposed")[-1].get("reset") is True, "the log does not record that the proposal moved the job back")
+    ask_purpose(s)
+    call("check", s)
+    code, out = call("check", s)
+    c.expect(code == 1 and "S15" in out and "O1" in out, f"after a new purpose the old skeleton and text passed: {out.strip()[-300:]}")
+    # only the card-answer hook confirms: a confirmation written into the job file by hand does not pass intake
+    h = t / "h.md"
+    call("start", "decision", h)
+    register(h)
+    job = job_of(h)
+    job["purpose"]["confirmed"] = {**PURPOSE, "at": "2026-01-01T00:00:00", "by": "card"}
+    job["purpose"]["proposal"] = None
+    ls.save_job(h, job)
+    answer_all(h)
+    code, out = call("check", h)
+    c.expect(code == 1 and "O2" in out, f"a purpose confirmed by editing the job file passed intake: {out.strip()[-200:]}")
+    # P-10: the stamp records the card and the time, and verify needs the confirmation behind it
+    v = t / "v.md"
+    stamped(v)
+    st, conf = stamp_of(v), ls.confirmed(job_of(v))
+    c.expect(st.get("purpose") == "card" and st.get("purpose_confirmed") == conf["at"], f"the stamp does not record the card and its time: {st}")
+    job = job_of(v)
+    job.pop("purpose")
+    ls.save_job(v, job)
+    code, out = call("verify", v)
+    c.expect(code == 1 and "purpose" in out, f"verify passed a stamped job with no confirmed purpose: {out.strip()[-200:]}")
+    code, out = call("check", v)
+    c.expect(code == 1, "check passed a stamped job with no confirmed purpose")
+    # P-12: the log counts the jobs that wait for a confirmation and the corrections the person made
+    c.expect(log_line(t, "jobs waiting for a purpose confirmation:") == "jobs waiting for a purpose confirmation: 1 of 6 started",
+             f"log does not count the jobs waiting for a purpose confirmation: {log_line(t, 'jobs waiting')!r}")
+    c.expect(log_line(t, "purpose corrections by the person:") == "purpose corrections by the person: 2 of 7 purpose cards answered",
+             f"log does not count the person's corrections: {log_line(t, 'purpose corrections')!r}")
 
 
 def examples_carry_engine_stamps(c: Case) -> None:
@@ -796,7 +1037,8 @@ def truth() -> list[str]:
     bad: list[str] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
-                    old_stamps_migrate_once, job_file_agrees_with_the_log, examples_carry_engine_stamps, docs_match_the_code):
+                    old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, examples_carry_engine_stamps,
+                    docs_match_the_code):
         try:
             section(Case(bad))
         except Exception as e:

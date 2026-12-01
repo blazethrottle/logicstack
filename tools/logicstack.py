@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """logicstack engine: keeps the stage of each deliverable in a file and refuses a step whose earlier step has not passed.
 
-A job is one document. Beside `report.md` live `report.job.json` (stage, intake answers, reviews and the findings they kept),
-`report.logic.json` (the reasoning skeleton, and the stamp) and `report.findings.json` (the reviewer's output, where the
-author writes resolved reasons).
+A job is one document. Beside `report.md` live `report.job.json` (stage, purpose, intake answers, reviews and the findings
+they kept), `report.logic.json` (the reasoning skeleton, and the stamp) and `report.findings.json` (the reviewer's output,
+where the author writes resolved reasons).
+
+Every job starts with its purpose. The agent registers a proposal in four parts; only the person confirms it, by answering
+the card `next` prints, and only the card-answer hook (hooks/gate.py, through answer_purpose_card) records that answer.
+No command here confirms a purpose.
 
   tasks                                          list the task specs
   start <task> <doc.md> [--adopt]                open a job. The document must have no text yet (--adopt: it must have text)
+  purpose <doc.md> --why= --for= --achieve= --state=
+                                                 register the purpose as a proposal for the person to confirm on a card
   next <doc.md>                                  say what the current stage needs
   answer <doc.md> <id> --source S --value V      record one intake answer (S: user, document or assumed)
   check <doc.md>                                 run the current stage's gate. On pass, move to the next stage
@@ -28,6 +34,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -42,6 +49,7 @@ ROOT = HERE.parent
 STAGES = ["intake", "skeleton", "draft", "review", "stamped"]
 # command -> the stages that accept it. Every other pair is refused (tests/test_engine.py walks the whole table).
 ACCEPTS = {
+    "purpose": set(STAGES),
     "answer": {"intake", "skeleton", "draft", "review"},
     "check": set(STAGES),
     "review": {"review"},
@@ -50,6 +58,17 @@ ACCEPTS = {
 MAX_REVIEWS = 2
 NL = chr(10)
 SKIP = {".git", ".claude", "node_modules", ".venv", "venv", "dist", "build"}
+PARTS = lt.PURPOSE_PARTS
+PART_HELP = {"why": "why this work is being done",
+             "for": "what it is done for: whom or what it serves",
+             "achieve": "what the person wants to achieve through it",
+             "state": "the state that must be reached, observable: someone could look and say yes or no"}
+CARD_HEADER = "purpose"
+# The two options of the purpose card, per language: the confirm label and the not-quite label. The hook takes either pair.
+LABELS = {"ko": ("맞다", "다르다"), "en": ("Correct", "Not quite")}
+CONFIRM = {pair[0] for pair in LABELS.values()}
+NOT_QUITE = {pair[1] for pair in LABELS.values()}
+GATES_ARE_NOT_THE_GOAL = "The gates check whether the document serves this purpose; passing them is not the goal."
 
 
 def sh(path) -> str:
@@ -121,6 +140,158 @@ def record(doc: Path, event: str, **fields) -> None:
     row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "job": name, "event": event, **fields}
     with log.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def purpose_block(job: dict) -> dict:
+    """The job's purpose: the proposal waiting for the person, the purpose they confirmed, and their corrections. A job
+    file an earlier engine wrote has none."""
+    p = job.get("purpose") or {}
+    return {"proposal": p.get("proposal"), "confirmed": p.get("confirmed"), "corrections": list(p.get("corrections") or [])}
+
+
+def proposal(job: dict) -> dict | None:
+    return purpose_block(job)["proposal"]
+
+
+def confirmed(job: dict) -> dict | None:
+    return purpose_block(job)["confirmed"]
+
+
+def parts_of(purpose: dict) -> dict:
+    return {k: purpose[k] for k in PARTS}
+
+
+def same_purpose(a: dict | None, b: dict | None) -> bool:
+    return bool(a and b) and all(lt.flat(a.get(k)) == lt.flat(b.get(k)) for k in PARTS)
+
+
+def purpose_hash(purpose: dict) -> str:
+    """A short hash of the four parts (whitespace collapsed). The purpose-confirmed event logs it."""
+    return hashlib.sha256(json.dumps([lt.flat(purpose.get(k)) for k in PARTS], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def language(purpose: dict) -> str:
+    return "ko" if re.search(r"[가-힣]", " ".join(str(purpose.get(k) or "") for k in PARTS)) else "en"
+
+
+def purpose_card(purpose: dict) -> dict:
+    """The AskUserQuestion card for a proposal: header purpose, a question that shows the four parts word for word and
+    asks whether this is the purpose of the request, and the two labels in the proposal's language."""
+    yes, no = LABELS[language(purpose)]
+    if language(purpose) == "ko":
+        names, ask = ("왜", "무엇을 위해", "이루려는 것", "도달할 상태"), "이것이 이 작업을 지시하신 목적인 것 같은데 맞습니까?"
+        options = [{"label": yes, "description": "이 네 가지가 이 작업의 목적이다"},
+                   {"label": no, "description": "다른 점이 있다. 이것을 고르거나 다른 점을 적어 주세요"}]
+    else:
+        names, ask = ("Why", "For", "To achieve", "End state"), "Is this the purpose of your request?"
+        options = [{"label": yes, "description": "These four parts are the purpose of this work"},
+                   {"label": no, "description": "Something is different: choose this, or type what is different"}]
+    lines = [f"{n}: {lt.flat(purpose[k])}" for n, k in zip(names, PARTS)]
+    return {"header": CARD_HEADER, "question": NL.join(lines) + NL + NL + ask, "options": options, "multiSelect": False}
+
+
+def shows(question: str, purpose: dict) -> bool:
+    """Whether a card's question shows every part of the purpose word for word, whitespace collapsed."""
+    q = lt.flat(question)
+    return all(lt.flat(purpose.get(k)) in q for k in PARTS)
+
+
+def purpose_faults(parts: dict) -> list[str]:
+    """What keeps a proposal from being registered: a part without real text, or a vague end state."""
+    out = []
+    for k in PARTS:
+        v = parts.get(k)
+        if v is None or not v.strip():
+            out.append(f"--{k} is missing: {PART_HELP[k]}.")
+        elif not lt.real_text(v):
+            out.append(f"--{k} {v.strip()!r} is not real text: write at least two words or 10 letters ({PART_HELP[k]}).")
+        else:
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                out.append(f"--{k} holds characters that are not text (often a console that is not UTF-8). Pass it again as UTF-8.")
+    vague = lt.vague_terms(parts.get("state") or "")
+    if vague:
+        out.append(f"--state uses the vague term(s) {', '.join(map(repr, vague))}: write a state someone could look at and say yes or no.")
+    return out
+
+
+def register_line(doc: Path) -> str:
+    return f'{ME} purpose {sh(doc)} --why="..." --for="..." --achieve="..." --state="..."'
+
+
+def purpose_disagrees(doc: Path, job: dict) -> str:
+    """Why the confirmed purpose in the job file is not one the log shows the person confirming on a card since the job
+    started, or "". Only the card-answer hook logs purpose-confirmed, so a confirmation written into the job file by
+    hand does not match. With no start in the log (a fresh clone) there is nothing to compare."""
+    conf, events = confirmed(job), since_last_start(doc)
+    if not conf or events is None:
+        return ""
+    marks = [r for r in events if r["event"] in ("purpose-proposed", "purpose-confirmed", "purpose-corrected")]
+    if marks and marks[-1]["event"] == "purpose-confirmed" and marks[-1].get("purpose") == purpose_hash(conf):
+        return ""
+    return (f"The job file holds a confirmed purpose for {doc.name} that the event log does not show the person confirming on a "
+            f"card since the job started. Only the card-answer hook confirms a purpose. Register it and ask the card: {register_line(doc)}")
+
+
+def purpose_gate(doc: Path, job: dict) -> str:
+    """Why the job has no purpose the person confirmed (O2), or ""."""
+    if not confirmed(job):
+        return (f"The person has not confirmed the purpose of {doc.name}. "
+                + (f"A proposal is registered: ask the card that {ME} next {sh(doc)} prints."
+                   if proposal(job) else f"Draft its four parts from the conversation and register them: {register_line(doc)}"))
+    return purpose_disagrees(doc, job)
+
+
+def answer_purpose_card(docs, question: str, answer: str, root: Path | None = None) -> str:
+    """Record the person's answer to a purpose card. Called in process by the card-answer hook, the only caller: no
+    command line confirms a purpose. docs are the documents of the jobs the hook can see. Returns the note for the agent."""
+    def name(d: Path) -> str:
+        try:
+            return d.resolve().relative_to(root.resolve()).as_posix() if root else d.name
+        except ValueError:
+            return d.as_posix()
+
+    said = lt.flat(answer)
+    pending = []
+    for d in docs:
+        try:
+            job = read_job(paths(d)[0])
+        except (lt.BadInput, OSError):
+            continue
+        if job["stage"] != "dropped" and proposal(job) and not confirmed(job):
+            pending.append((d, job))
+    if not pending:
+        return (f"purpose: nothing recorded, because no open job here has a registered purpose proposal waiting for the person. "
+                f"Register one first ({register_line(Path('<doc>'))}), then ask the card that next prints. The person answered: {said!r}.")
+    if len(pending) > 1:
+        return (f"purpose: nothing recorded, because more than one open job waits for a purpose confirmation "
+                f"({', '.join(name(d) for d, _ in pending)}), so the answer cannot be tied to one. Ask about one job at a time: "
+                f"drop or finish the others first, then ask the card that next prints. The person answered: {said!r}.")
+    doc, job = pending[0]
+    prop = proposal(job)
+    if not shows(question, prop):
+        return (f"purpose: nothing recorded for {name(doc)}, because the card must show the registered purpose word for word, and this "
+                f"one did not. Ask again with the card that {ME} next {sh(doc)} prints. The person answered: {said!r}.")
+    block = purpose_block(job)
+    if said in CONFIRM:
+        block.update(proposal=None, confirmed={**parts_of(prop), "at": now(), "by": "card"})
+        job["purpose"] = block
+        save_job(doc, job)
+        record(doc, "purpose-confirmed", purpose=purpose_hash(prop))
+        return f"purpose confirmed by the person for {name(doc)}. Continue: {ME} next {sh(doc)}"
+    block["corrections"].append({"text": said, "at": now()})
+    block["proposal"] = None
+    job["purpose"] = block
+    save_job(doc, job)
+    record(doc, "purpose-corrected")
+    return (f"purpose not confirmed for {name(doc)}: the person answered {said!r}, kept as a correction. Register a new proposal "
+            "that takes the correction in" + (" (the person gave no detail: ask what is different first)" if said in NOT_QUITE else "")
+            + f", then ask the card again: {register_line(doc)}")
 
 
 def read_log(log: Path) -> list[dict]:
@@ -209,11 +380,24 @@ def log_disagrees(doc: Path, job: dict) -> str:
 def job_problem(doc: Path, job: dict, sk: dict) -> str:
     """Why a stamped job does not back its stamp, or "": it needs a review and inputs that pass intake (unless the stamp
     was migrated from a job the previous engine ran), and it must agree with the log."""
-    if not (sk.get("stamp") or {}).get("migrated"):
+    stamp = sk.get("stamp") or {}
+    if not stamp.get("migrated"):
         if not job["reviews"]:
             return f"The stamp matches, but the job for {doc.name} records no review, so the stamp is not backed by one."
         if lt.check_inputs(spec_of(job), job["inputs"]):
             return f"The stamp matches, but the job for {doc.name} holds inputs that do not pass intake, so the stamp is not backed by them."
+        conf = confirmed(job)
+        if not conf:
+            return (f"The stamp matches, but the job for {doc.name} holds no purpose the person confirmed, so it does not count as "
+                    f"stamped. Register the purpose and ask the card: {register_line(doc)}")
+        if stamp.get("purpose") != "card" or stamp.get("purpose_confirmed") != conf.get("at"):
+            return f"The stamp of {doc.name} does not record the purpose confirmation its job holds, so the stamp is not backed by it."
+        fails = lt.check_purpose(sk, conf)
+        if fails:
+            return fails[0][1]
+        problem = purpose_disagrees(doc, job)
+        if problem:
+            return problem
     return log_disagrees(doc, job)
 
 
@@ -242,6 +426,17 @@ def job_shape(job) -> str | None:
         found = r.get("findings")
         if found is not None and (not isinstance(found, list) or not all(isinstance(f, dict) for f in found)):
             return "the findings of a review must be a list of objects"
+    purpose = job.get("purpose")
+    if purpose is not None:
+        if not isinstance(purpose, dict):
+            return "purpose must be an object {proposal, confirmed, corrections}"
+        for k in ("proposal", "confirmed"):
+            v = purpose.get(k)
+            if v is not None and not (isinstance(v, dict) and all(isinstance(v.get(x), str) for x in PARTS)):
+                return f"purpose.{k} must be null or an object with the four parts {', '.join(PARTS)} as text"
+        found = purpose.get("corrections", [])
+        if not isinstance(found, list) or not all(isinstance(x, dict) and isinstance(x.get("text"), str) for x in found):
+            return "purpose.corrections must be a list of {text, at}"
     return None
 
 
@@ -298,12 +493,14 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     """The failures that keep the job in its current stage."""
     spec, stage = spec_of(job), job["stage"]
     _, sk_path, _ = paths(doc)
+    purpose = purpose_gate(doc, job)
     if stage == "intake":
-        return lt.check_inputs(spec, job["inputs"])
+        return [("O2", purpose)] if purpose else lt.check_inputs(spec, job["inputs"])
     if not sk_path.is_file():
         return [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
     sk = lt.load_skeleton(sk_path)
-    fails = lt.check_inputs(spec, job["inputs"]) + lt.check_skeleton(sk) + lt.check_task(sk, spec)
+    fails = ([("O2", purpose)] if purpose else []) + lt.check_inputs(spec, job["inputs"]) + lt.check_purpose(sk, confirmed(job))
+    fails += lt.check_skeleton(sk) + lt.check_task(sk, spec)
     deck = spec.get("output") == "deck"
     if deck:
         fails += lt.check_slides(sk)
@@ -318,10 +515,12 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     return fails + lt.check_doc(text, sk) + (lt.check_storyline(text, sk) if deck else [])
 
 
-def template(spec: dict) -> str:
-    """A skeleton to fill in, shaped for the task, so the agent does not have to look the format up."""
+def template(spec: dict, purpose: dict) -> str:
+    """A skeleton to fill in, shaped for the task and carrying the confirmed purpose, so the agent does not have to look
+    the format up."""
     qtypes = spec["question_types"]
-    sk: dict = {"questions": [{"text": "<the question, one sentence ending in ?>", "type": "|".join(qtypes)}],
+    sk: dict = {"purpose": parts_of(purpose),
+                "questions": [{"text": "<the question, one sentence ending in ?>", "type": "|".join(qtypes)}],
                 "expected_response": "|".join(spec["responses"]),
                 "form": spec["form"] or "parallel|explain",
                 "conclusion": {"text": "<the answer, one sentence, at most 240 characters>"}}
@@ -412,7 +611,46 @@ def hand_out(doc: Path, job: dict) -> None:
         save_job(doc, job)
 
 
+def purpose_step(doc: Path, job: dict) -> str:
+    """What `next` shows until the person confirmed the purpose: how to register it, then the exact card to ask."""
+    spec, stage = spec_of(job), job["stage"]
+    d = sh(doc)
+    lines = [f"STAGE {stage} ({STAGES.index(stage) + 1} of {len(STAGES)}) - task {spec['task']} - {doc.name}", "",
+             "PURPOSE FIRST. Nothing in this job moves, and nothing is written, until the person confirms its purpose on a card.", ""]
+    corrections = purpose_block(job)["corrections"]
+    if corrections:
+        lines += ["The person corrected earlier proposals. Take the last correction in:",
+                  *[f"  {c.get('at', '')}  {c['text']!r}" for c in corrections[-3:]], ""]
+    prop = proposal(job)
+    if not prop:
+        return NL.join(lines + [
+            "Draft the four parts from what the person said, in their language. Leave none blank and add nothing they did not say:",
+            "the draft is a proposal, and it becomes the purpose only when the person confirms it.",
+            *[f"  {k:<8} {PART_HELP[k]}" for k in PARTS],
+            f"Register it: {register_line(doc)}",
+            f"Then: {ME} next {d}  (it prints the card to ask)"])
+    card = purpose_card(prop)
+    yes, no = card["options"][0]["label"], card["options"][1]["label"]
+    return NL.join(lines + [
+        "Registered proposal (not yet the purpose):", *[f"  {k:<8} {prop[k]}" for k in PARTS], "",
+        "Ask the person with AskUserQuestion. Use exactly this card, as the only question of the call:",
+        json.dumps(card, ensure_ascii=False, indent=1),
+        f"The card-answer hook records the answer: {yes!r} confirms this purpose. {no!r}, or anything the person types, is kept",
+        "as a correction: register a new proposal that takes it in, and ask again. A card that does not show these four parts",
+        "word for word confirms nothing. Without Claude Code's AskUserQuestion and its hook nothing can confirm a purpose,",
+        "and the job stays here.",
+        f"After the answer: {ME} next {d}"])
+
+
 def guidance(doc: Path, job: dict) -> str:
+    conf = confirmed(job)
+    if not conf:
+        return purpose_step(doc, job)
+    purpose = [f"{label:<9}{conf[k]}" for label, k in zip(("Why:", "For:", "Achieve:", "State:"), PARTS)]
+    return NL.join(purpose + [GATES_ARE_NOT_THE_GOAL, "", stage_guidance(doc, job, conf)])
+
+
+def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
     spec, stage = spec_of(job), job["stage"]
     d = sh(doc)
     job_path, sk_path, findings_path = paths(doc)
@@ -422,9 +660,9 @@ def guidance(doc: Path, job: dict) -> str:
         lines = [head, "Fill each input from the conversation and the documents first. Ask the person only for what is left,",
                  "in their language, in one message.",
                  "In Claude Code use AskUserQuestion: one question per open input, the header set to the input id, and 2 to 4 options that are",
-                 "likely answers drawn from the context. The person can always choose Other and type their own. Without that tool,",
-                 "ask in a numbered list and end your turn; the job waits in this stage.",
-                 "If the person told you not to ask, or cannot be asked, record your best guess as assumed. It is reported as unverified.", ""]
+                 "likely answers drawn from the context. The person can always choose Other and type their own.",
+                 "If the person told you not to ask, or cannot be asked, record your best guess for an input as assumed. It is reported as",
+                 "unverified. The purpose is never assumed: it is the person's.", ""]
         for item in spec["inputs"]:
             got = job["inputs"].get(item["id"])
             mark = f"answered ({got['source']})" if got else "OPEN"
@@ -439,7 +677,8 @@ def guidance(doc: Path, job: dict) -> str:
                            "Form: use explain (options, criteria, matrix) for a which question or whenever you compare options; otherwise parallel, "
                            "and leave out options, criteria, matrix, choice and because."),
                           "An item is a fact with a source, a judgment with a criterion, or an unknown with find (how it could be found out).",
-                          template(spec),
+                          "purpose is the purpose the person confirmed: keep it word for word (S15).",
+                          template(spec, conf),
                           f"Read the task guide: {sh(spec['guide'])}",
                           (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
@@ -480,8 +719,11 @@ def guidance(doc: Path, job: dict) -> str:
             else:
                 lines += [f"No further review round is accepted ({MAX_REVIEWS} in total)."]
         return "\n".join(lines)
-    return "\n".join([head, "Stamped. Report which gates ran, the stamp's reviewed value, and the assumed inputs.",
-                      f"Any edit voids the stamp. After an edit run: {ME} check {d}"])
+    return "\n".join([head, "Stamped. Report against the purpose above: what this document now makes possible, and what still has to",
+                      "happen for the end state to be reached. Then report which gates ran, the stamp's reviewed value, and the assumed inputs.",
+                      f"Any edit voids the stamp. After an edit run: {ME} check {d}",
+                      f"If the purpose turns out to be wrong, register a new one ({ME} purpose {d} ...): it clears the confirmation",
+                      "and moves the job back to intake."])
 
 
 def cmd_start(a) -> int:
@@ -514,6 +756,47 @@ def cmd_start(a) -> int:
     return 0
 
 
+def cmd_purpose(a) -> int:
+    """Register the four parts as a proposal. It never confirms: the person does, on the card, through the hook."""
+    doc = Path(a.doc)
+    job = load_job(doc)
+    refuse_unless(job, "purpose", doc)
+    parts = {"why": a.why, "for": a.for_, "achieve": a.achieve, "state": a.state}
+    faults = purpose_faults(parts)
+    if faults:
+        raise Refused("The purpose is not registered. " + " ".join(faults) + f" Then: {register_line(doc)}")
+    parts = {k: v.strip() for k, v in parts.items()}
+    block, was = purpose_block(job), job["stage"]
+    if same_purpose(block["confirmed"], parts):
+        print(f"This is already the purpose the person confirmed for {doc.name}. Nothing changed.")
+        print(guidance(doc, job))
+        return 0
+    reset = bool(block["confirmed"]) or was != "intake"
+    notes = []
+    if reset:
+        notes.append(f"The job was in stage {was}" + (" with a confirmed purpose" if block["confirmed"] else "")
+                     + ". A new proposal clears the confirmation and moves the job back to intake, because everything after "
+                     "intake was built for the old purpose." + (" The stamp is removed." if was == "stamped" else ""))
+        job["stage"] = "intake"
+        job.pop("review_target", None)
+        sk_path = paths(doc)[1]
+        if sk_path.is_file():
+            try:
+                sk = lt.read_json(sk_path, "skeleton")
+            except lt.BadInput:
+                sk = None
+            if isinstance(sk, dict) and "stamp" in sk:
+                sk.pop("stamp")
+                write_json(sk_path, sk)
+    block.update(proposal={**parts, "at": now()}, confirmed=None)
+    job["purpose"] = block
+    save_job(doc, job)
+    record(doc, "purpose-proposed", reset=reset)
+    print(NL.join(notes + ["Registered as a proposal. It is not the purpose until the person confirms it on the card.", "",
+                           guidance(doc, job)]))
+    return 0
+
+
 def cmd_next(a) -> int:
     doc = Path(a.doc)
     job = load_job(doc)
@@ -528,6 +811,9 @@ def cmd_answer(a) -> int:
     doc = Path(a.doc)
     job = load_job(doc)
     refuse_unless(job, "answer", doc)
+    if not confirmed(job):
+        raise Refused(f"The purpose of {doc.name} is not confirmed yet, so no input is recorded: the person confirms the purpose "
+                      f"first, on a card. See: {ME} next {sh(doc)}")
     ids = [i["id"] for i in spec_of(job)["inputs"]]
     if a.id not in ids:
         raise Refused(f"Task {job['task']!r} has no input {a.id!r}. Inputs: {', '.join(ids)}")
@@ -670,13 +956,14 @@ def cmd_stamp(a) -> int:
     reviewed = "current" if job["reviews"][-1].get("target") == lt.digest(doc, sk) else "before-edit"
     assumed = sorted(k for k, v in job["inputs"].items() if v["source"] == "assumed")
     claims = {"format": lt.STAMP_FORMAT, "engine": True, "task": job["task"], "reviewed": reviewed, "review_rounds": rounds,
-              "skeleton_first": skeleton_first(job), "assumed_inputs": assumed, "rules": len(lt.RULES)}
+              "skeleton_first": skeleton_first(job), "assumed_inputs": assumed, "rules": len(lt.RULES),
+              "purpose": "card", "purpose_confirmed": confirmed(job)["at"]}
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     job["stage"] = "stamped"
     save_job(doc, job)
     record(doc, "stamp", ok=True, reviewed=reviewed, rounds=rounds, assumed=len(assumed))
     print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={rounds} "
-          f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'}")
+          f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'} purpose=card")
     print(f"The stamp is stored in {sk_path.name}. Any later edit to the document, the skeleton or the stamp voids it.")
     return 0
 
@@ -728,12 +1015,14 @@ def cmd_migrate(a) -> int:
             raise Refused(f"{f_path.name} holds {len(found)} findings, but the review kept {last.get('kept')}. "
                           f"The job's findings cannot be rebuilt, so the stamp is not migrated.")
         last["findings"] = found
-    claims = {"format": lt.STAMP_FORMAT, "engine": True, **expect, "rules": old.get("rules"), "migrated": True}
+    claims = {"format": lt.STAMP_FORMAT, "engine": True, **expect, "rules": old.get("rules"), "migrated": True,
+              "purpose": "none (migrated)"}
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     save_job(doc, job)
     record(doc, "migrate", rules=old.get("rules"))
     print(f"PASS (stamp migrated) task={job['task']} reviewed={expect['reviewed']} review_rounds={len(reviews)} "
-          f"skeleton_first={expect['skeleton_first']} assumed_inputs={expect['assumed_inputs'] or 'none'} migrated=true")
+          f"skeleton_first={expect['skeleton_first']} assumed_inputs={expect['assumed_inputs'] or 'none'} migrated=true "
+          f"purpose=none (migrated)")
     return 0
 
 
@@ -769,6 +1058,11 @@ def unverified(doc: Path) -> str:
         problem = job_problem(doc, job, lt.load_skeleton(sk_path))
         if problem:
             return f"{problem} Run: {ME} check {sh(doc)}"
+    elif kind == "engine":
+        stamp = lt.load_skeleton(sk_path).get("stamp") or {}
+        if stamp.get("purpose") != "card" and not stamp.get("migrated"):
+            return (f"The engine stamp of {doc.name} records no purpose the person confirmed, so it does not count. "
+                    f"Bring the document under the engine: {ME} start <task> {sh(doc)} --adopt")
     return "" if kind == "engine" else why
 
 
@@ -806,12 +1100,18 @@ def cmd_log(a) -> int:
             logs.append(f)
     rows = [(log, r) for log in logs for r in read_log(log)]
     state: dict[tuple, str] = {}
+    waiting: dict[tuple, bool] = {}
     for log, r in rows:
         key = (log, r["job"])
         if r["event"] == "start":
             state[key] = "open"
+            waiting[key] = True
         elif key not in state:
             continue
+        elif r["event"] == "purpose-confirmed":
+            waiting[key] = False
+        elif r["event"] == "purpose-proposed" and r.get("reset"):
+            waiting[key] = True
         elif r["event"] in ("stamp", "migrate") and r.get("ok", True):
             state[key] = "stamped"
         elif r["event"] == "reopen":
@@ -828,11 +1128,15 @@ def cmd_log(a) -> int:
     by_source = {s: len([r for r in answers if r.get("source") == s]) for s in sorted(lt.SOURCES)}
     started = len(state)
     count = lambda s: len([v for v in state.values() if v == s])
+    corrected = len([r for _, r in rows if r["event"] == "purpose-corrected"])
+    cards = corrected + len([r for _, r in rows if r["event"] == "purpose-confirmed"])
     print(f"log: {', '.join(l.as_posix() for l in logs if l.is_file()) or logs[0].as_posix()} ({len(rows)} events)")
     print(f"jobs started: {started}")
     print(f"jobs stamped: {count('stamped')} of {started} started")
     print(f"jobs dropped: {count('dropped')} of {started} started")
     print(f"jobs still open: {count('open')} of {started} started")
+    print(f"jobs waiting for a purpose confirmation: {len([k for k, v in state.items() if v == 'open' and waiting[k]])} of {started} started")
+    print(f"purpose corrections by the person: {corrected} of {cards} purpose cards answered")
     print(f"intake answers: {len(answers)} (" + ", ".join(f"{k} {v}" for k, v in by_source.items()) + ")")
     print(f"reviews: {len([r for _, r in rows if r['event'] == 'review'])}")
     print("gate failures by rule: " + (", ".join(f"{k} {v}" for k, v in sorted(failed.items())) or "none"))
@@ -852,6 +1156,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("start"); p.add_argument("task"); p.add_argument("doc"); p.add_argument("--adopt", action="store_true")
     for name in ("next", "check", "stamp", "verify", "drop", "migrate"):
         sub.add_parser(name).add_argument("doc")
+    p = sub.add_parser("purpose", help="register the purpose as a proposal; only the person's card answer makes it the purpose")
+    p.add_argument("doc")
+    for k in PARTS:
+        p.add_argument(f"--{k}", dest="for_" if k == "for" else k, help=PART_HELP[k])
     p = sub.add_parser("answer"); p.add_argument("doc"); p.add_argument("id")
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)
     p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")

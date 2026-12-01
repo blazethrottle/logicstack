@@ -8,14 +8,16 @@ pre-write     : before Write/Edit/MultiEdit of a markdown file inside a delivera
                 that cannot be read refuses markdown writes below it with exit 2 and says what is wrong.
 post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules. On failure, or when
                 the checker cannot read the files, exit 2, so the message goes back to the agent.
-card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job has,
-                when that job still waits for it (no value yet, or only an assumed one). It looks for jobs in the project
-                that holds the working directory, like stop; outside a project, only in the working directory itself.
+card-answer   : after AskUserQuestion, record the person's answer to a purpose card (header `purpose`) through the engine's
+                answer_purpose_card, the only way a purpose is confirmed. Then record each answer whose header is the id of
+                an input that exactly one open job has, when that job's purpose was confirmed before this card and the job
+                still waits for the input (no value yet, or only an assumed one). It looks for jobs in the project that
+                holds the working directory, like stop; outside a project, only in the working directory itself.
 stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
                 or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
                 stamped, and every document beside a skeleton or inside a deliverables folder must carry a valid engine stamp
-                (logicstack.py verify). A job that waits in intake while its document has no text, or was dropped, does not
-                count. Exit 2 blocks the stop once. When the harness reports a stop hook is already active, the list goes to
+                (logicstack.py verify). A job that waits in intake while its document has no text (for its purpose or its
+                inputs), or was dropped, does not count. Exit 2 blocks the stop once. When the harness reports a stop hook is already active, the list goes to
                 the user as a message and the turn ends, so a failing gate can never trap a session. While a subagent runs
                 in the background (often the reviewer) the session is paused, not done, so nothing blocks.
 
@@ -157,8 +159,12 @@ def session_start() -> int:
     text = (
         "logicstack is installed. When the person asks for something they will read and act on "
         "(a report, a decision request, an analysis, a strategy, a plan, research notes, a deck), do not start writing. "
-        f"Open a job first: `{ENGINE_TEXT} start <task> <path/to/document.md>`, then do what `next` says and run `check` "
-        "until the engine stamps the document. The engine refuses a step whose earlier step has not passed. "
+        f"Open a job first: `{ENGINE_TEXT} start <task> <path/to/document.md>`. "
+        "Work starts by confirming the purpose with the person through a card: register the four parts you draft from the "
+        "conversation (why, for what, what to achieve, the end state), then ask the card `next` prints; nothing is written "
+        "before the person confirms it. Then do what `next` says and run `check` until the engine stamps the document. "
+        "The gates check whether the document serves that purpose; passing them is not the goal. "
+        "The engine refuses a step whose earlier step has not passed. "
         "Write the deliverable as a local markdown file with Write or Edit, because the hooks see only those tools: a file "
         "written by a shell command, a connector or an artifact skips the write gate, and the end of the turn catches it only "
         "inside a deliverables folder named in .logicstack.json. When the work must also go to a connector (a docs or drive "
@@ -208,6 +214,9 @@ def pre_write(data: dict) -> int:
         return deny(f"logicstack: the job for {path.name} was dropped, and a dropped job does not reopen the write gate. "
                     f"To write it again, open a new job: delete {sh(job_path)}, then run {ENGINE_TEXT} start <task> {sh(path)}"
                     + (" --adopt" if has_text(path) else ""))
+    if not ls.confirmed(job):
+        return deny(f"logicstack: the purpose of the job for {path.name} is not confirmed yet. Nothing is written before the "
+                    f"person confirms it on a card. Run: {ENGINE_TEXT} next {sh(path)}")
     if job["stage"] in ("intake", "skeleton") and not job.get("adopted"):
         return deny(f"logicstack: the job for {path.name} is in stage {job['stage']}. The skeleton must pass before the prose. "
                     f"Run: {ENGINE_TEXT} next {sh(path)}")
@@ -245,9 +254,11 @@ def job_files(data: dict) -> tuple[Path, list[Path]]:
 
 
 def card_answer(data: dict) -> int:
-    """Answers arrive keyed by the question text. The header of each question carries the input id. An answer goes to the
-    only open job that has that input, when it still waits for it. When several jobs have it, the hook cannot know which
-    job asked, so it records nothing and says so."""
+    """Answers arrive keyed by the question text. A question whose header is `purpose` is the purpose card: the engine
+    records it (answer_purpose_card), and that is the only way a purpose is confirmed. The header of any other question
+    carries an input id. Such an answer goes to the only open job that has that input, when the job's purpose was confirmed
+    before this card and the job still waits for the input. When several jobs have it, the hook cannot know which job
+    asked, so it records nothing and says so."""
     response = data.get("tool_response") if isinstance(data.get("tool_response"), dict) else {}
     questions = response.get("questions") or (data.get("tool_input") or {}).get("questions") or []
     answers = response.get("answers") or {}
@@ -255,22 +266,38 @@ def card_answer(data: dict) -> int:
         return 0
     root, files = job_files(data)
     specs = ls.specs()
-    jobs = [(f, job) for f, job, _ in read_jobs(files) if job and job["stage"] in ls.ACCEPTS["answer"]]
+    # Read once, before the purpose card is recorded: an input asked on the same card as the purpose was asked before the
+    # purpose was confirmed, so it is not recorded.
+    found = [(f, job) for f, job, _ in read_jobs(files) if job]
+    jobs = [(f, job) for f, job in found if job["stage"] in ls.ACCEPTS["answer"]]
     record = f"{ENGINE_TEXT} answer <doc> {{}} --source user --value=\"<the answer>\""
+    names = lambda docs: ", ".join(name(root, d) for d in docs)
     notes = []
     for q in questions:
-        if not isinstance(q, dict):
+        if not isinstance(q, dict) or str(q.get("header", "")) != ls.CARD_HEADER:
+            continue
+        value = answers.get(q.get("question"))
+        if isinstance(value, str) and value.strip():
+            docs = [sibling(f, ".job.json", ".md") for f, _ in found]
+            notes.append(ls.answer_purpose_card(docs, str(q.get("question") or ""), value, root))
+    for q in questions:
+        if not isinstance(q, dict) or str(q.get("header", "")) == ls.CARD_HEADER:
             continue
         header, value = str(q.get("header", "")), answers.get(q.get("question"))
         if not header or not isinstance(value, str) or not value.strip():
             continue
-        waiting, holding = [], []
+        waiting, holding, unconfirmed = [], [], []
         for f, job in jobs:
             if header in [i["id"] for i in specs[job["task"]]["inputs"]]:
                 got = job["inputs"].get(header)
-                (holding if got and got["source"] != "assumed" else waiting).append(sibling(f, ".job.json", ".md"))
-        names = lambda docs: ", ".join(name(root, d) for d in docs)
-        if len(waiting) == 1 and not holding:
+                doc = sibling(f, ".job.json", ".md")
+                (holding if got and got["source"] != "assumed" else waiting).append(doc)
+                if not ls.confirmed(job):
+                    unconfirmed.append(doc)
+        if len(waiting) == 1 and not holding and unconfirmed:
+            notes.append(f"{header}: nothing recorded for {names(waiting)}, because its purpose was not confirmed before this card. "
+                         f"The person confirms the purpose first, on its own card; ask for the inputs after that: {ENGINE_TEXT} next {sh(waiting[0])}")
+        elif len(waiting) == 1 and not holding:
             # one argument, so that an answer starting with '-' is not read as an option
             code, out = run(ENGINE, "answer", str(waiting[0]), header, "--source", "user", "--value=" + value)
             notes.append(f"{names(waiting)}: {out}" if code == 0 else f"could not record {header} for {names(waiting)}: {out}")

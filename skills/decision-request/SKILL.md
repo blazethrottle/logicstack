@@ -11,10 +11,11 @@ description: "Ask a person for a decision or an approval so that they can decide
 ## Start
 
 1. Before you write anything, open a job: `ENGINE start decision <path/to/document.md>`. The document must have no text yet.
-2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
-3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
+2. Confirm the purpose with the person through a card; nothing is written before that. Draft its four parts (why, for what, what to achieve, the end state) from the conversation, register them with `ENGINE purpose <doc>`, and ask the card that `ENGINE next <doc>` prints. The gates check whether the document serves that purpose; passing them is not the goal.
+3. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
+4. Report against the purpose: what the document now makes possible, and what still has to happen for the end state to be reached. Then the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
-## What the engine asks for first
+## What the engine asks for after the purpose
 
 Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.
 

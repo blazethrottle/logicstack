@@ -34,6 +34,35 @@ def engine(*args) -> int:
     return subprocess.run(ENGINE + [str(a) for a in args], capture_output=True).returncode
 
 
+def engine_out(*args) -> str:
+    r = subprocess.run(ENGINE + [str(a) for a in args], capture_output=True)
+    return (r.stdout.decode("utf-8") + r.stderr.decode("utf-8")).replace("\r\n", "\n")
+
+
+PURPOSE = {"why": "The sales team keeps missing quarterly targets", "for": "the head of sales and the four account managers",
+           "achieve": "a decision the head of sales can act on this quarter",
+           "state": "the head of sales has picked one option and told the team by Friday"}
+KO_PURPOSE = {"why": "영업팀이 분기 목표를 계속 놓친다", "for": "영업 총괄과 담당자 네 명",
+              "achieve": "영업 총괄이 이번 분기에 실행할 결정", "state": "영업 총괄이 선택지 하나를 고르고 금요일까지 팀에 알렸다"}
+
+
+def purpose_card(doc: Path) -> dict:
+    """The card the engine prints after a proposal is registered."""
+    out = engine_out("next", doc)
+    start = out.find('{\n "header"')
+    end = out.find("\n}", start)
+    return json.loads(out[start:end + 2]) if start >= 0 and end > start else {"question": "", "options": [{"label": ""}]}
+
+
+def confirm(cwd: Path, doc: Path, purpose=None, env=None) -> tuple[int, str]:
+    """Register the purpose, then pipe the person's answer to the purpose card into the hook, as Claude Code does."""
+    engine("purpose", doc, *[f"--{k}={v}" for k, v in (purpose or PURPOSE).items()])
+    q = purpose_card(doc)
+    code, out, _ = hook("card-answer", {"cwd": str(cwd), "tool_name": "AskUserQuestion", "tool_input": {"questions": [q]},
+                                        "tool_response": {"questions": [q], "answers": {q["question"]: q["options"][0]["label"]}}}, env)
+    return code, out
+
+
 def denied(out: str) -> bool:
     return bool(out) and json.loads(out)["hookSpecificOutput"].get("permissionDecision") == "deny"
 
@@ -100,8 +129,21 @@ def main_flow(expect) -> None:
         questions = [{"header": "decider", "question": "Who decides?", "options": OPTS, "multiSelect": False},
                      {"header": "deadline", "question": "By when?", "options": OPTS, "multiSelect": False}]
         answers = {"Who decides?": "The head of sales", "By when?": "Friday"}
-        code, out, _ = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": questions},
-                                            "tool_response": {"questions": questions, "answers": answers}})
+        payload = {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": questions},
+                   "tool_response": {"questions": questions, "answers": answers}}
+        # P-4: before the person confirmed the purpose, no input is recorded
+        code, out, _ = hook("card-answer", payload)
+        expect(not job_of(doc)["inputs"] and "purpose" in out, f"card-answer recorded inputs before the purpose was confirmed: {out[-200:]}")
+        # P-11: a job that waits for the purpose confirmation, with no text yet, does not block the turn
+        engine("purpose", doc, *[f"--{k}={v}" for k, v in KO_PURPOSE.items()])
+        expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a job that waits for the person to confirm its purpose")
+        # the person confirms a Korean purpose on a machine whose console is not UTF-8
+        legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
+        code, out = confirm(t, doc, KO_PURPOSE, legacy)
+        conf = job_of(doc).get("purpose", {}).get("confirmed") or {}
+        expect(code == 0 and {k: conf.get(k) for k in KO_PURPOSE} == KO_PURPOSE and conf.get("by") == "card",
+               f"card-answer did not confirm a Korean purpose under a legacy console encoding: {out[-300:]}")
+        code, out, _ = hook("card-answer", payload)
         job = job_of(doc)
         expect(job["inputs"].get("decider") == {"value": "The head of sales", "source": "user"} and "deadline" in job["inputs"],
                f"card-answer did not record the person's answers: {job['inputs']}")
@@ -182,6 +224,8 @@ def writes_outside_the_write_tools(expect) -> None:
     ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
     expect("connector" in ctx and "deliverables folder" in ctx and "stamped" in ctx,
            "session-start does not say that a write outside Write and Edit skips the write gate, and that only stamped text leaves")
+    expect("confirming the purpose with the person through a card" in ctx and "nothing is written before" in ctx,
+           "session-start does not say that work starts by confirming the purpose with the person through a card")
 
 
 def hook_commands() -> dict[str, dict]:
@@ -266,6 +310,10 @@ def adopt_and_drop_keep_the_write_gate(expect) -> None:
         adopted = t / "reports" / "q6.md"
         adopted.write_text("# an older draft\n", encoding="utf-8")
         engine("start", "decision", adopted, "--adopt")
+        why = reason(hook("pre-write", write(t, adopted))[1])
+        expect("purpose" in why, f"pre-write let an adopted document be written before its purpose was confirmed: {why!r}")
+        confirm(t, adopted)
+        expect(not hook("pre-write", write(t, adopted))[1], "pre-write refused an adopted document after its purpose was confirmed")
         code, _, err = hook("stop", {"cwd": str(t)})
         expect(code == 2 and "reports/q6.md" in err, "stop let the turn end on an adopted document whose job is still in intake")
         other = t / "reports" / "q4.md"
@@ -390,7 +438,9 @@ def card_answer_finds_the_job_that_asked(expect) -> None:
         (t / ".git").mkdir()
         old, new = t / "old" / "research.md", t / "new" / "report.md"
         engine("start", "research", old)
+        confirm(t, old)
         engine("start", "report", new)
+        confirm(t, new)
         engine("answer", new, "scope", "--source", "assumed", "--value", "EU only")
         _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")
         expect(job_of(old)["inputs"].get("scope") is None and job_of(new)["inputs"]["scope"]["source"] == "assumed"
@@ -426,6 +476,7 @@ def card_answer_stays_inside_the_project(expect) -> None:
         card(t, "decider", "Who decides?", "The lead")
         expect(job_of(deeper)["inputs"].get("decider") is None,
                "outside a project, card-answer looked into a subfolder of the working directory")
+        confirm(deeper.parent, deeper)
         card(deeper.parent, "decider", "Who decides?", "The lead")
         expect(job_of(deeper)["inputs"].get("decider") == {"value": "The lead", "source": "user"},
                "outside a project, card-answer did not find the job in the working directory itself")
