@@ -1,6 +1,6 @@
 # The quality process
 
-A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped. Until then it is a draft and is called a draft.
+A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped and agrees with the event log. Section 1 ends with what the stamp does not prove. Until then it is a draft and is called a draft.
 
 `ENGINE` below means `python tools/logicstack.py`.
 
@@ -28,7 +28,18 @@ The stamp is stored in the skeleton file and says what it can prove:
 - `assumed_inputs`: the inputs the agent guessed. Treat them as unverified.
 - `format: 2` and `engine: true`. The hash covers the document, the skeleton and every field of the stamp, so editing a claim voids it.
 
-A stamp written by an earlier engine version has no `format` field, and `verify` refuses it. `ENGINE migrate <doc>` rewrites it once, marks it `migrated: true` and logs the change. It does so only when the job is stamped, the old stamp still matches the files, and its claims match the job file; otherwise run `ENGINE check`, then `ENGINE stamp`.
+The job file and the event log are checked against each other. Each `ENGINE review` logs how many findings it kept and a short hash of them. `ENGINE stamp` (F1) and `ENGINE verify` (G1) refuse when the job's review records do not match the reviews logged for the document since its last `start`, in number, kept count or hash. `verify` also refuses a stamped job with no review record or with inputs that fail intake, unless the stamp says `migrated: true`. When the log holds no `start` for the document (a fresh clone, a deleted log), there is nothing to compare, and the job file is checked alone.
+
+A document stamped by the previous engine version needs `ENGINE migrate <doc>` once: its stamp has no `format` field, and `verify` refuses it. `migrate` rewrites the stamp, marks it `migrated: true` and logs the change. It does so only when the old stamp still matches the files, its claims match the job file, the job is stamped with a review record and inputs that pass intake, and the event log holds an ok `stamp` event for the document after its last `start`. Otherwise it refuses and says to start again with `ENGINE start <task> <doc> --adopt`.
+
+### What the stamp does not prove
+
+- That a reviewer ran. Nothing attests the reviewer's run: an agent could write an empty review itself.
+- That nobody edited the files. The job file, the findings file and the event log are plain files that an agent with file access can edit. The cross-checks raise the cost of a false stamp from one edited file to two forged ones; they do not make it impossible.
+- That the engine computed the hash. The hash has no secret key, so anyone can recompute it.
+- That the review count is complete. Renaming the document or deleting the event log (it is not committed) starts a new history: the two-round limit and the cross-checks start again.
+- That a copy sent elsewhere is the stamped text. A write through a connector or an artifact leaves no local file, and no hook sees it.
+- That a change claim carries an amount. D4 accepts any number, so a date or a year ("in 2024", "by 6 May") passes it.
 
 `python tools/lt_check.py stamp <doc>` writes a standalone stamp (`engine: false`) for a harness that cannot run the engine. It records only that the S and D rules passed. `lt_check.py verify` accepts it and says it is not an engine stamp; `logicstack.py verify`, the `Stop` hook and the CI recipe below refuse it. To bring such a document under the engine: `ENGINE start <task> <doc> --adopt`.
 
@@ -42,7 +53,7 @@ Takeaway: the further down the table, the harder to skip.
 | the order of the steps | the engine refuses a command the current stage does not accept | not through the engine; an agent that never opens a job is not in it |
 | before a write | Claude Code `PreToolUse` hook refuses a `Write`, `Edit` or `MultiEdit` of a markdown file in a deliverables folder that has no job, whose job was dropped, or whose skeleton has not passed | yes: outside the folders named in `.logicstack.json`, and by any other tool (a shell command, a connector, an artifact), which the hook never sees |
 | right after a write | Claude Code `PostToolUse` hook runs the document rules after a `Write`, `Edit` or `MultiEdit` of a document that has a skeleton | yes: by having no skeleton, or by writing with another tool |
-| at the end of a turn | Claude Code `Stop` hook blocks once while a job has no stamp (unless it waits in intake with no text yet, or was dropped), a skeleton has no valid engine stamp, or a markdown file in a deliverables folder has none, whatever wrote it | it blocks once, then shows the list to the person and lets the turn end, so a session cannot be trapped; it does not block while a subagent runs in the background; a document outside the deliverables folders with no job and no skeleton is not seen, nor is a copy sent to a connector |
+| at the end of a turn | Claude Code `Stop` hook, inside a project (the nearest folder with `.logicstack.json` or `.git`), blocks once while a job has no stamp (unless it waits in intake with no text yet, or was dropped), a skeleton has no valid engine stamp, or a markdown file in a deliverables folder has none, whatever wrote it | it blocks once, then shows the list to the person and lets the turn end, so a session cannot be trapped; it does not block while a subagent runs in the background; a document outside the deliverables folders with no job and no skeleton is not seen, nor is a copy sent to a connector, nor anything when the working directory is in no project |
 | on commit or merge | `ENGINE verify` in pre-commit or CI, which accepts only an engine stamp | not without changing the repository's settings |
 | the rules themselves | CI: every rule has a proving test, `RULES.md` matches the code, the skills match the specs | no |
 

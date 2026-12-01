@@ -90,15 +90,16 @@ Takeaway: the higher the row, the harder it is to skip.
 Known limits:
 
 - Whether the agent opens a job at all still rests on text: the session-start note and the skill descriptions. A document written outside a deliverables folder with no job is not seen by anything.
-- The write hooks see only `Write`, `Edit` and `MultiEdit`. A file written by a shell command or a connector is caught only at the end of the turn, and only inside a deliverables folder. A copy sent to a connector is not covered by the stamp.
+- The write hooks see only `Write`, `Edit` and `MultiEdit`. A file written by a shell command is caught only at the end of the turn, and only inside a deliverables folder. A write through a connector or an artifact leaves no local file, so no hook sees it, and the stamp does not cover that copy.
 - The engine records that the skeleton passed before the document was registered. It cannot see prose drafted somewhere else first.
-- Overlap and leaps of logic need understanding, so they rest on the review agent. That layer is probabilistic. Code checks neither its independence nor that a reviewer ran at all: the engine cannot tell a findings file the author wrote from one a reviewer returned.
+- Overlap and leaps of logic need understanding, so they rest on the review agent. That layer is probabilistic. Code checks neither its independence nor that a reviewer ran at all: an agent could write an empty review itself, and the engine cannot tell it from one a reviewer returned.
 - The engine refuses findings for a text that changed after it handed out the review. Running `next` after an edit hands out the new text, so findings about the old text can then be recorded against it.
-- A review of a text that keeps changing does not converge. The engine takes at most two review rounds per document, counted across its jobs in the event log, so dropping or restarting a job does not reset them while the log is kept. A job with no review of its own cannot be stamped, so a document whose two rounds were used by an earlier job stays a draft. The stamp records `reviewed: before-edit` when the document or the skeleton changed after the last review.
-- The stamp's hash has no secret key. `verify` also requires the job to be stamped when the job file is there; in a folder without job files (for example a repository that does not commit them), a stamp computed by hand passes.
+- A review of a text that keeps changing does not converge. The engine takes at most two review rounds per document, counted across its jobs in the event log, so dropping or restarting a job does not reset them while the log is kept. Renaming the document or deleting the log (it is not committed) starts the count again. A job with no review of its own cannot be stamped, so a document whose two rounds were used by an earlier job stays a draft. The stamp records `reviewed: before-edit` when the document or the skeleton changed after the last review.
+- The job file, the findings file and the event log are plain files that an agent with file access can edit, and the stamp's hash has no secret key. `stamp` and `verify` check the job's reviews against the log, so a false stamp takes two forged files instead of one edit; that makes it harder, not impossible. In a folder without job files (for example a repository that does not commit them), a stamp computed by hand passes `verify`.
+- A document stamped by the previous engine version needs `logicstack.py migrate` once before `verify` accepts it.
 - The `Stop` hook looks at the whole project, so it also reports another session's unstamped job in the same repository.
 - The deck task stamps the storyline document. It does not check a slide file: many decks keep titles in plain text boxes, where a script cannot tell which text is the title.
-- The word lists cover English and Korean, and they lean towards missing a case rather than blocking correct prose.
+- The word lists cover English and Korean, and they lean towards missing a case rather than blocking correct prose. D4 accepts any number as the amount of a change, so a date or a year satisfies it.
 - Tested so far on a small number of real documents. Expect false positives; waive them on the line with a reason and open an issue.
 
 ## Rules are proven or they do not exist
