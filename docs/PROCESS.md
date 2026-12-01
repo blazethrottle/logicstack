@@ -1,6 +1,6 @@
 # The quality process
 
-A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped and agrees with the event log. Section 2 ends with what the stamp does not prove. Until then it is a draft and is called a draft.
+A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped, holds the purpose the person confirmed on a card, and agrees with the event log. Section 2 ends with what the stamp does not prove. Until then it is a draft and is called a draft.
 
 `ENGINE` below means `python tools/logicstack.py`.
 
@@ -19,7 +19,7 @@ An agent that takes "finish the document" as its goal treats the gates as obstac
 
 The purpose is never left blank and never guessed. The agent drafts the four parts from the conversation and registers them as a proposal with `ENGINE purpose <doc> --why="..." --for="..." --achieve="..." --state="..."`. Each part needs real text (at least two words or 10 letters), and `state` may not use a vague term the D3 rule knows. A proposal is not a confirmation. `ENGINE next <doc>` then prints the card to ask: the header `purpose`, a question that shows the four parts word for word and asks whether this is the purpose of the request, and two options, `맞다` / `다르다` when the proposal is in Korean and `Correct` / `Not quite` otherwise.
 
-Only the person confirms, by answering that card in Claude Code (`AskUserQuestion`), and only the card-answer hook records it. No command line confirms. The hook compares the question with the registered proposal after collapsing whitespace:
+Only the person confirms, by answering that card in Claude Code (`AskUserQuestion`), and only the card-answer hook records it. No engine command confirms a purpose. The hook compares the question with the registered proposal after collapsing whitespace:
 
 - the confirm label (either language), on a card that shows the registered proposal: the proposal becomes the confirmed purpose, stored with the time and `by: "card"`;
 - a card that does not show the registered proposal: nothing is recorded, and the hook says the card must show it;
@@ -70,6 +70,8 @@ A document stamped by the previous engine version needs `ENGINE migrate <doc>` o
 
 - That a reviewer ran. Nothing attests the reviewer's run: an agent could write an empty review itself.
 - That the person read the purpose card. The hook checks that the card showed the registered purpose word for word and that the answer was the confirm label.
+- That the person, and not the agent, answered the card. The hook reads what it is given: an agent that can run commands can pipe a made-up card answer into `hooks/gate.py card-answer` itself, and the log then shows a confirmation like any other.
+- That the confirmed purpose matches the log when the log holds no `start` for the document (a fresh clone, a deleted log): then the job file is checked alone.
 - That nobody edited the files. The job file, the findings file and the event log are plain files that an agent with file access can edit. The cross-checks raise the cost of a false stamp from one edited file to two forged ones; they do not make it impossible.
 - That the engine computed the hash. The hash has no secret key, so anyone can recompute it.
 - That the review count is complete. Renaming the document or deleting the event log (it is not committed) starts a new history: the two-round limit and the cross-checks start again.

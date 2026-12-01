@@ -220,7 +220,11 @@ def flow(proven: set, bad: list) -> None:
     if code == 1 and "S13" in out:
         proven.add("S13")
     answer_all(doc)
-    expect(call("check", doc)[0] == 0, "intake did not pass with every input answered")
+    code, out = call("check", doc)
+    expect(code == 0, "intake did not pass with every input answered")
+    template = out[out.find('{\n "purpose"'):]
+    expect(template and all(json.dumps(v) in template.split("questions")[0] for v in PURPOSE.values()),
+           f"the skeleton template does not carry the confirmed purpose: {out[:400]!r}")
     doc.write_text(DOC, encoding="utf-8")                      # prose before the skeleton passed
     write_skeleton(doc)
     code, out = call("check", doc)
@@ -466,7 +470,8 @@ def claims_are_inside_the_hash(c: Case) -> None:
     sk_path = d.with_suffix(".logic.json")
     c.expect(stamp_of(d).get("format") == 2 and stamp_of(d).get("engine") is True, f"an engine stamp does not carry its format: {stamp_of(d)}")
     for field, value in (("reviewed", "before-edit"), ("skeleton_first", False), ("review_rounds", 2), ("task", "report"),
-                         ("assumed_inputs", ["decider"]), ("format", 1)):
+                         ("assumed_inputs", ["decider"]), ("format", 1), ("purpose", "none (migrated)"),
+                         ("purpose_confirmed", "2020-01-01T00:00:00")):
         sk = json.loads(sk_path.read_text(encoding="utf-8"))
         before = dict(sk["stamp"])
         sk["stamp"][field] = value
@@ -597,6 +602,9 @@ def malformed_input_is_refused(c: Case) -> None:
         cases.append((f"check with a skeleton that is {label}", d.with_suffix(".logic.json").name, ("check", d)))
     for label, mutate in (("in an unknown stage", lambda j: {**j, "stage": "Review"}), ("an array", lambda j: []),
                           ("inputs as a list", lambda j: {**j, "inputs": []}), ("a list as the task", lambda j: {**j, "task": ["decision"]}),
+                          ("a purpose that is a list", lambda j: {**j, "purpose": []}),
+                          ("a confirmed purpose without its time",
+                           lambda j: {**j, "purpose": {"proposal": None, "confirmed": {**PURPOSE, "by": "card"}, "corrections": []}}),
                           ("a BOM", None)):
         d = t / f"job-{len(cases)}.md"
         call("start", "decision", d)
@@ -949,7 +957,7 @@ def purpose_comes_first(c: Case) -> None:
     stamped(s)
     code, out = register(s, state="the publisher signed off one rhythm and the first issue date is on the calendar")
     j = job_of(s)
-    c.expect(code == 0 and j["stage"] == "intake" and not ls.confirmed(j) and "back to intake" in out
+    c.expect(code == 0 and j["stage"] == "intake" and not ls.confirmed(j) and "back to intake" in out and "--adopt" in out
              and call("verify", s)[0] == 1 and "stamp" not in json.loads(s.with_suffix(".logic.json").read_text(encoding="utf-8")),
              f"a new proposal on a stamped job did not move it back to intake: exit {code} {out.strip()[-200:]} stage {j['stage']}")
     c.expect(events(s, "purpose-proposed")[-1].get("reset") is True, "the log does not record that the proposal moved the job back")
@@ -971,6 +979,8 @@ def purpose_comes_first(c: Case) -> None:
     # P-10: the stamp records the card and the time, and verify needs the confirmation behind it
     v = t / "v.md"
     stamped(v)
+    out = call("next", v)[1]
+    c.expect("Report against the purpose" in out and "end state" in out, f"the stamped stage does not ask to report against the purpose: {out[-400:]!r}")
     st, conf = stamp_of(v), ls.confirmed(job_of(v))
     c.expect(st.get("purpose") == "card" and st.get("purpose_confirmed") == conf["at"], f"the stamp does not record the card and its time: {st}")
     job = job_of(v)
@@ -985,6 +995,19 @@ def purpose_comes_first(c: Case) -> None:
              f"log does not count the jobs waiting for a purpose confirmation: {log_line(t, 'jobs waiting')!r}")
     c.expect(log_line(t, "purpose corrections by the person:") == "purpose corrections by the person: 2 of 7 purpose cards answered",
              f"log does not count the person's corrections: {log_line(t, 'purpose corrections')!r}")
+
+
+def stamp_without_a_job_needs_the_card(c: Case) -> None:
+    """With no job file beside it, an engine stamp counts only when its hashed claims record the card (or a migration)."""
+    t = c.new()
+    claims = {"format": 2, "engine": True, "task": "decision", "reviewed": "current", "review_rounds": 1, "skeleton_first": True,
+              "assumed_inputs": [], "rules": len(lt.RULES)}
+    for label, extra, want in (("no purpose claim", {}, 1), ("purpose: card", {"purpose": "card", "purpose_confirmed": "2026-01-01T00:00:00"}, 0)):
+        d = t / f"{label.split()[0]}-{len(extra)}.md"
+        d.write_text(DOC, encoding="utf-8")
+        write_skeleton(d, lt.write_stamp(d, json.loads(json.dumps(SK)), {**claims, **extra}))
+        code, out = call("verify", d)
+        c.expect(code == want and (want == 0 or "purpose" in out), f"verify of an engine stamp with {label} and no job file gave exit {code}: {out.strip()[-200:]}")
 
 
 def examples_carry_engine_stamps(c: Case) -> None:
@@ -1022,6 +1045,18 @@ def docs_match_the_code(c: Case) -> None:
                  f"{name} tells Cursor users to copy the skills away from tools/ and specs/: {lines}")
     c.expect(chr(0x2014) not in docs[ROOT / "README.ko.md"], "README.ko.md holds an em dash")
 
+    # The purpose: the reviewer looks for it, the router and every task skill start with it, and the docs state the limit.
+    c.expect("| `purpose` |" in (ROOT / "agents/logic-adversary.md").read_text(encoding="utf-8"),
+             "the reviewer brief has no purpose failure to look for")
+    router = docs[ROOT / "skills/logic-mode/SKILL.md"]
+    c.expect("confirming the purpose with the person through a card" in router and "nothing is written before that" in router,
+             "logic-mode does not say that work starts by confirming the purpose through a card")
+    for task, spec in ls.specs().items():
+        c.expect("`ENGINE purpose <doc>`" in docs[ROOT / "skills" / spec["skill"] / "SKILL.md"], f"the {task} skill does not start with the purpose")
+    for name, words in (("README.md", "cannot confirm a purpose"), ("README.ko.md", "목적을 확인할 수 없으므로"),
+                        ("docs/harness.md", "cannot confirm one"), ("docs/PROCESS.md", "cannot confirm a purpose")):
+        c.expect(words in docs[ROOT / name], f"{name} does not say that a harness without Claude Code hooks cannot confirm a purpose")
+
     # The write hooks are registered for these tools only; the docs must not promise more.
     matchers = {h.get("matcher") for ev in json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"].values() for h in ev}
     c.expect("Write|Edit|MultiEdit" in matchers, f"hooks.json matchers changed: {matchers}; update this test and the docs")
@@ -1037,7 +1072,8 @@ def truth() -> list[str]:
     bad: list[str] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
-                    old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, examples_carry_engine_stamps,
+                    old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, stamp_without_a_job_needs_the_card,
+                    examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad))

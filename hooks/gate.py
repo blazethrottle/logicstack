@@ -3,7 +3,7 @@
 
 session-start : tell the agent that deliverables go through the engine and what the hooks cannot see, and list the tasks.
 pre-write     : before Write/Edit/MultiEdit of a markdown file inside a deliverables folder, refuse it unless a job exists,
-                was not dropped, and its skeleton has passed. Deliverables folders are listed in a .logicstack.json in a
+                was not dropped, the person confirmed its purpose, and its skeleton has passed (or the job adopted the file). Deliverables folders are listed in a .logicstack.json in a
                 folder above the file: {"deliverables": ["reports", "docs/decisions"]}. Every such config counts. A config
                 that cannot be read refuses markdown writes below it with exit 2 and says what is wrong.
 post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules. On failure, or when

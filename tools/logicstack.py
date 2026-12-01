@@ -7,7 +7,7 @@ where the author writes resolved reasons).
 
 Every job starts with its purpose. The agent registers a proposal in four parts; only the person confirms it, by answering
 the card `next` prints, and only the card-answer hook (hooks/gate.py, through answer_purpose_card) records that answer.
-No command here confirms a purpose.
+No engine command confirms a purpose.
 
   tasks                                          list the task specs
   start <task> <doc.md> [--adopt]                open a job. The document must have no text yet (--adopt: it must have text)
@@ -434,6 +434,8 @@ def job_shape(job) -> str | None:
             v = purpose.get(k)
             if v is not None and not (isinstance(v, dict) and all(isinstance(v.get(x), str) for x in PARTS)):
                 return f"purpose.{k} must be null or an object with the four parts {', '.join(PARTS)} as text"
+        if purpose.get("confirmed") is not None and not isinstance(purpose["confirmed"].get("at"), str):
+            return "purpose.confirmed must carry the time the person confirmed it, as text (at)"
         found = purpose.get("corrections", [])
         if not isinstance(found, list) or not all(isinstance(x, dict) and isinstance(x.get("text"), str) for x in found):
             return "purpose.corrections must be a list of {text, at}"
@@ -777,6 +779,10 @@ def cmd_purpose(a) -> int:
         notes.append(f"The job was in stage {was}" + (" with a confirmed purpose" if block["confirmed"] else "")
                      + ". A new proposal clears the confirmation and moves the job back to intake, because everything after "
                      "intake was built for the old purpose." + (" The stamp is removed." if was == "stamped" else ""))
+        if has_text(doc) and not job.get("adopted"):
+            notes.append(f"{doc.name} has text written for the old purpose, so the skeleton stage will ask you (O1) to move the file "
+                         f"away before the skeleton for the new purpose passes. To keep working on the text instead, drop this job and "
+                         f"start again with --adopt: {ME} drop {sh(doc)}")
         job["stage"] = "intake"
         job.pop("review_target", None)
         sk_path = paths(doc)[1]

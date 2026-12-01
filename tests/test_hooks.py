@@ -465,18 +465,28 @@ def card_answer_finds_the_job_that_asked(expect) -> None:
 
 def card_answer_stays_inside_the_project(expect) -> None:
     """Like the Stop hook, the card-answer hook looks only through the project that holds the working directory, and
-    outside a project only through the working directory itself."""
+    outside a project only through the working directory itself. Each case has one job, so no other rule can hide a miss."""
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         if marked_above(t):
-            print("note: no-project card case not run, because the temp folder sits inside a repository or a logicstack project")
+            print("note: no-project card cases not run, because the temp folder sits inside a repository or a logicstack project")
             return
+        # the purpose card, sent from the folder above, does not reach the job below it
+        waiting = t / "wait" / "plan.md"
+        engine("start", "decision", waiting)
+        confirm(t, waiting)
+        expect(not job_of(waiting).get("purpose", {}).get("confirmed"),
+               "outside a project, card-answer confirmed the purpose of a job in a subfolder of the working directory")
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        # an input card, sent from the folder above, does not reach a job below it whose purpose is confirmed
         deeper = t / "sub" / "plan.md"
         engine("start", "decision", deeper)
+        confirm(deeper.parent, deeper)
+        expect(job_of(deeper).get("purpose", {}).get("confirmed"), "outside a project, card-answer did not confirm the purpose in the working directory")
         card(t, "decider", "Who decides?", "The lead")
         expect(job_of(deeper)["inputs"].get("decider") is None,
                "outside a project, card-answer looked into a subfolder of the working directory")
-        confirm(deeper.parent, deeper)
         card(deeper.parent, "decider", "Who decides?", "The lead")
         expect(job_of(deeper)["inputs"].get("decider") == {"value": "The lead", "source": "user"},
                "outside a project, card-answer did not find the job in the working directory itself")
@@ -484,6 +494,8 @@ def card_answer_stays_inside_the_project(expect) -> None:
         t = project(Path(t) / "proj", ())
         outside = t.parent / "other" / "plan.md"
         engine("start", "decision", outside)
+        confirm(outside.parent, outside)
+        expect(job_of(outside).get("purpose", {}).get("confirmed"), "card-answer did not confirm the purpose of a job in its own folder")
         card(t, "decider", "Who decides?", "The lead")
         expect(job_of(outside)["inputs"].get("decider") is None, "card-answer recorded an answer into a job outside the project")
 

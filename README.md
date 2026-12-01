@@ -94,7 +94,7 @@ Takeaway: the higher the row, the harder it is to skip.
 Known limits:
 
 - Only the person confirms a purpose, by answering the card in Claude Code, and only the card-answer hook records it. A harness without Claude Code hooks cannot confirm a purpose, so it cannot run a job through the engine. There is no fallback.
-- The hook checks that the card showed the registered purpose word for word and that the answer was the confirm label. It cannot see whether the person read it.
+- The hook checks that the card showed the registered purpose word for word and that the answer was the confirm label. It cannot see whether the person read it, nor whether the person answered at all: an agent that can run commands can pipe a made-up card answer into the hook itself.
 - Whether the agent opens a job at all still rests on text: the session-start note and the skill descriptions. A document written outside a deliverables folder with no job is not seen by anything.
 - The write hooks see only `Write`, `Edit` and `MultiEdit`. A file written by a shell command is caught only at the end of the turn, and only inside a deliverables folder. A write through a connector or an artifact leaves no local file, so no hook sees it, and the stamp does not cover that copy.
 - The engine records that the skeleton passed before the document was registered. It cannot see prose drafted somewhere else first.
