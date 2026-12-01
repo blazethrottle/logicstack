@@ -1,0 +1,18 @@
+{
+  "task": "plan",
+  "skill": "work-plan",
+  "title": "Work plan",
+  "description": "Plan how a piece of work will be done: a project plan, a launch plan, a quarterly plan, an operating plan, a proposal for new work. Who does what by when, split without gaps, each step with an observable finish line. Use when asked for a plan, a roadmap, a schedule, a proposal or 'how do we do X'.",
+  "auto": true,
+  "question_types": ["how", "which", "whether", "what"],
+  "responses": ["decide", "act", "feedback"],
+  "form": null,
+  "output": "md",
+  "thinking": ["frame-the-question", "split-and-group", "set-criteria"],
+  "inputs": [
+    {"id": "outcome", "ask": "What must be true when the work is done, and how will we see it?", "why": "Steps are derived from the finish line, not from the list of things that could be done."},
+    {"id": "deadline", "ask": "What is the end date, and which dates in between are fixed?", "why": "The sequence is built backwards from fixed dates."},
+    {"id": "people", "ask": "Who is available to do the work, and who approves it?", "why": "Every step needs one owner. A step owned by \"the team\" is owned by nobody."},
+    {"id": "limits", "ask": "What is fixed: budget, dependencies on others, things that must not change?", "why": "A plan that ignores a limit fails at that limit."}
+  ]
+}

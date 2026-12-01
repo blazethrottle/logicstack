@@ -1,0 +1,18 @@
+{
+  "task": "slides",
+  "skill": "slide-storyline",
+  "title": "Slide storyline",
+  "description": "Plan a slide deck as a storyline before any slide is drawn: one message per slide written as a full sentence, slides ordered so the titles alone make the argument. Use when asked for a deck, slides, a presentation or a pitch.",
+  "auto": true,
+  "question_types": ["status", "what", "whether", "which", "how"],
+  "responses": ["understand", "feedback", "decide", "act"],
+  "form": null,
+  "output": "deck",
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
+  "inputs": [
+    {"id": "audience", "ask": "Who is the audience, how much do they already know, and do they agree with you so far?", "why": "The order of the slides depends on whether the audience agrees."},
+    {"id": "goal", "ask": "What should the audience decide or do when the deck ends?", "why": "Every slide is there to earn that response."},
+    {"id": "length", "ask": "How long is the slot, in minutes or in slides?", "why": "It caps the number of points the deck can prove."},
+    {"id": "material", "ask": "Which document, data or earlier deck is this built from?", "why": "Each number on a slide names its source."}
+  ]
+}

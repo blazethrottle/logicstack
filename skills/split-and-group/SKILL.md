@@ -1,6 +1,7 @@
 ---
 name: split-and-group
 description: "Split a whole into parts that do not overlap, leave nothing out and share one basis (MECE), or sort a pile of notes, data or findings into such groups. Use when listing options, causes, segments, tasks or evidence, and when a list has grown past five items."
+disable-model-invocation: true
 ---
 
 # Split and group

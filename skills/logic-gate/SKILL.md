@@ -1,17 +1,40 @@
 ---
 name: logic-gate
-description: "Pass a document through the logicstack gates before a person reads it: skeleton check, document check, independent adversarial review, stamp. Use before handing over any report, plan, analysis or decision request. A deliverable without a valid stamp is a draft."
+description: "Reference for the logicstack engine and its gates: the stages of a job, the skeleton file format, the review, the stamp and the waivers. Use when you need the exact file format or a command, or to bring an existing document under the gate."
+disable-model-invocation: true
 ---
 
 # logic-gate
 
-`<plugin>` is the folder two levels above this file. `CHECK` below means `python <plugin>/tools/lt_check.py`.
+`<plugin>` is the folder two levels above this file. `ENGINE` means `python <plugin>/tools/logicstack.py`. The rules are in `<plugin>/RULES.md`.
 
-A deliverable is done when `CHECK verify <doc>` passes. Not before.
+A deliverable is done when `ENGINE verify <doc>` passes. Not before.
+
+## Stages
+
+Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forward only when the gate passes.
+
+| stage | you do | the gate |
+|---|---|---|
+| intake | `ENGINE answer <doc> <id> --source user\|document\|assumed --value "..."` for each input of the task | every required input is answered and has a source |
+| skeleton | write `<name>.logic.json`; write no prose | the S rules, the task's fit, and the document is still empty |
+| draft | write `<name>.md` from the skeleton | the D rules |
+| review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | at least one review, no open finding, at most two rounds |
+| stamped | report the stamp line | any edit voids the stamp; `ENGINE check <doc>` reopens the job |
+
+`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did.
+
+## The files beside the document
+
+Takeaway: the engine writes the job file; you write the other two.
+
+| file | holds | written by |
+|---|---|---|
+| `report.job.json` | task, stage, intake answers, review rounds | the engine |
+| `report.logic.json` | the reasoning skeleton, and the stamp | you; the engine adds the stamp |
+| `report.findings.json` | the reviewer's JSON array | you, from the reviewer's output |
 
 ## The skeleton file
-
-Beside `report.md` lives `report.logic.json`. It is the reasoning, without the prose.
 
 ```json
 {
@@ -25,22 +48,30 @@ Beside `report.md` lives `report.logic.json`. It is the reasoning, without the p
   "groups": [{"title": "…", "basis": "what this split is based on",
               "items": [{"text": "…", "kind": "fact", "source": "…"},
                         {"text": "…", "kind": "judgment", "criterion": "…"}]}],
+  "method": [{"who": "…", "what": "…", "by": "…"}],
+  "slides": [{"title": "…", "proves": "a group title", "evidence": "…", "source": "…"}],
   "risks": ["…"], "if_not": "what happens if nothing is done",
   "unverified": ["…"],
   "shared_context": ["conventions the reader already knows"]
 }
 ```
 
-`stance` is for a whether-question, `choice` / `options` / `criteria` / `matrix` / `because` for the explain form. A complete example is in `<plugin>/examples/`.
+`stance` is for a whether-question. `choice`, `options`, `criteria`, `matrix` and `because` are for the explain form. `method` is for a how-question. `slides` is for the `slides` task. A complete example for each task is in `<plugin>/examples/`.
 
-## Gates
+## The review
 
-1. **Skeleton.** Write the skeleton. Run `CHECK skeleton <name>.logic.json`. Fix until it passes. Write no prose yet.
-2. **Document.** Write from the skeleton: the conclusion sentence in the first lines, one heading per group, a takeaway line above each table. Run `CHECK doc <name>.md`. Each failure names the line and the fix.
-3. **Independent review.** Spawn the `logic-adversary` agent. Give it the two paths and nothing else. Save its JSON as `<name>.findings.json`. Run `CHECK findings <name>.findings.json --doc <name>.md`. Findings without an exact quote are dropped.
-4. **Resolve.** For each surviving finding: fix the document, or add `"resolved": "<reason>"` to the finding when you can show it is wrong. Never delete a finding.
-5. **Stamp.** `CHECK stamp <name>.md --findings <name>.findings.json`. The stamp records a hash. Any later edit to the document or skeleton invalidates it.
-6. **Report.** Say which gates ran. `reviewed: false` on a stamp means gate 3 was skipped. Say so in plain words.
+Spawn the `logic-adversary` agent. Give it the document path and the skeleton path, and nothing else. Save its JSON array as `<name>.findings.json` and run `ENGINE review <doc>`. Findings without an exact quote from the document are dropped. For each finding that is kept: fix the document, or add `"resolved": "<reason>"` to the finding when you can show it is wrong. Never delete a finding.
+
+The stamp records which text the review read:
+
+- `reviewed: current` means nothing was edited after the last review.
+- `reviewed: before-edit` means the document was edited after the last review. This is the normal case after fixing findings. Say so in your report.
+
+A job takes at most two review rounds. A review of a text that keeps changing does not converge, so the engine refuses a third.
+
+## An existing document
+
+`ENGINE start <task> <doc> --adopt` opens a job for a document that already has text. The stamp then records `skeleton_first: false`.
 
 ## Waivers
 
@@ -48,4 +79,4 @@ An exception goes on the offending line with its reason: `<!-- lt-allow: D4 quot
 
 ## Without hooks
 
-In Claude Code the plugin's hooks run gate 2 after every write and block the end of the turn while a deliverable has no valid stamp. In a harness without hooks nothing runs by itself, so run `CHECK verify` yourself as the last step and paste its output into your reply.
+In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the document rules after every write, and block the end of the turn while a job has no stamp. A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.

@@ -1,6 +1,7 @@
 ---
 name: frame-the-question
 description: "Turn a request into the question the reader needs answered and the response you want from them, before any writing or research. Use at the start of every report, plan, analysis or recommendation, and whenever the work has drifted from what was asked."
+disable-model-invocation: true
 ---
 
 # Frame the question

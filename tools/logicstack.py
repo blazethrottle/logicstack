@@ -39,6 +39,7 @@ ACCEPTS = {
     "review": {"review"},
     "stamp": {"review"},
 }
+MAX_REVIEWS = 2
 ME = "python " + str(Path(__file__).resolve()).replace("\\", "/")
 
 
@@ -108,13 +109,45 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
         return [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
     sk = json.loads(sk_path.read_text(encoding="utf-8"))
     fails = lt.check_inputs(spec, job["inputs"]) + lt.check_skeleton(sk) + lt.check_task(sk, spec)
+    deck = spec.get("output") == "deck"
+    if deck:
+        fails += lt.check_slides(sk)
     if stage == "skeleton":
         if has_text(doc) and not job.get("adopted"):
             fails.append(("O1", f"{doc.name} already has text, but the skeleton has not passed. Move the text away, pass the skeleton, then write from it."))
         return fails
     if not has_text(doc):
         return fails + [("G1", f"{doc.name} is empty. Write it from the skeleton.")]
-    return fails + lt.check_doc(doc.read_text(encoding="utf-8"), sk)
+    text = doc.read_text(encoding="utf-8")
+    return fails + lt.check_doc(text, sk) + (lt.check_storyline(text, sk) if deck else [])
+
+
+def template(spec: dict) -> str:
+    """A skeleton to fill in, shaped for the task, so the agent does not have to look the format up."""
+    qtypes = spec["question_types"]
+    sk: dict = {"questions": [{"text": "<the question, one sentence ending in ?>", "type": "|".join(qtypes)}],
+                "expected_response": "|".join(spec["responses"]),
+                "form": spec["form"] or "parallel|explain",
+                "conclusion": {"text": "<the answer, one sentence>"}}
+    if "whether" in qtypes:
+        sk["conclusion"]["stance"] = "yes|no (for a whether question)"
+    if spec["form"] != "parallel":
+        sk["conclusion"].update(choice="<option id>", because=["<criterion id>"])
+        sk["options"] = [{"id": "a", "name": "<every option, including doing nothing>"}]
+        sk["criteria"] = [{"id": "c1", "name": "<2 to 4 criteria>", "why": "<why this criterion matters here>"}]
+        sk["matrix"] = {"a": {"c1": "<every option on every criterion>"}}
+    sk["groups"] = [{"title": "<2 to 5 groups; each title becomes a heading>", "basis": "<what this split is based on>",
+                     "items": [{"text": "<a fact>", "kind": "fact", "source": "<where it comes from>"},
+                               {"text": "<a judgment>", "kind": "judgment", "criterion": "<what it rests on>"}]}]
+    if "how" in qtypes:
+        sk["method"] = [{"who": "<one owner>", "what": "<one action>", "by": "<date or observable event>"}]
+    if spec.get("output") == "deck":
+        sk["slides"] = [{"title": "<the point of the slide, as a sentence>", "proves": "<a group title, question or conclusion>",
+                         "evidence": "<the one chart, table or few lines>", "source": "<needed when there is a number>"}]
+    sk.update(risks=["<needed when the response is decide or act>"], if_not="<what happens if nothing is done>",
+              unverified=["<what you could not check; [] when nothing>"],
+              shared_context=["<conventions the reader already knows; optional>"])
+    return json.dumps(sk, ensure_ascii=False, indent=1)
 
 
 def open_findings(doc: Path) -> int:
@@ -143,8 +176,8 @@ def guidance(doc: Path, job: dict) -> str:
         return "\n".join(lines)
     if stage == "skeleton":
         return "\n".join([head, f"Write the reasoning skeleton to {sk_path.as_posix()}. Write no prose yet: {doc.name} must stay empty until this passes.",
-                          f"The skeleton format is in {(ROOT / 'skills/logic-gate/SKILL.md').as_posix()}.",
-                          f"This task: question types {spec['question_types']}, response {spec['responses']}, form {spec['form']}.",
+                          "Fill this in. Leave out the keys that do not apply (options, criteria and matrix belong to the explain form).",
+                          template(spec),
                           f"How to think it through: {spec['guide']}" + (f" and {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
     if stage == "draft":
@@ -162,9 +195,10 @@ def guidance(doc: Path, job: dict) -> str:
             current = reviews[-1]["doc"] == lt.fingerprint(doc)
             lines += [f"Reviews so far: {len(reviews)}. Open findings: {n}. The last review read " + ("this text." if current else "an earlier text."),
                       "For each open finding: fix the document, or add \"resolved\": \"<reason>\" to the finding when you can show it is wrong.",
-                      f"Stamp: {ME} stamp {d}",
-                      "The stamp records reviewed: current only if nothing was edited after the last review. After edits it records",
-                      f"reviewed: before-edit. For reviewed: current, get one more review of the new text and run: {ME} review {d}"]
+                      f"Then stamp: {ME} stamp {d}",
+                      "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is.",
+                      "Do not start another review on your own. One more round is accepted (two in total) only when the person asked",
+                      "for a review of the final text; a third is refused."]
         return "\n".join(lines)
     return "\n".join([head, "Stamped. Report which gates ran, the stamp's reviewed value, and the assumed inputs.",
                       f"Any edit voids the stamp. After an edit run: {ME} check {d}"])
@@ -245,6 +279,10 @@ def cmd_review(a) -> int:
     doc = Path(a.doc)
     job = load_job(doc)
     refuse_unless(job, "review", doc)
+    if len(job["reviews"]) >= MAX_REVIEWS:
+        lt.report([("F3", f"This job already had {MAX_REVIEWS} review rounds. Reviews of a text that keeps changing do not converge. "
+                          f"Fix or resolve what is open and stamp: {ME} stamp {doc.as_posix()}")])
+        return 1
     findings_path = Path(a.findings) if a.findings else paths(doc)[2]
     if not findings_path.is_file():
         raise Refused(f"No findings file: {findings_path.as_posix()}. Save the reviewer's JSON array there (an empty array is a valid review).")

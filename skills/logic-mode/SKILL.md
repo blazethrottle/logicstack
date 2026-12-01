@@ -1,39 +1,45 @@
 ---
 name: logic-mode
-description: "Router for any work a person will read and act on: a report, a plan, a decision request, an analysis, research notes, a slide storyline. Frames the question, builds a reasoning skeleton, writes from it and passes the gate. Use for /logic-mode or when asked to write, summarize, analyze, plan or recommend."
+description: "Router for any work a person will read and act on: a report, a decision request, a strategy, a plan, a market analysis, research, a slide deck. Opens a job in the logicstack engine, which asks for the missing inputs, checks the reasoning skeleton and the document, and stamps the result. Use for /logic-mode or when asked to write, summarize, analyze, plan, research or recommend."
 ---
 
 # logic-mode
 
-`<plugin>` is the folder two levels above this file. Other skills live at `<plugin>/skills/<name>/SKILL.md`. The checker is `python <plugin>/tools/lt_check.py`.
+`<plugin>` is the folder two levels above this file. `ENGINE` below means `python <plugin>/tools/logicstack.py`.
 
 ## Non-negotiables
 
-- The first thing you produce is the question, not prose. Restate what was asked as one or two questions and say what you want the reader to do with the answer.
-- A deliverable is a document with a skeleton beside it (`<name>.logic.json`) and a valid stamp. Anything else is a draft, and you call it a draft.
+- Do not start writing. Open a job, and let the engine say what comes next: `ENGINE next <doc>`, then `ENGINE check <doc>`, until the stamp.
+- The engine holds the order: inputs, skeleton, draft, review, stamp. It refuses a step whose earlier step has not passed. When it refuses, do what its message says. Do not work around it.
+- Ask the person only for the inputs you cannot fill from the conversation or a document. Ask once, in one message, in their language. Record a guess as `assumed`.
 - You do not review your own reasoning. The `logic-adversary` agent does, with nothing but the document and the skeleton.
 - When a gate fails, fix the document. Do not weaken the skeleton to match weak prose.
-- When you could not pass a gate, say which one and why. Never report a draft as done.
+- A document without a stamp is a draft, and you call it a draft.
 
-## Route
+## Pick the task
 
-Takeaway: every route ends in `logic-gate`.
+Takeaway: one task per deliverable. `ENGINE tasks` prints this list from the specs.
 
-| The work | Read these skills, in order |
-|---|---|
-| Any deliverable, first step | `frame-the-question` |
-| Material to organise (notes, data, sources, a long brief) | `split-and-group`, then `so-what-check` |
-| A choice or a recommendation | `set-criteria`, then `decision-request` |
-| A status, a result, a summary of work done | `write-report` |
-| A market, a competitor set, a business situation | `market-analysis` |
-| Slides | `slide-storyline` |
-| Before handing anything over | `logic-gate` |
-| The same correction arrives a second time | `encode-the-lesson` |
+| The person wants | Task | Start it with |
+|---|---|---|
+| a status, a result, a summary of work done | `report` | `ENGINE start report <doc.md>` |
+| a choice, a go/no-go, an approval | `decision` | `ENGINE start decision <doc.md>` |
+| a direction, priorities, what to focus on | `strategy` | `ENGINE start strategy <doc.md>` |
+| how a piece of work will be done | `plan` | `ENGINE start plan <doc.md>` |
+| a market, competitors, a business situation | `market-analysis` | `ENGINE start market-analysis <doc.md>` |
+| what the sources say about a question | `research` | `ENGINE start research <doc.md>` |
+| a deck or a presentation | `slides` | `ENGINE start slides <doc.md>` |
+
+A request that holds a direction and its execution is two deliverables: `strategy` or `decision` first, then `plan`.
 
 ## Small work
 
-A one-line answer, a typo fix or a lookup needs no skeleton. Check one thing: did you answer the question that was asked.
+A one-line answer, a typo fix, a lookup or a reply that stays in the chat needs no job. Check one thing: did you answer the question that was asked.
 
 ## Reply
 
-Open with the question and the conclusion. Then say which gates ran and which did not. List what is unverified.
+Open with the question and the conclusion. Then paste the stamp line the engine printed: the task, `reviewed`, the review rounds, the assumed inputs. List what is unverified. If a gate did not pass, say which one and why.
+
+## The same correction arrives a second time
+
+Use `encode-the-lesson`: turn it into a rule that fails, with a test that proves it fires.

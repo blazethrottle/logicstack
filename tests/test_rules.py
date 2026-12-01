@@ -100,9 +100,34 @@ def main():
         (t / "n.md").write_text(DOC + NL + "One more sentence." + NL, encoding="utf-8")
         if lt.main(["verify", str(t / "n.md")]) != 1:
             bad.append("G1: the stamp survived an edit")
+    # S14: a plan that says how, with no owner and no date
+    plan = sk(lambda s: (s["questions"].append({"text": "How do we start it?", "type": "how"}),
+                         s.update(method=[{"who": "the editor", "what": "send the first issue", "by": "6 May"}])))
+    if lt.check_skeleton(plan):
+        bad.append("S14: a how-question with a full method did not pass")
+    plan["method"][0]["who"] = ""
+    extra = set()
+    if "S14" in {r for r, _ in lt.check_skeleton(plan)}:
+        extra.add("S14")
+    # L1, L2, L3: a deck planned as slide titles
+    titles = ["Should the newsletter go out weekly or every two weeks?", "One writer cannot sustain a weekly issue of 800 words"]
+    deck = sk(lambda s: s.update(slides=[
+        {"title": titles[0], "proves": "question", "evidence": "the decision and who makes it"},
+        {"title": titles[1], "proves": s["groups"][0]["title"], "evidence": "table: hours per issue", "source": "editor's log, April"}]))
+    story = "".join(f"{n}. {t}" + NL for n, t in enumerate(titles, 1))
+    if lt.check_slides(deck) or lt.check_storyline(story, deck):
+        bad.append("L1-L3: a well-formed deck did not pass")
+    topic = copy.deepcopy(deck); topic["slides"][1]["title"] = "Workload analysis"       # a topic label, the classic bad slide title
+    if "L1" in {r for r, _ in lt.check_slides(topic)}:
+        extra.add("L1")
+    unsourced = copy.deepcopy(deck); unsourced["slides"][1].pop("source")
+    if "L2" in {r for r, _ in lt.check_slides(unsourced)}:
+        extra.add("L2")
+    if "L3" in {r for r, _ in lt.check_storyline(f"1. {titles[1]}" + NL + f"2. {titles[0]}" + NL, deck)}:
+        extra.add("L3")
     engine_proven, engine_bad = test_engine.run()   # S13, T1, O1, F2 fire only through the engine's stages
     bad += engine_bad
-    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | engine_proven
+    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | extra | engine_proven
     for rule in lt.RULES:
         if rule not in proven:
             bad.append(f"{rule}: no test proves it fires")

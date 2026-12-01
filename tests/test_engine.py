@@ -113,6 +113,17 @@ def run() -> tuple[set, list]:
         expect(call("review", doc2)[0] == 0 and call("stamp", doc2)[0] == 0, "clean review did not stamp")
         expect(stamp_of(doc2)["reviewed"] == "current" and stamp_of(doc2)["skeleton_first"] is True, "clean stamp fields are wrong")
 
+        # F3: the review loop that never converges is cut at two rounds
+        doc6 = t / "f.md"
+        to_review(doc6)
+        doc6.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
+        expect(call("review", doc6)[0] == 0 and call("review", doc6)[0] == 0, "two review rounds were not accepted")
+        code, out = call("review", doc6)
+        if code == 1 and "F3" in out:
+            proven.add("F3")
+        else:
+            bad.append("F3: a third review round was accepted")
+
         # T1: the wrong task for the question
         doc3 = t / "c.md"
         call("start", "decision", doc3)
@@ -161,7 +172,7 @@ def run() -> tuple[set, list]:
         code, out = call("log", t)
         expect("of " in out and "Not in this log" in out and "jobs started:" in out, "log does not print its denominators or its blind spot")
         started = [l for l in out.splitlines() if l.startswith("jobs started:")]
-        expect(started and int(started[0].split(":")[1]) == 4, f"log counted the wrong number of started jobs: {started}")
+        expect(started and int(started[0].split(":")[1]) == 5, f"log counted the wrong number of started jobs: {started}")
     return proven, bad
 
 

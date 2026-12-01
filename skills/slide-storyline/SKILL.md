@@ -2,23 +2,61 @@
 name: slide-storyline
 description: "Plan a slide deck as a storyline before any slide is drawn: one message per slide written as a full sentence, slides ordered so the titles alone make the argument. Use when asked for a deck, slides, a presentation or a pitch."
 ---
+<!-- Generated from specs/slides/ by tools/gen_skills.py. Edit the spec or guide.md there, then regenerate. -->
 
 # Slide storyline
 
-A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. Write the storyline first, as text.
+`<plugin>` is the folder two levels above this file. `ENGINE` below means `python <plugin>/tools/logicstack.py`.
 
-## Steps
+## Start
 
-1. `frame-the-question`. A deck usually aims at `decide` or `act`. Note how much the audience already knows and whether they agree with you.
-2. Build the skeleton as for a document: conclusion, 2 to 5 groups, and the explain form if the deck recommends a choice.
-3. **Turn the skeleton into slide titles.** Each title is a full sentence that states the point of the slide. "Churn doubled in the under-25 segment after the price change", not "Churn analysis".
-4. **Read the titles in order, and nothing else.** They must make the argument on their own. A title that only names a topic is a slide without a point. A gap between two titles is a missing slide. Two titles saying the same thing is one slide.
-5. **Give each slide one job.** Under the title goes only what proves the title: one chart, one table or a few lines. If the body proves something else, change the title or move the body.
-6. **Order by the audience.**
+1. Before you write anything, open a job: `ENGINE start slides <path/to/document.md>`. The document must not exist yet.
+2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
+3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
+
+## What the engine asks for first
+
+Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.
+
+| id | question | why it is needed |
+|---|---|---|
+| `audience` | Who is the audience, how much do they already know, and do they agree with you so far? | The order of the slides depends on whether the audience agrees. |
+| `goal` | What should the audience decide or do when the deck ends? | Every slide is there to earn that response. |
+| `length` | How long is the slot, in minutes or in slides? | It caps the number of points the deck can prove. |
+| `material` | Which document, data or earlier deck is this built from? | Each number on a slide names its source. |
+
+This task answers a `status` or `what` or `whether` or `which` or `how` question, expects the response `understand` or `feedback` or `decide` or `act`, and uses the `None` form.
+
+A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. The deliverable of this task is the storyline: a document that lists every slide title in order. Build the slides only after it is stamped.
+
+## The slides go in the skeleton
+
+Add a `slides` list to the skeleton. The gate reads it.
+
+```json
+"slides": [
+  {"title": "Churn doubled in the under-25 segment after the price change",
+   "proves": "Where we are",
+   "evidence": "line chart: monthly churn by age band, 12 months",
+   "source": "billing export, 2 June"}
+]
+```
+
+- `title` is a full sentence that states the point of the slide. "Churn doubled in the under-25 segment after the price change", not "Churn analysis".
+- `proves` is the title of the group this slide supports, or `question` or `conclusion` for the opening slides.
+- `evidence` is the one chart, table or few lines that prove the title.
+- `source` is required when the title or the evidence carries a number.
+
+## What to do at each stage
+
+1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, and the explain form if the deck recommends a choice. Then turn it into slide titles.
+2. **Skeleton.** Read the titles in order, and nothing else. They must make the argument on their own. A title that only names a topic is a slide without a point. A gap between two titles is a missing slide. Two titles saying the same thing is one slide.
+3. **Skeleton.** Give each slide one job. If the evidence proves something else, change the title or move the evidence.
+4. **Skeleton.** Order by the audience.
    - They are neutral or agree, or time is short: the conclusion slide comes second, right after the question.
    - They disagree: question, then the facts you both accept, then the criteria, then the conclusion.
    Either way the first slide states the question and what you want from them.
-7. Write the storyline as a markdown document: one heading per group, the slide titles as a numbered list under each. Pass `logic-gate` on that document. Build the slides only after it is stamped.
+5. **Draft.** Write the storyline document: one heading per group, the slide titles as a numbered list under the headings, in the order of the skeleton's `slides`. The gate compares the two lists.
 
 ## Checks on each slide
 
@@ -26,6 +64,6 @@ A deck is an argument cut into pages. If the argument is unclear, no layout will
 - Is the number in the title the same number as on the chart?
 - Does the slide still need to exist if the one before it is read carefully?
 
-## What this skill does not do
+## What this task does not do
 
-Layout, colour and chart styling. Use a design skill for those, after the storyline is stamped.
+It does not check the deck file. Many decks hold their titles in plain text boxes, so a script cannot tell which text is the title. Layout, colour and chart styling are also outside it. Build the slides from the stamped storyline and keep each title as it was stamped.

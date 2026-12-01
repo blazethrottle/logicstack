@@ -1,6 +1,7 @@
 ---
 name: so-what-check
 description: "Draw a conclusion from data, sources or findings and prove it follows: ask 'so what?' to summarise, then 'why so?' to test that the material alone supports the summary. Use when summarising a table, chart, log, interview, article or a set of facts, and before writing any 'therefore'."
+disable-model-invocation: true
 ---
 
 # So what, why so

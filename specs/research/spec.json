@@ -1,0 +1,18 @@
+{
+  "task": "research",
+  "skill": "research-brief",
+  "title": "Research brief",
+  "description": "Research a question and report what the sources support: desk research, source reviews, fact checks, background briefs, comparisons of what is known. Covers the question without gaps, keeps facts and judgments apart, and ends with an answer. Use when asked to research, look into, investigate, fact-check or find out about something.",
+  "auto": true,
+  "question_types": ["what", "status", "whether", "which"],
+  "responses": ["understand", "feedback", "decide"],
+  "form": null,
+  "output": "md",
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
+  "inputs": [
+    {"id": "question", "ask": "Which question or claim must the research settle?", "why": "Sources are collected to answer a question. A pile of findings with no question has no conclusion."},
+    {"id": "use", "ask": "What will be done with the answer?", "why": "It sets how sure the answer has to be and where to stop."},
+    {"id": "scope", "ask": "Which period, region and kinds of source are in, and which are out?", "why": "The coverage is laid out before the search, so a missing part shows as an empty box."},
+    {"id": "depth", "ask": "How much time is this worth, and how certain does the answer need to be?", "why": "Research has no natural end. The stopping rule is set before it starts."}
+  ]
+}

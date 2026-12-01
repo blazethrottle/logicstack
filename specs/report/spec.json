@@ -1,0 +1,18 @@
+{
+  "task": "report",
+  "skill": "write-report",
+  "title": "Write a report",
+  "description": "Write a report a busy reader can act on: status updates, results of finished work, incident summaries, weekly reviews. Answer first, grounds in a few non-overlapping groups, no work log. Use when asked to report, summarise, update or write up.",
+  "auto": true,
+  "question_types": ["status", "what"],
+  "responses": ["understand", "feedback", "act"],
+  "form": "parallel",
+  "output": "md",
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
+  "inputs": [
+    {"id": "reader", "ask": "Who reads this, and what will they do after reading it?", "why": "The depth and the grouping follow the reader's next step."},
+    {"id": "question", "ask": "What does the reader want to know? Say it as one question.", "why": "A report that answers a question nobody asked gets sent back."},
+    {"id": "scope", "ask": "Which period, project or part of the business does it cover?", "why": "The whole must be named before it can be split without gaps."},
+    {"id": "sources", "ask": "Where are the facts: which files, data, logs or people?", "why": "Every fact in the report carries its source."}
+  ]
+}

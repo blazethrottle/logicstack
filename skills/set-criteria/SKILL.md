@@ -1,6 +1,7 @@
 ---
 name: set-criteria
 description: "Set the criteria for a judgment when none were given, and evaluate every option on every criterion. Use for any recommendation, comparison, prioritisation, go/no-go or 'which is better' question, and whenever you are about to write 'I recommend'."
+disable-model-invocation: true
 ---
 
 # Set criteria

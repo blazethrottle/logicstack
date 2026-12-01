@@ -43,7 +43,11 @@ RULES = {
     "S11": ("type", "A document that asks for a decision or action states the risks and what happens if nothing is done"),
     "S12": ("type", "Unverified items are listed (an explicit empty list when there are none)"),
     "S13": ("type", "Every required input of the task is answered and carries its source (user, document or assumed)"),
+    "S14": ("type", "A how-question lists the method: who does what by when"),
     "T1": ("type", "The question type, the expected response and the form fit the task's spec"),
+    "L1": ("lint", "A slide title is a sentence of three or more words, not a topic label"),
+    "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
+    "L3": ("lint", "The storyline document lists the skeleton's slide titles as numbered items, in the same order"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
     "D2": ("lint", "Every group title appears as a heading"),
     "D3": ("lint", "No vague conditions (as needed, as appropriate, depending on the situation)"),
@@ -55,6 +59,7 @@ RULES = {
     "W1": ("lint", "A waiver carries a reason"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when no edit followed the last review"),
+    "F3": ("gate", "A job takes at most two review rounds"),
     "O1": ("gate", "The skeleton passes before the document exists, unless the job records that it adopted an existing one"),
     "G1": ("gate", "The stamp hash matches the current document and skeleton"),
 }
@@ -161,6 +166,12 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
         if not because or not set(because) <= set(crit_ids):
             add("S10", "List in conclusion.because the ids of the criteria the conclusion rests on.")
 
+    if any(q.get("type") == "how" for q in qs):
+        method = sk.get("method")
+        if not isinstance(method, list) or not method or not all(
+                isinstance(m, dict) and all(str(m.get(k, "")).strip() for k in ("who", "what", "by")) for m in method):
+            add("S14", "This is a how-question. Fill method with steps, each {who, what, by}: one owner, one action, one date or observable event.")
+
     if sk.get("expected_response") in ("decide", "act"):
         if not sk.get("risks") or not (sk.get("if_not") or "").strip():
             add("S11", "This document asks for a decision or action. Fill risks and if_not (what happens if nothing is done).")
@@ -199,6 +210,41 @@ def check_task(sk: dict, spec: dict) -> list[tuple[str, str]]:
     if spec.get("form") in FORMS and sk.get("form") in FORMS and sk.get("form") != spec["form"]:
         out.append(("T1", f"Task {spec['task']!r} uses form {spec['form']!r}, not {sk.get('form')!r}."))
     return out
+
+
+def check_slides(sk: dict) -> list[tuple[str, str]]:
+    """L1, L2: the deck is planned in the skeleton, one entry per slide."""
+    slides = sk.get("slides")
+    if not isinstance(slides, list) or not slides:
+        return [("L2", "A deck needs a slides list in the skeleton: [{title, proves, evidence, source}].")]
+    out = []
+    anchors = {norm(g.get("title", "")) for g in sk.get("groups") or []} | {"question", "conclusion"}
+    for n, s in enumerate(slides, 1):
+        title, evidence = str(s.get("title", "")).strip(), str(s.get("evidence", "")).strip()
+        if len(title.split()) < 3 or title.endswith(":"):
+            out.append(("L1", f"Slide {n} title {title!r} names a topic. Write the point of the slide as a sentence."))
+        if norm(str(s.get("proves", ""))) not in anchors:
+            out.append(("L2", f"Slide {n}: proves must be a group title, 'question' or 'conclusion', not {s.get('proves')!r}."))
+        if not evidence:
+            out.append(("L2", f"Slide {n}: name the evidence, the one chart, table or few lines that prove the title."))
+        if re.search(r"\d", title + evidence) and not str(s.get("source", "")).strip():
+            out.append(("L2", f"Slide {n} carries a number. Name its source."))
+    return out
+
+
+def check_storyline(text: str, sk: dict) -> list[tuple[str, str]]:
+    """L3: the numbered items of the document are the slide titles, in order."""
+    want = [norm(str(s.get("title", ""))) for s in sk.get("slides") or []]
+    got = []
+    for _, line, code in body_lines(text):
+        m = re.match(r"^(\d+)[.)]\s+(.*)$", line) if not code else None
+        if m:
+            got.append(norm(WAIVER.sub("", m.group(2))))
+    if got != want:
+        first = next((i for i, (a, b) in enumerate(zip(got, want), 1) if a != b), min(len(got), len(want)) + 1)
+        return [("L3", f"The document has {len(got)} numbered slide titles and the skeleton has {len(want)}; they first differ at slide {first}. "
+                       "List every slide title from the skeleton as a numbered item, in order, word for word.")]
+    return []
 
 
 def fingerprint(path: Path) -> str:

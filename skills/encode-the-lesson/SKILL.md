@@ -1,6 +1,7 @@
 ---
 name: encode-the-lesson
 description: "When the same correction to your writing or reasoning arrives a second time, turn it into a check that fails, instead of another line of advice. Also use to change, relax or remove a logicstack rule. Use for /encode-the-lesson or when a person says 'I told you this before'."
+disable-model-invocation: true
 ---
 
 # Encode the lesson
