@@ -664,10 +664,18 @@ def check_findings(findings: list, text: str) -> tuple[list, list]:
     return kept, dropped
 
 
+RESOLVED_HOW = ("a reason in words: at least two words or 10 letters, such as what you changed or why the finding is wrong. "
+                "true, 'x', 'ok' or 'n/a' closes nothing")
+
+
 def is_resolved(f: dict) -> bool:
-    """resolved closes a finding only as a reason in words: true, "" or a lone mark is not a reason."""
+    """resolved closes a finding only as a real reason: at least two words, or 10 letters or digits. true, "", "x", "ok"
+    and "n/a" are not reasons."""
     reason = f.get("resolved")
-    return isinstance(reason, str) and bool(re.search(r"\w", reason))
+    if not isinstance(reason, str):
+        return False
+    words = [w for w in reason.split() if re.search(r"\w", w)]
+    return len(words) >= 2 or len(re.findall(r"\w", reason)) >= 10
 
 
 def digest(doc: Path, sk: dict) -> str:
@@ -781,7 +789,7 @@ def main(argv: list[str] | None = None) -> int:
             kept, _ = check_findings(load_findings(Path(a.findings)), text)
             open_findings = len([f for f in kept if not is_resolved(f)])
             if open_findings:
-                fails.append(("F1", f"{open_findings} review finding(s) are open. Fix them, or set resolved to the reason in words."))
+                fails.append(("F1", f"{open_findings} review finding(s) are open. Fix them, or set resolved to {RESOLVED_HOW}."))
         if fails:
             return report(fails)
         write_stamp(doc, sk, {"format": STAMP_FORMAT, "engine": False, "rules": len(RULES)})

@@ -63,7 +63,7 @@ Takeaway: the engine writes the job file; you write the other two.
 
 Spawn the `logic-adversary` agent. Give it the document path and the skeleton path, and nothing else. Save its JSON array as `<name>.findings.json` and run `ENGINE review <doc>`. Findings without an exact quote from the document are dropped. The review counts for the text the engine handed it out for: if you edit the document or the skeleton before `ENGINE review`, the engine refuses the findings, and you get a fresh review of the current text or run `ENGINE next` again.
 
-The job keeps every finding a review kept. For each one: fix the document so the quoted words are gone, or add `"resolved": "<what you changed, or why it is wrong>"` to it in the findings file. `true` or an empty string is not a reason. Deleting a finding or the file closes nothing.
+The job keeps every finding a review kept. For each one: fix the document so the quoted words are gone, or add `"resolved": "<what you changed, or why it is wrong>"` to it in the findings file. The reason needs at least two words or 10 letters: `true`, an empty string, `"x"`, `"ok"` or `"n/a"` is not a reason. Deleting a finding or the file closes nothing.
 
 The stamp records which text the review read:
 

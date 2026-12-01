@@ -189,7 +189,9 @@ def main():
         # F1 in a standalone stamp: resolved closes a finding only as a reason in words
         (t / "m.md").write_text(DOC, encoding="utf-8")
         (t / "m.logic.json").write_text(json.dumps(SK, ensure_ascii=False), encoding="utf-8")
-        for resolved, closes in ((True, False), (" ", False), ("The count is from this week's export.", True)):
+        for resolved, closes in ((True, False), (" ", False), ("x", False), ("ok", False), ("n/a", False), ("N/A.", False),
+                                 ("수정함", False), ("The count is from this week's export.", True), ("출처를 표 아래에 적었다", True),
+                                 ("Superseded", True)):
             (t / "f.json").write_text(json.dumps([{"rule": "gap", "quote": "There are 800 subscribers", "why": "stale",
                                                    "resolved": resolved}]), encoding="utf-8")
             if (test_engine.call("stamp", t / "m.md", "--findings", t / "f.json", main=lt.main)[0] == 0) != closes:

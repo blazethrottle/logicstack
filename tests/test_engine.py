@@ -261,7 +261,8 @@ def findings_live_in_the_job(c: Case) -> None:
     t = c.new()
     # Deleting or emptying the findings file, or a resolved without a reason, closes nothing.
     for variant, after in (("deleted", None), ("emptied", []), ("resolved true", [{"resolved": True}]),
-                           ("resolved blank", [{"resolved": " "}])):
+                           ("resolved blank", [{"resolved": " "}]), ("resolved x", [{"resolved": "x"}]),
+                           ("resolved ok", [{"resolved": "ok"}]), ("resolved n/a", [{"resolved": "n/a"}])):
         d = t / f"open-{variant.replace(' ', '-')}.md"
         to_review(d)
         finding = {"rule": "gap", "quote": QUOTE, "why": "the count is stale"}

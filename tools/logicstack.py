@@ -328,7 +328,8 @@ def open_findings(doc: Path, job: dict) -> list[dict]:
 
 CLOSE = ("A finding closes when its quoted words are no longer in the document. If you dealt with it and the quoted words stay "
          "(you added text elsewhere, or the quote is the question itself), add 'resolved': '<what you changed, or why the finding is wrong>' "
-         "to it in the findings file (add the finding back if the file no longer holds it). Deleting a finding or the file closes nothing.")
+         "to it in the findings file (add the finding back if the file no longer holds it). The reason must be "
+         + lt.RESOLVED_HOW + ". Deleting a finding or the file closes nothing.")
 
 
 def list_open(found: list[dict]) -> list[str]:

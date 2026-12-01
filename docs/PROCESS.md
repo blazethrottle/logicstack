@@ -18,7 +18,7 @@ Takeaway: a job moves one stage at a time, and only `ENGINE check` moves it.
 
 `ENGINE drop <doc>` abandons a job in any stage and removes its stamp. The files stay as a draft, and the review rounds the job used still count.
 
-The author never performs the review. The reviewer receives the document and the skeleton and nothing else: no chat, no notes, no explanation of intent. When the engine hands out the review task (on entering the review stage, or on `ENGINE next`), it records the fingerprint of the document and the skeleton. `ENGINE review` refuses findings once either file has changed since: get a fresh review of the current text, or run `ENGINE next` again. The job keeps every finding a review kept. A finding closes only when its quoted words are gone from the document or it carries a `resolved` reason in words in the findings file; `true` or an empty string is not a reason.
+The author never performs the review. The reviewer receives the document and the skeleton and nothing else: no chat, no notes, no explanation of intent. When the engine hands out the review task (on entering the review stage, or on `ENGINE next`), it records the fingerprint of the document and the skeleton. `ENGINE review` refuses findings once either file has changed since: get a fresh review of the current text, or run `ENGINE next` again. The job keeps every finding a review kept. A finding closes only when its quoted words are gone from the document or it carries a `resolved` reason in the findings file: at least two words or 10 letters, such as what changed or why the finding is wrong. `true`, an empty string, `"x"`, `"ok"` or `"n/a"` is not a reason.
 
 The stamp is stored in the skeleton file and says what it can prove:
 
