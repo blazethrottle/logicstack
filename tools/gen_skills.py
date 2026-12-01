@@ -20,6 +20,9 @@ def render(spec: dict, guide: str) -> str:
         front.append("disable-model-invocation: true")
     front.append("---")
     rows = "\n".join(f"| `{i['id']}` | {i['ask']} | {i['why']} |" for i in spec["inputs"])
+    # A spec with no fixed form leaves the choice to the question; the skeleton accepts only these two values.
+    form = (f"the `{spec['form']}` form" if spec["form"] else
+            "the `explain` form for a which question or any comparison of options, otherwise the `parallel` form")
     return "\n".join(front) + f"""
 <!-- Generated from specs/{task}/ by tools/gen_skills.py. Edit the spec or guide.md there, then regenerate. -->
 
@@ -29,7 +32,7 @@ def render(spec: dict, guide: str) -> str:
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start {task} <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start {task} <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
@@ -41,7 +44,7 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 |---|---|---|
 {rows}
 
-This task answers a `{'` or `'.join(spec['question_types'])}` question, expects the response `{'` or `'.join(spec['responses'])}`, and uses the `{spec['form']}` form.
+This task answers a `{'` or `'.join(spec['question_types'])}` question, expects the response `{'` or `'.join(spec['responses'])}`, and uses {form}.
 
 {guide.strip()}
 """

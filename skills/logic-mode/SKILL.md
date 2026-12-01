@@ -10,7 +10,7 @@ description: "Router for any work a person will read and act on: a report, a dec
 ## Non-negotiables
 
 - Do not start writing. Open a job, and let the engine say what comes next: `ENGINE next <doc>`, then `ENGINE check <doc>`, until the stamp.
-- The engine holds the order: inputs, skeleton, draft, review, stamp. It refuses a step whose earlier step has not passed. When it refuses, do what its message says. Do not work around it.
+- The engine holds the order of the stages: intake, skeleton, draft, review, stamped. It refuses a step whose earlier step has not passed. When it refuses, do what its message says. Do not work around it.
 - Ask the person only for the inputs you cannot fill from the conversation or a document. Ask once, in one message, in their language. Record a guess as `assumed`.
 - You do not review your own reasoning. The `logic-adversary` agent does, with nothing but the document and the skeleton.
 - When a gate fails, fix the document. Do not weaken the skeleton to match weak prose.
@@ -38,7 +38,7 @@ A one-line answer, a typo fix, a lookup or a reply that stays in the chat needs 
 
 ## Reply
 
-Open with the question and the conclusion. Then paste the stamp line the engine printed: the task, `reviewed`, the review rounds, the assumed inputs. List what is unverified. If a gate did not pass, say which one and why.
+Open with the question and the conclusion. Then paste the stamp line the engine printed: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs. List what is unverified. If a gate did not pass, say which one and why.
 
 ## The same correction arrives a second time
 

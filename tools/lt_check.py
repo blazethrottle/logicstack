@@ -61,9 +61,9 @@ RULES = {
     "D8": ("lint", "A stated count ('three reasons') matches the table or list that follows it"),
     "W1": ("lint", "A waiver carries a reason"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
-    "F2": ("gate", "A stamp calls the review current only when no edit followed the last review"),
-    "F3": ("gate", "A job takes at most two review rounds"),
-    "O1": ("gate", "The skeleton passes before the document exists, unless the job records that it adopted an existing one"),
+    "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
+    "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs"),
+    "O1": ("gate", "The skeleton passes before the document has text, unless the job records that it adopted an existing one"),
     "G1": ("gate", "Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped"),
 }
 STAMP_FORMAT = 2

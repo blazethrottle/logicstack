@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import gen_skills  # noqa: E402
 import logicstack as ls  # noqa: E402
 import lt_check as lt  # noqa: E402
 
@@ -585,6 +587,42 @@ def examples_carry_engine_stamps(c: Case) -> None:
         c.expect(code == 0, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
 
 
+def docs_match_the_code(c: Case) -> None:
+    """The docs and the generated skills are what an agent acts on, so a command, a form or an install step they name
+    must be one the code accepts."""
+    for task, spec in ls.specs().items():
+        sentence = re.search(r"and uses (.*?)\.$", gen_skills.render(spec, Path(spec["guide"]).read_text(encoding="utf-8")), re.M)
+        named = re.findall(r"`([^`]+)`", sentence.group(0)) if sentence else []
+        c.expect(named and set(named) <= lt.FORMS, f"the {task} skill names the form(s) {named}; the skeleton accepts only {sorted(lt.FORMS)}")
+
+    help_text = call("--help")[1]
+    commands = set(re.search(r"\{([a-z,]+)\}", help_text).group(1).split(","))
+    docs = {p: p.read_text(encoding="utf-8") for p in [ROOT / "README.md", ROOT / "README.ko.md", ROOT / "CONTRIBUTING.md",
+                                                       *ROOT.glob("docs/*.md"), *ROOT.glob("skills/*/SKILL.md")]}
+    for p, text in docs.items():
+        for word in re.findall(r"(?:logicstack\.py|`ENGINE) ([a-z]+)", text):
+            c.expect(word in commands, f"{p.relative_to(ROOT).as_posix()} names an engine command that does not exist: {word}")
+    for cmd in sorted(commands):
+        for name in ("README.md", "README.ko.md"):
+            c.expect(f"logicstack.py {cmd}" in docs[ROOT / name], f"{name} does not list the engine command {cmd}")
+        c.expect(f"`ENGINE {cmd}" in docs[ROOT / "skills/logic-gate/SKILL.md"], f"logic-gate does not mention the engine command {cmd}")
+
+    # Every skill finds the engine two folders above itself, so an install that copies skills/ alone loses it.
+    for name, copy in (("README.md", "copy"), ("README.ko.md", "복사")):
+        lines = [l for l in docs[ROOT / name].splitlines() if l.startswith("Cursor")]
+        c.expect(lines and all(copy not in l and "tools/" in l for l in lines),
+                 f"{name} tells Cursor users to copy the skills away from tools/ and specs/: {lines}")
+    c.expect(chr(0x2014) not in docs[ROOT / "README.ko.md"], "README.ko.md holds an em dash")
+
+    # The write hooks are registered for these tools only; the docs must not promise more.
+    matchers = {h.get("matcher") for ev in json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"].values() for h in ev}
+    c.expect("Write|Edit|MultiEdit" in matchers, f"hooks.json matchers changed: {matchers}; update this test and the docs")
+    process = docs[ROOT / "docs/PROCESS.md"]
+    for row in ("| before a write |", "| right after a write |"):
+        line = next((l for l in process.splitlines() if l.startswith(row)), "")
+        c.expect("other tool" in line.rsplit("|", 2)[-2], f"PROCESS.md row {row!r} does not say that a write by another tool skips the hook")
+
+
 def truth() -> list[str]:
     """The stamp says only what the program can prove, and only the engine writes a stamp that counts as done.
     Each section runs on its own, so a crash in one is reported and does not hide the others."""
@@ -592,7 +630,7 @@ def truth() -> list[str]:
     made: list[Path] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
-                    old_stamps_migrate_once, examples_carry_engine_stamps):
+                    old_stamps_migrate_once, examples_carry_engine_stamps, docs_match_the_code):
         try:
             section(Case(bad, made))
         except Exception as e:

@@ -10,7 +10,7 @@ description: "Plan a slide deck as a storyline before any slide is drawn: one me
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start slides <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start slides <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
@@ -25,7 +25,7 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 | `length` | How long is the slot, in minutes or in slides? | It caps the number of points the deck can prove. |
 | `material` | Which document, data or earlier deck is this built from? | Each number on a slide names its source. |
 
-This task answers a `status` or `what` or `whether` or `which` or `how` question, expects the response `understand` or `feedback` or `decide` or `act`, and uses the `None` form.
+This task answers a `status` or `what` or `whether` or `which` or `how` question, expects the response `understand` or `feedback` or `decide` or `act`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
 A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. The deliverable of this task is the storyline: a document that lists every slide title in order. Build the slides only after it is stamped.
 

@@ -27,6 +27,10 @@ A pull request with a rule and no proving mutation fails CI.
 
 A rule that fires only through the engine's stages (an order or a review rule) is proven by a case in `tests/test_engine.py` instead.
 
+## Add or change an engine command
+
+List the command in the engine block of both `README.md` and `README.ko.md`, and mention it as `ENGINE <command>` in `skills/logic-gate/SKILL.md`. `tests/test_engine.py` fails when a command is missing there, or when a document names a command that does not exist.
+
 ## Add or change a task
 
 A task is a folder under `specs/`: `spec.json` holds the inputs the work needs from the person, the question types, the response and the form; `guide.md` holds the prose.

@@ -1,6 +1,6 @@
 # The quality process
 
-A deliverable is done when `logicstack.py verify` passes. Until then it is a draft and is called a draft.
+A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped. Until then it is a draft and is called a draft.
 
 `ENGINE` below means `python tools/logicstack.py`.
 
@@ -10,19 +10,27 @@ Takeaway: a job moves one stage at a time, and only `ENGINE check` moves it.
 
 | stage | the agent does | the gate passes when | if it fails |
 |---|---|---|---|
-| intake | `ENGINE start <task> <doc>`, then `ENGINE answer` for each input | every required input has a value and a source (S13) | fill it from the conversation or a document, or ask the person |
-| skeleton | writes `<name>.logic.json` | no S rule fails, the question fits the task (T1), and the document is still empty (O1) | write no prose; settle the question, conclusion and criteria |
+| intake | `ENGINE start <task> <doc>` while the document has no text (`--adopt` for one that has), then `ENGINE answer` for each input | every required input has a value and a source (S13) | fill it from the conversation or a document, or ask the person |
+| skeleton | writes `<name>.logic.json` | no S rule fails, the question fits the task (T1), and the document is still empty unless the job adopted it (O1) | write no prose; settle the question, conclusion and criteria |
 | draft | writes `<name>.md` from the skeleton | no D rule fails | fix the line named in the failure; a justified exception gets a waiver with a reason on that line |
-| review | gets an independent review, runs `ENGINE review`, fixes or resolves, runs `ENGINE stamp` | one review is recorded, no finding is open, at most two rounds (F1, F3) | fix each finding, or mark it resolved with the reason it is wrong |
-| stamped | reports the stamp line | `ENGINE verify` matches the current files (G1) | an edit after the stamp reopens the job at review |
+| review | gets an independent review, runs `ENGINE review`, fixes or resolves, runs `ENGINE stamp` | this job recorded a review, no finding is open, at most two rounds per document across all its jobs (F1, F3) | fix each finding, or add a `resolved` reason in words; deleting a finding closes nothing |
+| stamped | reports the stamp line | `ENGINE verify` matches the current files and claims (G1) | after an edit, `ENGINE check` reopens the job at review |
 
-The author never performs the review. The reviewer receives the document and the skeleton and nothing else: no chat, no notes, no explanation of intent.
+`ENGINE drop <doc>` abandons a job in any stage and removes its stamp. The files stay as a draft, and the review rounds the job used still count.
 
-The stamp says what it can prove:
+The author never performs the review. The reviewer receives the document and the skeleton and nothing else: no chat, no notes, no explanation of intent. When the engine hands out the review task (on entering the review stage, or on `ENGINE next`), it records the fingerprint of the document and the skeleton. `ENGINE review` refuses findings once either file has changed since: get a fresh review of the current text, or run `ENGINE next` again. The job keeps every finding a review kept. A finding closes only when its quoted words are gone from the document or it carries a `resolved` reason in words in the findings file; `true` or an empty string is not a reason.
 
-- `reviewed: current` or `before-edit`: whether the text changed after the last review (F2).
-- `skeleton_first: true` or `false`: whether the job was opened before the document existed.
+The stamp is stored in the skeleton file and says what it can prove:
+
+- `reviewed: current` or `before-edit`: whether the document or the skeleton changed after the last review (F2).
+- `review_rounds`: the review rounds this document has had, across all its jobs.
+- `skeleton_first: true` or `false`: true only when the skeleton passed before the document had text. It is false for an adopted document, when text appeared before the skeleton passed, and when an earlier job for the same document had text.
 - `assumed_inputs`: the inputs the agent guessed. Treat them as unverified.
+- `format: 2` and `engine: true`. The hash covers the document, the skeleton and every field of the stamp, so editing a claim voids it.
+
+A stamp written by an earlier engine version has no `format` field, and `verify` refuses it. `ENGINE migrate <doc>` rewrites it once, marks it `migrated: true` and logs the change. It does so only when the job is stamped, the old stamp still matches the files, and its claims match the job file; otherwise run `ENGINE check`, then `ENGINE stamp`.
+
+`python tools/lt_check.py stamp <doc>` writes a standalone stamp (`engine: false`) for a harness that cannot run the engine. It records only that the S and D rules passed. `lt_check.py verify` accepts it and says it is not an engine stamp; `logicstack.py verify`, the `Stop` hook and the CI recipe below refuse it. To bring such a document under the engine: `ENGINE start <task> <doc> --adopt`.
 
 ## 2. Where it is enforced
 
@@ -35,7 +43,7 @@ Takeaway: the further down the table, the harder to skip.
 | before a write | Claude Code `PreToolUse` hook refuses a `Write`, `Edit` or `MultiEdit` of a markdown file in a deliverables folder that has no job, whose job was dropped, or whose skeleton has not passed | yes: outside the folders named in `.logicstack.json`, and by any other tool (a shell command, a connector, an artifact), which the hook never sees |
 | right after a write | Claude Code `PostToolUse` hook runs the document rules after a `Write`, `Edit` or `MultiEdit` of a document that has a skeleton | yes: by having no skeleton, or by writing with another tool |
 | at the end of a turn | Claude Code `Stop` hook blocks once while a job has no stamp (unless it waits in intake with no text yet, or was dropped), a skeleton has no valid engine stamp, or a markdown file in a deliverables folder has none, whatever wrote it | it blocks once, then shows the list to the person and lets the turn end, so a session cannot be trapped; it does not block while a subagent runs in the background; a document outside the deliverables folders with no job and no skeleton is not seen, nor is a copy sent to a connector |
-| on commit or merge | `ENGINE verify` in pre-commit or CI | not without changing the repository's settings |
+| on commit or merge | `ENGINE verify` in pre-commit or CI, which accepts only an engine stamp | not without changing the repository's settings |
 | the rules themselves | CI: every rule has a proving test, `RULES.md` matches the code, the skills match the specs | no |
 
 Harnesses without hooks rely on the first, second, sixth and seventh rows.
@@ -48,7 +56,7 @@ for f in reports/*.md; do python path/to/logicstack/tools/logicstack.py verify "
 
 ## 3. Measuring
 
-`ENGINE log <folder>` reads the event log the engine keeps in `<project>/.logicstack/log.jsonl` and prints, each with its denominator: jobs started, jobs stamped, jobs not stamped, intake answers by source, reviews, and gate failures by rule.
+`ENGINE log <folder>` reads the event log the engine keeps in `<project>/.logicstack/log.jsonl` and prints, each with its denominator: jobs started (one per document; a restarted job counts once), jobs stamped, dropped and still open, intake answers by source, reviews, and gate failures by rule. The engine also counts each document's review rounds from this log, so keep it.
 
 The log holds only jobs. A request that never opened a job is not in it. To know how often the agent opens a job when it should, count the requests from the conversation history and compare.
 

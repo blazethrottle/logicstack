@@ -10,7 +10,7 @@ description: "Research a question and report what the sources support: desk rese
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start research <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start research <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
@@ -25,7 +25,7 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 | `scope` | Which period, region and kinds of source are in, and which are out? | The coverage is laid out before the search, so a missing part shows as an empty box. |
 | `depth` | How much time is this worth, and how certain does the answer need to be? | Research has no natural end. The stopping rule is set before it starts. |
 
-This task answers a `what` or `status` or `whether` or `which` question, expects the response `understand` or `feedback` or `decide`, and uses the `None` form.
+This task answers a `what` or `status` or `whether` or `which` question, expects the response `understand` or `feedback` or `decide`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
 Research is done when the question has an answer the sources support, with what is still unknown stated beside it. A list of everything found is not research.
 

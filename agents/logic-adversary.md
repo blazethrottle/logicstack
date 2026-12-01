@@ -25,7 +25,7 @@ Output a JSON array only, one object per finding:
 
 Rules for you:
 
-- `quote` is copied character for character from one line of the document, at least 10 characters. A finding whose quote is not in the document is dropped by `lt_check findings` and never reaches the author.
+- `quote` is copied character for character from one line of the document, at least 10 characters. A finding whose quote is not in the document is dropped when the review is recorded and never reaches the author.
 - Report only failures that would change what the reader decides or does.
 - No style, tone, wording or formatting comments. The linter owns those.
 - Write `why` and `fix` in the language of the document.

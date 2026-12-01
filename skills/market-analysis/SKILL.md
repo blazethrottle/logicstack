@@ -10,7 +10,7 @@ description: "Analyse a market, a set of competitors or a business situation: fr
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start market-analysis <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start market-analysis <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
@@ -25,7 +25,7 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 | `known` | Which data or sources do we already have, and which must be used or avoided? | It stops repeated research and fixes which numbers the reader already trusts. |
 | `rivals` | Which competitors or alternatives does the reader already have in mind? | A competitor set chosen by search order misses the ones the reader cares about. |
 
-This task answers a `status` or `what` or `whether` or `which` question, expects the response `understand` or `feedback` or `decide`, and uses the `None` form.
+This task answers a `status` or `what` or `whether` or `which` question, expects the response `understand` or `feedback` or `decide`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
 An analysis is done when it changes what the reader will do. A tour of everything you found is not an analysis.
 

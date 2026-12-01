@@ -10,7 +10,7 @@ description: "Write a report a busy reader can act on: status updates, results o
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start report <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start report <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 

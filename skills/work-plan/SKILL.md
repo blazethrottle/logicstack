@@ -10,7 +10,7 @@ description: "Plan how a piece of work will be done: a project plan, a launch pl
 
 ## Start
 
-1. Before you write anything, open a job: `ENGINE start plan <path/to/document.md>`. The document must not exist yet.
+1. Before you write anything, open a job: `ENGINE start plan <path/to/document.md>`. The document must have no text yet.
 2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
 3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
 
@@ -25,7 +25,7 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 | `people` | Who is available to do the work, and who approves it? | Every step needs one owner. A step owned by "the team" is owned by nobody. |
 | `limits` | What is fixed: budget, dependencies on others, things that must not change? | A plan that ignores a limit fails at that limit. |
 
-This task answers a `how` or `which` or `whether` or `what` question, expects the response `decide` or `act` or `feedback`, and uses the `None` form.
+This task answers a `how` or `which` or `whether` or `what` question, expects the response `decide` or `act` or `feedback`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
 A plan answers "how do we do this": who does what by when. A list of intentions with no owner and no date is not a plan.
 

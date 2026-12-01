@@ -1,6 +1,6 @@
 # Using logicstack in each harness
 
-The skills are plain markdown and the checker is one Python file, so they run anywhere an agent can read a file and run a command. What differs is how much is enforced without the agent's cooperation.
+The skills are plain markdown, and the engine and the checker are two Python files, so they run anywhere an agent can read a file and run a command. What differs is how much is enforced without the agent's cooperation.
 
 Takeaway: the engine holds the order everywhere; only Claude Code also has hooks that act without the agent's cooperation.
 
@@ -17,6 +17,10 @@ Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tool
 ## The review agent without subagents
 
 If the harness cannot spawn a subagent, open a fresh session that has not seen the drafting conversation. Give it three things: `agents/logic-adversary.md`, the document, the skeleton. Save its JSON output beside the document as `<name>.findings.json`. The author's session then runs `logicstack.py review <doc>` and continues from there. A review done in the session that wrote the document does not count.
+
+## Without the engine
+
+A harness that can run `tools/lt_check.py` but not the engine can still check a skeleton and a document, and `lt_check.py stamp <doc>` writes a standalone stamp. It records only that the S and D rules passed for that text: no job, intake or review is behind it. `lt_check.py verify` accepts it and says so; `logicstack.py verify`, the `Stop` hook and the CI recipe in [PROCESS.md](PROCESS.md) refuse it, because done means an engine stamp. `lt_check.py stamp` also refuses a document that has an engine job.
 
 ## Claude Code hooks
 

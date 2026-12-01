@@ -19,10 +19,10 @@ Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forwar
 | intake | `ENGINE answer <doc> <id> --source user\|document\|assumed --value "..."` for each input of the task | every required input is answered and has a source |
 | skeleton | write `<name>.logic.json`; write no prose | the S rules, the task's fit, and the document is still empty |
 | draft | write `<name>.md` from the skeleton | the D rules |
-| review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | at least one review, no open finding, at most two rounds |
-| stamped | report the stamp line | any edit voids the stamp; `ENGINE check <doc>` reopens the job |
+| review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | a review recorded in this job, no open finding, at most two rounds for the document across all its jobs |
+| stamped | report the stamp line | any edit to the document, the skeleton or the stamp voids it; `ENGINE check <doc>` reopens the job |
 
-`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job and removes its stamp: the files stay, the hooks stop asking for a stamp, and writing the document again inside a deliverables folder needs a new job.
+`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE tasks` lists the tasks. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job and removes its stamp: the files stay, the hooks stop asking for a stamp, the review rounds it used still count, and writing the document again inside a deliverables folder needs a new job. `ENGINE migrate <doc>` rewrites, once, a stamp from an earlier engine version that `ENGINE verify` refuses as old.
 
 ## The files beside the document
 
@@ -30,9 +30,9 @@ Takeaway: the engine writes the job file; you write the other two.
 
 | file | holds | written by |
 |---|---|---|
-| `report.job.json` | task, stage, intake answers, review rounds | the engine |
+| `report.job.json` | task, stage, intake answers, each review round with the findings it kept, and the text the review was handed out for | the engine |
 | `report.logic.json` | the reasoning skeleton, and the stamp | you; the engine adds the stamp |
-| `report.findings.json` | the reviewer's JSON array | you, from the reviewer's output |
+| `report.findings.json` | the reviewer's JSON array, and your `resolved` reasons | you, from the reviewer's output |
 
 ## The skeleton file
 
@@ -61,18 +61,22 @@ Takeaway: the engine writes the job file; you write the other two.
 
 ## The review
 
-Spawn the `logic-adversary` agent. Give it the document path and the skeleton path, and nothing else. Save its JSON array as `<name>.findings.json` and run `ENGINE review <doc>`. Findings without an exact quote from the document are dropped. For each finding that is kept: fix the document, or add `"resolved": "<reason>"` to the finding when you can show it is wrong. Never delete a finding.
+Spawn the `logic-adversary` agent. Give it the document path and the skeleton path, and nothing else. Save its JSON array as `<name>.findings.json` and run `ENGINE review <doc>`. Findings without an exact quote from the document are dropped. The review counts for the text the engine handed it out for: if you edit the document or the skeleton before `ENGINE review`, the engine refuses the findings, and you get a fresh review of the current text or run `ENGINE next` again.
+
+The job keeps every finding a review kept. For each one: fix the document so the quoted words are gone, or add `"resolved": "<what you changed, or why it is wrong>"` to it in the findings file. `true` or an empty string is not a reason. Deleting a finding or the file closes nothing.
 
 The stamp records which text the review read:
 
-- `reviewed: current` means nothing was edited after the last review.
-- `reviewed: before-edit` means the document was edited after the last review. This is the normal case after fixing findings. Say so in your report.
+- `reviewed: current` means neither the document nor the skeleton changed after the last review.
+- `reviewed: before-edit` means one of them changed after the last review. This is the normal case after fixing findings. Say so in your report.
 
-A job takes at most two review rounds. A review of a text that keeps changing does not converge, so the engine refuses a third.
+A document takes at most two review rounds, counted across all its jobs in the project's event log: dropping or restarting a job does not reset them while that log is kept. A review of a text that keeps changing does not converge, so the engine refuses a third. A job with no review of its own cannot be stamped, so a document whose two rounds an earlier job used stays a draft.
 
 ## An existing document
 
-`ENGINE start <task> <doc> --adopt` opens a job for a document that already has text. The stamp then records `skeleton_first: false`.
+`ENGINE start <task> <doc> --adopt` opens a job for a document that already has text; without text, `--adopt` is refused. The stamp then records `skeleton_first: false`. It records the same when text appeared before the skeleton passed, or when an earlier job for the document had text.
+
+A stamp written by `lt_check.py stamp` is not an engine stamp: no job, intake or review is behind it, and `ENGINE verify` refuses it. Bring the document under the engine with `--adopt`.
 
 ## Waivers
 
