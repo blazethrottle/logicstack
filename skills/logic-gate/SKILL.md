@@ -79,7 +79,7 @@ The stamp records which text the review read:
 - `reviewed: current` means neither the document nor the skeleton changed after the last review.
 - `reviewed: before-edit` means one of them changed after the last review. This is the normal case after fixing findings. Say so in your report.
 
-A document takes at most two review rounds, counted across all its jobs in the project's event log: dropping or restarting a job does not reset them while that log is kept. A review of a text that keeps changing does not converge, so the engine refuses a third. A job with no review of its own cannot be stamped, so a document whose two rounds an earlier job used stays a draft.
+A document takes at most two review rounds, counted across all its jobs in the project's event log: dropping or restarting a job does not reset them while that log is kept. A review of a text that keeps changing does not converge, so the engine refuses a third. A job with no review of its own cannot be stamped, so a document whose two rounds an earlier job used stays a draft. When the person confirms a new purpose, the reviews made before it no longer count toward the stamp or the limit of this job, so the new purpose gets its own review.
 
 ## An existing document
 
