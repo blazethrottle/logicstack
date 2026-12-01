@@ -40,6 +40,7 @@ ACCEPTS = {
     "stamp": {"review"},
 }
 MAX_REVIEWS = 2
+NL = chr(10)
 ME = "python " + str(Path(__file__).resolve()).replace("\\", "/")
 
 
@@ -128,11 +129,11 @@ def template(spec: dict) -> str:
     sk: dict = {"questions": [{"text": "<the question, one sentence ending in ?>", "type": "|".join(qtypes)}],
                 "expected_response": "|".join(spec["responses"]),
                 "form": spec["form"] or "parallel|explain",
-                "conclusion": {"text": "<the answer, one sentence>"}}
+                "conclusion": {"text": "<the answer, one sentence, at most 240 characters>"}}
     if "whether" in qtypes:
-        sk["conclusion"]["stance"] = "yes|no (for a whether question)"
+        sk["conclusion"]["stance"] = "yes|no (only for a whether question)"
     if spec["form"] != "parallel":
-        sk["conclusion"].update(choice="<option id>", because=["<criterion id>"])
+        sk["conclusion"].update(choice="<option id (only for a which question)>", because=["<criterion id (explain form)>"])
         sk["options"] = [{"id": "a", "name": "<every option, including doing nothing>"}]
         sk["criteria"] = [{"id": "c1", "name": "<2 to 4 criteria>", "why": "<why this criterion matters here>"}]
         sk["matrix"] = {"a": {"c1": "<every option on every criterion>"}}
@@ -150,12 +151,21 @@ def template(spec: dict) -> str:
     return json.dumps(sk, ensure_ascii=False, indent=1)
 
 
-def open_findings(doc: Path) -> int:
+def open_findings(doc: Path) -> list[dict]:
+    """A finding is closed when its quoted words are gone from the document, or when it carries resolved."""
     findings_path = paths(doc)[2]
     if not findings_path.is_file():
-        return 0
+        return []
     kept, _ = lt.check_findings(json.loads(findings_path.read_text(encoding="utf-8")), doc.read_text(encoding="utf-8"))
-    return len([f for f in kept if not f.get("resolved")])
+    return [f for f in kept if not f.get("resolved")]
+
+
+CLOSE = ("A finding closes when its quoted words are no longer in the document. If you dealt with it and the quoted words stay "
+         "(you added text elsewhere, or the quote is the question itself), add 'resolved': '<what you changed, or why the finding is wrong>' to it.")
+
+
+def list_open(found: list[dict]) -> list[str]:
+    return [f"  open [{f.get('rule')}] {str(f.get('quote'))[:90]!r}" for f in found]
 
 
 def guidance(doc: Path, job: dict) -> str:
@@ -176,25 +186,38 @@ def guidance(doc: Path, job: dict) -> str:
         return "\n".join(lines)
     if stage == "skeleton":
         return "\n".join([head, f"Write the reasoning skeleton to {sk_path.as_posix()}. Write no prose yet: {doc.name} must stay empty until this passes.",
-                          "Fill this in. Leave out the keys that do not apply (options, criteria and matrix belong to the explain form).",
+                          "Fill this in. Where a value shows choices (a|b), pick one. Leave out the keys marked 'only for' a case that is not yours.",
+                          ("This task uses the explain form: options, criteria and matrix are required." if spec["form"] == "explain" else
+                           "This task uses the parallel form: there are no options, criteria or matrix." if spec["form"] == "parallel" else
+                           "Form: use explain (options, criteria, matrix) for a which question or whenever you compare options; otherwise parallel, "
+                           "and leave out options, criteria, matrix, choice and because."),
+                          "An item is a fact with a source, a judgment with a criterion, or an unknown with find (how it could be found out).",
                           template(spec),
-                          f"How to think it through: {spec['guide']}" + (f" and {thinking}" if thinking else ""),
+                          f"Read the task guide: {spec['guide']}",
+                          (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
     if stage == "draft":
-        return "\n".join([head, f"Write {d} from the skeleton: the conclusion sentence in the first lines, one heading per group,",
-                          "a takeaway line above each table.", f"Shape and common failures: {spec['guide']}", f"Then: {ME} check {d}"])
+        return "\n".join([head, f"Write {d} from the skeleton.",
+                          "- Copy conclusion.text word for word into the first 12 non-empty lines.",
+                          "- Every group title appears in a heading. Other headings from the guide's shape are allowed around them.",
+                          "- A takeaway line ('Takeaway: ...') sits within three lines above each table or code block.",
+                          "- A sentence that claims a change carries a number. No flat list has more than 5 items.",
+                          "If you later change the conclusion or a group title, change the skeleton and the document together.",
+                          "In Claude Code a hook reruns these rules after every write. While you are mid-edit, finish the edit, then run check.",
+                          f"Shape and common failures: {spec['guide']}", f"Then: {ME} check {d}"])
     if stage == "review":
         reviews = job["reviews"]
         lines = [head]
         if not reviews:
             lines += ["Get an independent review. Spawn the logic-adversary agent (" + (ROOT / "agents/logic-adversary.md").as_posix() + ")",
-                      f"and give it two paths only: {d} and {sk_path.as_posix()}. Do not review your own text.",
+                      f"(agent type logicstack:logic-adversary in Claude Code) and give it two paths only: {doc.resolve().as_posix()}",
+                      f"and {sk_path.resolve().as_posix()}. Do not review your own text.",
                       f"Save its JSON array as {findings_path.as_posix()}", f"Then: {ME} review {d}"]
         else:
-            n = open_findings(doc)
+            found = open_findings(doc)
             current = reviews[-1]["doc"] == lt.fingerprint(doc)
-            lines += [f"Reviews so far: {len(reviews)}. Open findings: {n}. The last review read " + ("this text." if current else "an earlier text."),
-                      "For each open finding: fix the document, or add \"resolved\": \"<reason>\" to the finding when you can show it is wrong.",
+            lines += [f"Reviews so far: {len(reviews)}. Open findings: {len(found)}. The last review read " + ("this text." if current else "an earlier text."),
+                      *list_open(found), "Deal with each finding in the document. " + CLOSE,
                       f"Then stamp: {ME} stamp {d}",
                       "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is.",
                       "Do not start another review on your own. One more round is accepted (two in total) only when the person asked",
@@ -257,12 +280,15 @@ def cmd_check(a) -> int:
     job = load_job(doc)
     _, sk_path, _ = paths(doc)
     if job["stage"] == "stamped":
-        if lt.main(["verify", str(doc)]) == 0:
+        sk = json.loads(sk_path.read_text(encoding="utf-8")) if sk_path.is_file() else {}
+        if (sk.get("stamp") or {}).get("sha256") == lt.digest(doc, sk_path):
+            print("PASS (stamped)")
             return 0
         job["stage"] = "review"
         save_job(doc, job)
         record(doc, "reopen")
-        print(f"The text changed after the stamp. The job is back in stage review. Run: {ME} next {doc.as_posix()}")
+        print(f"The document or the skeleton changed after the stamp, so the stamp is void and the job is back in stage review. "
+              f"When your edit is finished, stamp again: {ME} stamp {doc.as_posix()}")
         return 1
     fails = gate(doc, job)
     record(doc, "check", stage=job["stage"], ok=not fails, rules=sorted({r for r, _ in fails}))
@@ -307,7 +333,8 @@ def cmd_stamp(a) -> int:
     if not job["reviews"]:
         fails.append(("F1", f"No independent review is recorded. Run: {ME} next {doc.as_posix()}"))
     elif open_findings(doc):
-        fails.append(("F1", f"{open_findings(doc)} review finding(s) are open. Fix them, or set resolved with a reason."))
+        found = open_findings(doc)
+        fails.append(("F1", f"{len(found)} review finding(s) are open." + NL + NL.join(list_open(found)) + NL + CLOSE))
     if fails:
         record(doc, "stamp", ok=False, rules=sorted({r for r, _ in fails}))
         return lt.report(fails)
@@ -322,6 +349,7 @@ def cmd_stamp(a) -> int:
     record(doc, "stamp", ok=True, reviewed=reviewed, rounds=len(job["reviews"]), assumed=len(assumed))
     print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={len(job['reviews'])} "
           f"skeleton_first={not job.get('adopted')} assumed_inputs={assumed or 'none'}")
+    print(f"The stamp is stored in {sk_path.name}. Any later edit to the document or the skeleton voids it.")
     return 0
 
 

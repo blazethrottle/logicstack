@@ -1,0 +1,30 @@
+{
+  "task": "slides",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "audience": {
+      "value": "The leadership team of a 25-person booking-software company. They know the product well but have not seen the support numbers. They are neutral on the hire so far.",
+      "source": "document"
+    },
+    "goal": {
+      "value": "Approve hiring a second support agent at 3,400 a month fully loaded, instead of buying the 900-a-month chatbot.",
+      "source": "document"
+    },
+    "length": {
+      "value": "A 10-minute slot, about 7 slides.",
+      "source": "document"
+    },
+    "material": {
+      "value": "Support figures: one agent handles 420 tickets a month; median first response rose from 3 hours to 11 hours over six months; 14 percent of cancelling customers named slow support in the exit survey; the hire costs 3,400 a month fully loaded; the chatbot alternative costs 900 a month and the vendor says it deflects 20 percent of tickets.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "dcf1197e5d038436d31c76bf555f79dd1a7dbcbcf2105333b73945ea3a486014",
+      "kept": 4,
+      "dropped": 0
+    }
+  ]
+}

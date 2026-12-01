@@ -1,0 +1,30 @@
+{
+  "task": "plan",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "outcome": {
+      "value": "On 12 May every active student can share a personal referral link from their account; a referred newcomer who books a first paid lesson gets one free lesson and so does the referrer, applied automatically by billing. We see it in a test referral completed end to end before launch and, after launch, at least 40 referred sign-ups by 30 June (billing export).",
+      "source": "assumed"
+    },
+    "deadline": {
+      "value": "Launch 12 May (six weeks from now). Fixed date in between: the term enrolment campaign on 19 May, which must not be disturbed.",
+      "source": "document"
+    },
+    "people": {
+      "value": "Marketing lead (owner of the plan), one developer two days a week, the support lead; an outside billing contractor makes the coupon-code change. The director approves.",
+      "source": "document"
+    },
+    "limits": {
+      "value": "Budget capped at 3,000 in local currency. Billing needs a coupon-code change by the outside contractor. Reward is one free lesson for both sides. The 19 May enrolment campaign must not be disturbed.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "b9b068c3aee58db04bb03172be8cbc42ba6b1aa21c6a25a8b84d4064475362e8",
+      "kept": 5,
+      "dropped": 0
+    }
+  ]
+}

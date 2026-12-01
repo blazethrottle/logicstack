@@ -1,0 +1,173 @@
+{
+  "questions": [
+    {
+      "text": "How do we launch the student referral programme on 12 May within 3,000 without disturbing the 19 May enrolment campaign?",
+      "type": "how"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "parallel",
+  "conclusion": {
+    "text": "We launch the referral link to current students on 12 May after a test on 5 May, spending at most 2,800 of the 3,000 cap, and the one dependency that can move the date is the contractor's billing change due 28 April."
+  },
+  "groups": [
+    {
+      "title": "Build: billing change and referral link ready by 28 April",
+      "basis": "phase of the work, in time order",
+      "items": [
+        {
+          "text": "The free lesson can only be applied automatically after the outside contractor changes the coupon codes in billing; the quote is 1,600 and three weeks",
+          "kind": "fact",
+          "source": "contractor phone quote, 27 March"
+        },
+        {
+          "text": "From 6 April to 5 May the developer has 8 working days; the referral link and its tracking need about 6 and the test 1, which leaves 1 day of slack",
+          "kind": "judgment",
+          "criterion": "developer estimate against two days a week from approval to the test"
+        }
+      ]
+    },
+    {
+      "title": "Test and prepare: go or no-go on 5 May",
+      "basis": "phase of the work, in time order",
+      "items": [
+        {
+          "text": "One test referral run from link to booking must show both free lessons in billing before we promise them to students",
+          "kind": "judgment",
+          "criterion": "a reward we cannot pay costs more trust than a later launch"
+        },
+        {
+          "text": "Support answered 14 billing questions a day during the last enrolment campaign",
+          "kind": "fact",
+          "source": "support ticket log, January campaign"
+        },
+        {
+          "text": "Ready-made replies cut the time per referral question, and we expect at most 3 referral questions a day in launch week",
+          "kind": "judgment",
+          "criterion": "40 referred pairs spread over seven weeks"
+        }
+      ]
+    },
+    {
+      "title": "Launch on 12 May and stay clear of the campaign",
+      "basis": "phase of the work, in time order",
+      "items": [
+        {
+          "text": "The enrolment campaign starts 19 May and targets new prospects; the referral email goes only to current students",
+          "kind": "fact",
+          "source": "term campaign calendar, March"
+        },
+        {
+          "text": "No change to billing or the referral link between 13 and 26 May keeps the campaign week free of new faults",
+          "kind": "judgment",
+          "criterion": "the campaign must not be disturbed"
+        },
+        {
+          "text": "A newcomer who signs up through a referral link gets the referral free lesson, not the campaign offer; the two offers do not stack and the sign-up counts as a referral",
+          "kind": "judgment",
+          "criterion": "one reward per newcomer keeps cost inside the cap and attribution clear"
+        },
+        {
+          "text": "A referral fault during the freeze is handled without code: the support lead adds the free lesson by hand, and only the director can approve an emergency billing fix",
+          "kind": "judgment",
+          "criterion": "a reward we promised must be paid even while the code is frozen"
+        }
+      ]
+    },
+    {
+      "title": "Count cost and result by 30 June",
+      "basis": "phase of the work, in time order",
+      "items": [
+        {
+          "text": "A free lesson costs us 15 in teacher pay, so 40 referred pairs cost 1,200 in rewards",
+          "kind": "fact",
+          "source": "teacher pay rate sheet, March"
+        },
+        {
+          "text": "Contractor 1,600 plus rewards for 40 pairs 1,200 makes 2,800, leaving 200 of the cap in reserve",
+          "kind": "judgment",
+          "criterion": "the 3,000 budget cap includes the cost of the free lessons"
+        }
+      ]
+    }
+  ],
+  "method": [
+    {
+      "who": "Director",
+      "what": "approve this plan and its 2,800 budget",
+      "by": "3 April"
+    },
+    {
+      "who": "Marketing lead",
+      "what": "sign the contractor order for the coupon-code change",
+      "by": "7 April"
+    },
+    {
+      "who": "Billing contractor",
+      "what": "deliver the coupon-code change in test billing",
+      "by": "28 April"
+    },
+    {
+      "who": "Developer",
+      "what": "put the referral link in the student account",
+      "by": "28 April"
+    },
+    {
+      "who": "Marketing lead",
+      "what": "publish the referral page in test",
+      "by": "28 April"
+    },
+    {
+      "who": "Support lead",
+      "what": "publish the referral FAQ and reply templates",
+      "by": "30 April"
+    },
+    {
+      "who": "Developer",
+      "what": "run one test referral from link to booking",
+      "by": "5 May"
+    },
+    {
+      "who": "Marketing lead",
+      "what": "record go or no-go from the test result",
+      "by": "5 May"
+    },
+    {
+      "who": "Marketing lead",
+      "what": "send the launch email to current students",
+      "by": "12 May"
+    },
+    {
+      "who": "Developer",
+      "what": "hold all referral and billing changes",
+      "by": "13 to 26 May"
+    },
+    {
+      "who": "Marketing lead",
+      "what": "report referred sign-ups and reward cost to the director",
+      "by": "30 June"
+    }
+  ],
+  "risks": [
+    "The contractor delivers late or the 5 May test fails: launch moves to 2 June, after the campaign week, and billing is not touched between 13 and 26 May",
+    "More than 40 referred pairs before 30 June: rewards beyond the 40th pair need the director's approval, so cost cannot pass the cap unnoticed"
+  ],
+  "if_not": "Students who recommend us keep getting nothing for it, and the paid enrolment campaign stays our only planned source of new students this term",
+  "unverified": [
+    "The target of 40 referred sign-ups by 30 June is an assumption, not based on past data",
+    "The contractor quote of 1,600 and three weeks from the 7 April order was given by phone and is not yet in writing",
+    "The developer's 6-day estimate has not been checked against the current account code",
+    "The estimate of at most 3 referral questions a day in launch week is an assumption, not based on past data"
+  ],
+  "stamp": {
+    "sha256": "68475a88ac1c762dfdc009e9c6b7c93ae8d98f4c8e2bb32077aca858691a5679",
+    "task": "plan",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [
+      "outcome"
+    ],
+    "rules": 32
+  }
+}

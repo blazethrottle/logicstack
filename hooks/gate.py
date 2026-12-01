@@ -115,7 +115,8 @@ def post_edit(data: dict) -> int:
         return 0
     code, out = run(CHECK, "doc", str(doc))
     if code == 1:
-        print(f"logicstack: {doc.name} does not pass the gate. Fix these before you continue.\n{out}", file=sys.stderr)
+        print(f"logicstack: {doc.name} and its skeleton do not pass the gate together. If you are part-way through changing both, "
+              f"finish the other file. Otherwise fix these before you continue.\n{out}", file=sys.stderr)
         return 2
     return 0
 

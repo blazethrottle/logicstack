@@ -1,0 +1,30 @@
+{
+  "task": "report",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "reader": {
+      "value": "The head of operations at a 40-person online furniture retailer. After reading, they give the support lead their view on whether to keep one of the two temporary agents.",
+      "source": "document"
+    },
+    "question": {
+      "value": "Where does the open-ticket backlog stand now, at the end of the six-week project?",
+      "source": "document"
+    },
+    "scope": {
+      "value": "The six-week customer-support backlog project: open tickets and first-response time, weeks 1 to 6, customer support team only.",
+      "source": "document"
+    },
+    "sources": {
+      "value": "Helpdesk ticket export (end of week 6), weekly backlog snapshots kept by the support lead, temporary-agent timesheets, carrier claims tracker.",
+      "source": "assumed"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "70fed0c5af84d9c2e46c3f03135cf52f2ce0315eca45fedbb8c084e8903da87f",
+      "kept": 4,
+      "dropped": 0
+    }
+  ]
+}

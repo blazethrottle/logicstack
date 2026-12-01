@@ -1,0 +1,113 @@
+{
+  "questions": [
+    {
+      "text": "Why did trial-to-paid conversion fall from 18 percent to 11 percent in the second quarter?",
+      "type": "what"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "parallel",
+  "conclusion": {
+    "text": "Conversion fell because far fewer trials imported their own data (52 to 28 percent), and for new trials the 2 May importer release costs about 5 points against 3 for the shorter trial, so fix the importer first."
+  },
+  "groups": [
+    {
+      "title": "Who starts a trial: the card requirement's effect is not found",
+      "basis": "Trial step 1 of 3: entering the trial",
+      "items": [
+        {
+          "text": "Trials started fell from 2,400 in the first quarter to 2,100 in the second quarter.",
+          "kind": "fact",
+          "source": "billing export, 3 July"
+        },
+        {
+          "text": "A card has been required at sign-up since 20 May; the trial was shortened from 30 to 14 days on 4 April; list prices did not change in the quarter.",
+          "kind": "fact",
+          "source": "pricing-page history, 1 July"
+        },
+        {
+          "text": "Not found: whether the card requirement changed what kind of visitor starts a trial. None of the five sources records where a trial came from or how many visitors left at the card form. The web analytics sign-up funnel, owned by marketing, would show it.",
+          "kind": "judgment",
+          "criterion": "No field for sign-up source or form abandonment exists in the billing export or the other four sources"
+        }
+      ]
+    },
+    {
+      "title": "Getting own data in: where the fall happened and why",
+      "basis": "Trial step 2 of 3: reaching first value with own data",
+      "items": [
+        {
+          "text": "Share of trials that completed an import fell from 52 percent in the first quarter to 28 percent in the second: 41 percent for trials started 4 to 17 April, which ended before the 2 May release, and 21 percent for trials started from 2 May.",
+          "kind": "fact",
+          "source": "billing export, 3 July"
+        },
+        {
+          "text": "Trials started 2 to 19 May, before the card requirement, completed an import at 22 percent; trials started from 20 May, at 21 percent.",
+          "kind": "fact",
+          "source": "billing export, 3 July"
+        },
+        {
+          "text": "Tickets about 'import failed' rose from about 40 a week in April to about 125 a week after the 2 May release, which replaced the spreadsheet importer.",
+          "kind": "fact",
+          "source": "support ticket log, 30 June; release log, 2 May"
+        },
+        {
+          "text": "Five of eight interviewees said they ran out of time to test with their own data; three of those five also named an import error.",
+          "kind": "fact",
+          "source": "customer interview notes, 8 to 24 June"
+        },
+        {
+          "text": "In conversion points, the shorter trial cost about 2.9 (17.3 to 14.4 percent) and the release about 3.4 over the quarter (14.4 to 11.0); the rest of the 7 points is the lower conversion of trials that never imported.",
+          "kind": "judgment",
+          "criterion": "Arithmetic on the billing export: import rate x 30 percent + the rest x 3.6 percent, at 52, 41 and 28 percent import"
+        },
+        {
+          "text": "For trials starting now, the release costs more than the shorter trial: about 5.3 points (14.4 to 9.1 percent at 21 percent import) against 2.9, and the card requirement adds almost nothing to the import fall.",
+          "kind": "judgment",
+          "criterion": "The same arithmetic on the import rates for trials started 4 to 17 April and from 2 May"
+        }
+      ]
+    },
+    {
+      "title": "The buying decision at trial end: unchanged for those who imported",
+      "basis": "Trial step 3 of 3: deciding to pay",
+      "items": [
+        {
+          "text": "Trials that completed an import converted at about 30 percent in both quarters.",
+          "kind": "fact",
+          "source": "billing export, 3 July"
+        },
+        {
+          "text": "Trials that never imported converted at 5 percent in the first quarter and 3.6 percent in the second.",
+          "kind": "fact",
+          "source": "billing export, 3 July"
+        },
+        {
+          "text": "Price and the offer at trial end are not why conversion fell; trials that imported bought at the same rate as before.",
+          "kind": "judgment",
+          "criterion": "Stable 30 percent conversion among importers with unchanged list prices"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "Fixing the importer alone may lift import completion only to the early-April level of about 41 percent, which gives conversion of about 14 percent, not 18, while the trial stays at 14 days.",
+    "The effort and delivery date of the importer fix are not in these sources; engineering would need to give them before the order is final."
+  ],
+  "if_not": "Conversion for trials started from May stays near 9 percent: at 2,100 trials a quarter that is about 187 fewer paying customers each quarter than at 18 percent.",
+  "unverified": [
+    "Whether the card requirement changed the mix of visitors who start a trial (web analytics sign-up funnel, owned by marketing).",
+    "Eight interviews show reasons, not sizes."
+  ],
+  "stamp": {
+    "sha256": "a6ec4e45cff4fa960355d711524382205ca6f7397c2e282610fb0d99e05014fb",
+    "task": "research",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [
+      "depth"
+    ],
+    "rules": 32
+  }
+}

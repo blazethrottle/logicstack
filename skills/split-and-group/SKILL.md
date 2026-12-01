@@ -42,4 +42,4 @@ Pick one clear part, call the rest "everything else", then split "everything els
 
 ## Record
 
-Each group goes in the skeleton with its `title`, its `basis`, and its items. `lt_check` rejects fewer than 2 or more than 5 groups, a group without a basis, an item in two groups, and one group holding over 70% of the items.
+Each group goes in the skeleton with its `title`, its `basis`, and its items. The gate rejects fewer than 2 or more than 5 groups, a group without a basis, an item in two groups, and one group holding over 70% of the items.

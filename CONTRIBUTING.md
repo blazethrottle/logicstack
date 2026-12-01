@@ -25,6 +25,16 @@ python tools/lt_check.py rules > RULES.md
 
 A pull request with a rule and no proving mutation fails CI.
 
+A rule that fires only through the engine's stages (an order or a review rule) is proven by a case in `tests/test_engine.py` instead.
+
+## Add or change a task
+
+A task is a folder under `specs/`: `spec.json` holds the inputs the work needs from the person, the question types, the response and the form; `guide.md` holds the prose.
+
+1. Edit or add `specs/<task>/spec.json` and `specs/<task>/guide.md`. Keep each input id at 12 characters or fewer: it is shown as the header of a question card.
+2. Run `python tools/gen_skills.py`. Do not edit a generated `SKILL.md` by hand.
+3. Drive one example through the engine to a stamp and put it under `examples/<task>/`.
+
 ## Add a language
 
 Extend `VAGUE`, `CHANGE`, `SEQ`, `TAKEAWAY` and `COUNT` in `tools/lt_check.py`, and add one mutation per list in that language to `DOC_MUTATIONS`.

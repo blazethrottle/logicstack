@@ -1,0 +1,134 @@
+{
+  "questions": [
+    {
+      "text": "Does the local market for e-bike servicing justify adding e-bike servicing at our shops next year?",
+      "type": "whether"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "parallel",
+  "conclusion": {
+    "text": "Yes: demand we already see is large and unserved, so we should add e-bike servicing next year, starting at the two central shops that turn away most of the jobs, once we confirm we can buy motor parts and software.",
+    "stance": "yes"
+  },
+  "groups": [
+    {
+      "title": "Riders: demand is growing and already reaches our counters",
+      "basis": "Customers box of the customers / competitors / our position / suppliers frame",
+      "items": [
+        {
+          "text": "E-bikes rose from 9 percent of our repair requests two years ago to 22 percent last year, from about 1,060 to about 2,730 requests.",
+          "kind": "fact",
+          "source": "Repair-request log, all five shops, export of 5 January"
+        },
+        {
+          "text": "We turn away about 30 e-bike jobs a month (battery, motor and wiring faults), about 360 a year.",
+          "kind": "fact",
+          "source": "Front-desk turn-away tally, January to November"
+        },
+        {
+          "text": "Riders with an e-bike fault have few places to go and are asking us first, so demand is not the limiting factor.",
+          "kind": "judgment",
+          "criterion": "Turned-away jobs plus the rise in share, both from our own records"
+        }
+      ]
+    },
+    {
+      "title": "Rival servicers: capacity is short and waits are long",
+      "basis": "Competitors box; the set is every servicer that riders named at our counters and that appears in the city business directory",
+      "items": [
+        {
+          "text": "Two dealer-run service centres and one mobile mechanic service e-bikes in the city; no other independent shop offers battery or motor work.",
+          "kind": "fact",
+          "source": "City business directory and counter notes, checked 12 November"
+        },
+        {
+          "text": "Both dealer centres quote a 3-week wait for a battery or motor diagnosis, and one services only the brands it sells.",
+          "kind": "fact",
+          "source": "Phone check of both dealer centres, 12 November"
+        },
+        {
+          "text": "The mobile mechanic works alone and his next free booking was 10 days out.",
+          "kind": "fact",
+          "source": "Mobile mechanic's online booking page, 14 November"
+        },
+        {
+          "text": "Rivals cannot absorb current demand, so a walk-in shop with a wait under one week would win jobs; whether riders pay our price for the shorter wait is assumed.",
+          "kind": "judgment",
+          "criterion": "Waits of 10 days to 3 weeks across all three rivals; dealer centres did not quote prices by phone"
+        }
+      ]
+    },
+    {
+      "title": "Our position: two shops hold most of the demand, set-up cost is modest",
+      "basis": "Our-position box: where demand lands in our chain and what it costs us to serve it",
+      "items": [
+        {
+          "text": "Of the 30 turned-away jobs a month, 19 come from the two central shops and 11 from the other three.",
+          "kind": "fact",
+          "source": "Front-desk turn-away tally, January to November, split by shop"
+        },
+        {
+          "text": "A certified e-bike technician course costs 1,800 per person and a battery and motor diagnostic tool set about 6,000 per shop, so one trained technician and one tool set cost about 7,800 per shop.",
+          "kind": "fact",
+          "source": "Training provider price list, October; tool supplier quote, 2 November"
+        },
+        {
+          "text": "Estimate: the two central shops would earn about 25,100 a year from the jobs they now turn away (19 jobs x 12 months x 110 average job), against 15,600 to set up both.",
+          "kind": "judgment",
+          "criterion": "Average job of 110 taken from the mobile mechanic's published rates; assumes we win every job we now turn away"
+        },
+        {
+          "text": "Starting at two shops recovers the set-up cost inside about a year at an assumed 60 percent gross margin (about 1.3 years at 90 a job), while all five shops would take about 1.6 years on the same jobs; licences and opening parts stock are not included.",
+          "kind": "judgment",
+          "criterion": "Estimate: 15,600 / (25,100 x 0.6) and 39,000 / (39,600 x 0.6); the margin is our usual repair margin, not measured for e-bike work"
+        },
+        {
+          "text": "Start with the two central shops and add the other three once parts access and early results are known, because the smaller step risks 15,600 instead of 39,000 while serving 19 of the 30 turned-away jobs.",
+          "kind": "judgment",
+          "criterion": "How much we risk before the open supply question is answered"
+        }
+      ]
+    },
+    {
+      "title": "Parts and software supply: not found",
+      "basis": "Suppliers box: whether an independent shop can obtain motor parts and diagnostic software",
+      "items": [
+        {
+          "text": "Not found: whether the motor makers whose systems we see most will sell parts and diagnostic software licences to an independent shop. Could be found by asking the regional distributors of the three most common motor systems in our repair log, about one week of calls.",
+          "kind": "fact",
+          "source": "Not found; no supplier has been asked yet"
+        },
+        {
+          "text": "Without parts and software access we could diagnose faults but not repair many of them, which would cut the value of each job.",
+          "kind": "judgment",
+          "criterion": "A diagnostic tool set reads faults; repair needs replacement parts and maker software"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "Motor makers may sell parts and software only to their own dealers; this is the one box we could not fill.",
+    "A trained technician may leave, taking the 1,800 course investment with them.",
+    "Our insurer may require fire-safe storage for lithium batteries left overnight, which would add cost not counted here."
+  ],
+  "if_not": "We keep turning away about 360 e-bike jobs a year while e-bikes grow as a share of our requests, and riders who take their e-bike to a dealer for a motor fault may move their other repairs there too.",
+  "unverified": [
+    "The 110 average job value comes from one rival's published rates, not our own prices.",
+    "The 60 percent gross margin is our usual repair margin, not measured on e-bike work.",
+    "Whether turned-away riders would come back to us is assumed, not surveyed.",
+    "Parts and software access from motor makers has not been checked, and the cost of software licences and an opening parts stock is not in the payback figures."
+  ],
+  "shared_context": [
+    "Amounts are in our local currency, as in all our internal reports."
+  ],
+  "stamp": {
+    "sha256": "c3b8ef6ad8a12f7415c21eca78cccae089d329d5f0ddaa06e1937e3681583f07",
+    "task": "market-analysis",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [],
+    "rules": 32
+  }
+}

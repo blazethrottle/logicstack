@@ -27,7 +27,7 @@ Add a `slides` list to the skeleton. The gate reads it.
    - They are neutral or agree, or time is short: the conclusion slide comes second, right after the question.
    - They disagree: question, then the facts you both accept, then the criteria, then the conclusion.
    Either way the first slide states the question and what you want from them.
-5. **Draft.** Write the storyline document: one heading per group, the slide titles as a numbered list under the headings, in the order of the skeleton's `slides`. The gate compares the two lists.
+5. **Draft.** Write the storyline document: one heading per group, the slide titles as a numbered list under the headings, in the order of the skeleton's `slides`. The opening slides that prove `question` or `conclusion` go at the top, before the first group heading. Number only slide titles; put evidence and source as bullets under each. The gate compares the two lists.
 
 ## Checks on each slide
 

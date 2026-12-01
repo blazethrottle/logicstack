@@ -1,16 +1,19 @@
 # logicstack
 
-에이전트가 글을 쓰기 전에 생각의 구조부터 세우게 하는 스킬 묶음이다. 구조가 빠지면 관문이 작업을 통과시키지 않는다.
+에이전트가 비즈니스 문서를 쓰기 전에 생각의 구조부터 세우게 하는 엔진과 스킬 묶음이다. 구조가 빠지면 다음 단계로 넘어가지 못한다.
 
 [English](README.md)
 
-에이전트가 쓴 문서는 매끄럽지만 결론이 뒤에 있고, 기준 없이 추천하고, 자기 작업 과정을 늘어놓는다. "논리적으로 써라"는 조언이고, 조언은 건너뛸 수 있다. logicstack은 그 조언을 검사로 바꾼다.
+에이전트가 쓴 문서는 매끄럽지만 결론이 뒤에 있고, 기준 없이 추천하고, 자기 작업 과정을 늘어놓는다. "논리적으로 써라"는 조언이고, 조언은 건너뛸 수 있다. logicstack은 절차를 프로그램에 넣는다.
 
+- 비즈니스 산출물 종류마다 **업무**가 하나씩 있다. 보고서, 결정 요청, 전략, 실행 계획, 시장 분석, 리서치, 슬라이드 구성이다. 업무 하나는 작은 명세 파일 하나다.
+- **엔진**이 문서마다 작업을 열고 단계를 파일에 기록한다. 단계는 입력, 뼈대, 초안, 검토, 도장이다. 앞 단계를 통과하지 않은 명령은 거부한다.
+- 엔진은 먼저 그 일에 필요한 입력을 나열한다. 에이전트는 대화와 문서에서 채울 수 있는 것을 채우고, 남은 것만 사람에게 묻는다.
 - 에이전트는 글보다 먼저 **뼈대 파일**을 쓴다. 질문, 결론, 근거 묶음, 그리고 선택이라면 선택지 × 기준 표 전체가 들어간다. 빈칸이 있으면 스크립트가 거부한다.
 - 문서를 뼈대와 대조한다. 결론이 앞에 있는가, 묶음마다 제목이 있는가, 변화에 숫자가 있는가, 모호한 조건이나 과정 나열이 없는가.
 - 글을 쓰지 않은 **독립 에이전트**가 논리를 깨 보려고 시도한다. 지적은 문서 속 문장을 정확히 인용해야 살아남는다.
-- 모두 통과하면 그 글에 **도장**을 찍는다. 글을 고치면 도장은 무효가 된다.
-- Claude Code에서는 **훅**이 저장할 때마다 검사를 돌리고, 도장 없는 산출물이 있으면 에이전트가 작업을 끝내지 못하게 한 번 멈춰 세운다.
+- 모두 통과하면 그 글에 **도장**을 찍는다. 도장에는 검토가 최종 본문을 읽었는지도 기록된다. 글을 고치면 도장은 무효가 된다.
+- Claude Code에서는 **훅**이 네 가지를 한다. 세션을 시작할 때 엔진을 안내하고, 작업 없이 산출물 폴더에 쓰는 것을 거부하고, 저장할 때마다 검사를 돌리고, 도장 없는 작업이 있으면 에이전트가 끝내지 못하게 한 번 멈춰 세운다.
 
 ## 설치
 
@@ -23,41 +26,49 @@ Claude Code:
 
 설치하지 않고 써 보려면 `claude --plugin-dir <logicstack 폴더>`.
 
-Cursor, Grok Bot 등 다른 환경은 `skills/` 와 `agents/` 를 그 환경이 읽는 폴더에 복사하거나 연결한다. [docs/harness.md](docs/harness.md) 참고. Claude Code 밖에는 훅이 없으므로, 스킬이 에이전트에게 마지막 관문을 직접 돌리라고 지시한다.
+Cursor 등 다른 환경은 `skills/` 와 `agents/` 를 그 환경이 읽는 폴더에 복사하거나 연결한다. [docs/harness.md](docs/harness.md) 참고. Claude Code 밖에는 훅이 없다. 그래도 순서는 훅이 아니라 엔진이 갖고 있으므로, 순서를 건너뛴 명령은 거기서도 거부된다.
 
 Python 3.9 이상이 `python` 으로 실행되어야 한다. 추가 패키지는 없다.
 
 ## 사용
 
-`/logicstack:logic-mode` 뒤에 할 일을 적거나, 그냥 보고서 · 추천 · 분석을 요청한다. 안내 스킬이 필요한 스킬을 고른다.
+보고서, 추천, 계획, 분석을 그냥 요청한다. 플러그인이 설치돼 있으면 세션이 작업을 여는 법을 이미 안다. 직접 시작하려면 `/logicstack:logic-mode` 나 업무 스킬 이름을 쓴다.
 
-알 수 있는 것: 생각을 다듬는 스킬 다섯, 산출물 형식 스킬 넷, 규칙을 관리하는 스킬 하나, 그리고 안내 스킬이다.
+알 수 있는 것: 업무 스킬 일곱 개는 자동으로도, 이름으로도 시작한다. 생각 스킬은 엔진의 안내나 이름으로만 불린다.
 
-| 스킬 | 하는 일 |
-|---|---|
-| `logic-mode` | 안내. 질문을 정하고 아래 스킬을 골라 관문까지 데려간다 |
-| `frame-the-question` | 요청을 "답할 질문"과 "읽는 사람에게 바라는 반응"으로 바꾼다 |
-| `split-and-group` | 전체를 겹침 · 빠짐 · 섞임 없이 나누거나, 흩어진 자료를 그렇게 묶는다 |
-| `so-what-check` | 자료에서 결론을 뽑고, 그 자료만으로 결론이 증명되는지 거꾸로 검사한다 |
-| `set-criteria` | 기준이 주어지지 않았을 때 기준을 세우고 모든 선택지를 평가한다 |
-| `logic-gate` | 뼈대 검사, 문서 검사, 독립 검토, 도장 |
-| `write-report` | 현황, 결과, 요약 보고 |
-| `decision-request` | 선택이나 승인을 요청하는 글 |
-| `market-analysis` | 시장, 경쟁사, 사업 상황 분석 |
-| `slide-storyline` | 슬라이드를 그리기 전에 제목만으로 논지를 세운다 |
-| `encode-the-lesson` | 같은 지적을 두 번 받으면 조언이 아니라 실패하는 검사로 만든다 |
+| 스킬 | 업무 | 쓰는 곳 |
+|---|---|---|
+| `write-report` | `report` | 현황, 결과, 한 일의 요약 |
+| `decision-request` | `decision` | 선택이나 승인을 요청하는 글 |
+| `strategy` | `strategy` | 방향, 우선순위, 그만둘 것 |
+| `work-plan` | `plan` | 누가 무엇을 언제까지 |
+| `market-analysis` | `market-analysis` | 시장, 경쟁사, 사업 상황 |
+| `research-brief` | `research` | 한 질문에 대해 자료가 뒷받침하는 것 |
+| `slide-storyline` | `slides` | 슬라이드를 그리기 전에 제목만으로 논지를 세운다 |
+| `logic-mode` | | 안내. 업무를 고르고 작업을 연다 |
+| `frame-the-question`, `split-and-group`, `so-what-check`, `set-criteria` | | 생각 스킬 (이름으로만) |
+| `logic-gate` | | 엔진, 파일, 도장의 참고서 (이름으로만) |
+| `encode-the-lesson` | | 같은 지적을 두 번 받으면 실패하는 검사로 만든다 (이름으로만) |
 
-## 관문
+업무 스킬은 `specs/<업무>/` 에서 생성하고, 엔진도 같은 파일을 읽는다. 스킬이 말하는 것과 엔진이 검사하는 것이 어긋날 수 없다.
+
+## 엔진
 
 ```text
-python tools/lt_check.py skeleton report.logic.json     # 1. 생각이 빠짐없이 짜였나
-python tools/lt_check.py doc report.md                  # 2. 문서가 뼈대를 따르나
-python tools/lt_check.py findings report.findings.json --doc report.md   # 3. 검토 지적 중 진짜는
-python tools/lt_check.py stamp report.md --findings report.findings.json # 4. 통과 기록
-python tools/lt_check.py verify report.md               # 5. 도장이 아직 유효한가
+python tools/logicstack.py start decision reports/pricing.md   # 작업 열기. 문서는 아직 없어야 한다
+python tools/logicstack.py next reports/pricing.md             # 지금 단계에 필요한 것
+python tools/logicstack.py answer reports/pricing.md decider --source user --value "영업 총괄"
+python tools/logicstack.py check reports/pricing.md            # 이 단계의 관문. 통과하면 다음 단계로
+python tools/logicstack.py review reports/pricing.md           # 독립 검토 기록
+python tools/logicstack.py stamp reports/pricing.md            # 통과 기록
+python tools/logicstack.py verify reports/pricing.md           # 도장이 아직 유효한가
+python tools/logicstack.py status .                            # 폴더 아래 작업과 단계
+python tools/logicstack.py log .                               # 시작 · 도장 · 규칙별 실패 건수
 ```
 
-규칙 목록은 코드에서 생성한 [RULES.md](RULES.md), 절차는 [docs/PROCESS.md](docs/PROCESS.md), 예시는 [examples/](examples/) 에 있다. 검사 메시지와 스킬 본문은 영어다. 한국어 문서도 검사한다(낱말 목록에 한국어 포함).
+규칙 목록은 코드에서 생성한 [RULES.md](RULES.md), 절차는 [docs/PROCESS.md](docs/PROCESS.md), 업무별 예시는 [examples/](examples/) 에 있다. 엔진의 안내와 스킬 본문은 영어다. 한국어 문서도 검사한다(낱말 목록에 한국어 포함).
+
+훅이 폴더를 지키게 하려면 프로젝트 맨 위의 `.logicstack.json` 에 폴더 이름을 적는다: `{"deliverables": ["reports"]}`.
 
 ## 무엇을 강제하고 무엇을 못 하나
 
@@ -65,16 +76,20 @@ python tools/lt_check.py verify report.md               # 5. 도장이 아직 �
 
 | 층 | 강제 수단 | 잡는 것 |
 |---|---|---|
-| 구조 | 뼈대 파일이 있어야 한다 | 질문 · 결론 없이 쓰기 시작하는 것 |
-| 형식 | `lt_check skeleton` | 질문과 안 맞는 결론, 선택지 하나뿐인 "선택", 기준 없는 판단, 위험 누락 |
-| 문서 검사 | `lt_check doc` | 뒤에 숨은 결론, 모호한 조건, 숫자 없는 변화, 과정 나열, 긴 목록 |
-| 검토 | `logic-adversary` + `lt_check findings` | 겹침, 빠짐, 비약, 자료보다 앞서 나간 주장 |
-| 관문 | 도장, 훅, CI | 초안을 완료라고 보고하는 것 |
+| 순서 | 엔진의 단계 | 뼈대보다 먼저 쓴 글, 검토 전의 도장, 차례를 건너뛴 명령 |
+| 입력 | 업무 명세, 규칙 S13 | 누가 결정하는지, 기한이 언제인지, 무엇이 고정인지 모르고 시작하는 것 |
+| 형식 | 뼈대 규칙 | 질문과 안 맞는 결론, 선택지 하나뿐인 "선택", 기준 없는 판단, 담당자나 날짜 없는 계획, 위험 누락 |
+| 문서 검사 | 문서 규칙 | 뒤에 숨은 결론, 모호한 조건, 숫자 없는 변화, 과정 나열, 긴 목록 |
+| 검토 | `logic-adversary`, 인용 확인 | 겹침, 빠짐, 비약, 자료보다 앞서 나간 주장 |
+| 관문 | 도장, 훅, CI | 초안을 완료라고 보고하는 것, 고친 글을 "검토됨"이라고 하는 것 |
 
 한계
 
-- 뼈대 없이 쓴 문서는 훅이 보지 못한다. 스킬이 뼈대를 요구하고, 저장소에서는 `lt_check verify` 를 커밋 전 검사나 CI에 걸어 요구할 수 있다.
-- 겹침과 비약은 뜻을 이해해야 잡으므로 검토 에이전트에 의존한다. 이 층은 100%가 아니다.
+- 에이전트가 작업을 여는지는 여전히 글에 달려 있다. 세션 시작 안내와 스킬 설명문이다. 산출물 폴더 밖에 작업 없이 쓴 문서는 어떤 장치도 보지 못한다.
+- 엔진은 문서가 등록되기 전에 뼈대가 통과했다는 것만 기록한다. 다른 곳에 미리 써 둔 글은 보지 못한다.
+- 겹침과 비약은 뜻을 이해해야 잡으므로 검토 에이전트에 의존한다. 이 층은 100%가 아니고, 검토가 정말 독립적이었는지는 코드가 확인하지 못한다.
+- 계속 바뀌는 글의 검토는 수렴하지 않는다. 엔진은 검토를 두 번까지만 받고, 마지막 검토 뒤에 글이 바뀌었으면 `reviewed: before-edit` 로 기록한다.
+- 슬라이드 업무는 구성 문서에 도장을 찍는다. 슬라이드 파일은 검사하지 않는다. 제목을 일반 글상자에 넣은 파일이 많아서, 스크립트가 어느 글이 제목인지 알 수 없다.
 - 실제 문서 적용 사례가 아직 적다. 잘못 막으면 그 줄에 이유와 함께 예외 표시를 하고 이슈로 알려 주기 바란다.
 
 ## 규칙은 증명되거나, 없거나
@@ -82,7 +97,10 @@ python tools/lt_check.py verify report.md               # 5. 도장이 아직 �
 모든 규칙에는 "통과하는 예시를 그 규칙이 금지하는 방식으로 망가뜨렸을 때 규칙이 걸리는지" 확인하는 시험이 있다. 그런 시험이 없는 규칙이 있으면 시험 전체가 실패한다.
 
 ```text
-python tests/test_rules.py
+python tests/test_rules.py     # 규칙마다 발동 증명. 엔진 시험도 함께 돈다
+python tests/test_hooks.py     # 훅이 사건마다 맞게 답하는가
+python tests/test_skills.py    # 스킬마다 이름과 설명이 있는가
+python tools/gen_skills.py --check
 ```
 
 ## 출처

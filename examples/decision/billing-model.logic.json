@@ -1,0 +1,169 @@
+{
+  "questions": [
+    {
+      "text": "Which billing model should the studio use for new contracts and renewals from 1 January?",
+      "type": "which"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "explain",
+  "conclusion": {
+    "text": "Require a 30 percent deposit plus monthly billing on new contracts and renewals from 1 January, because it is the only option that brings cash forward, it adds little admin work, and its risk to renewals is acceptable.",
+    "choice": "c",
+    "because": [
+      "c1",
+      "c3",
+      "c2"
+    ]
+  },
+  "options": [
+    {
+      "id": "a",
+      "name": "Keep monthly billing in arrears (doing nothing)"
+    },
+    {
+      "id": "b",
+      "name": "Milestone billing, with no payment before the first milestone"
+    },
+    {
+      "id": "c",
+      "name": "30 percent deposit at signing, then monthly billing in arrears for the rest"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "c1",
+      "name": "Cash reserve",
+      "why": "The reserve fell below one month of fixed costs twice last year; this is the problem the partners asked to solve."
+    },
+    {
+      "id": "c2",
+      "name": "Client acceptance",
+      "why": "The six contracts starting next quarter are most of the pipeline; a lost renewal would cost far more than a month of earlier cash, so any option must keep that risk close to zero."
+    },
+    {
+      "id": "c3",
+      "name": "Effort to run",
+      "why": "The operations manager is the only admin; a model she cannot run on every contract will not hold."
+    }
+  ],
+  "matrix": {
+    "a": {
+      "c1": "No change. First cash on a new project arrives about 77 days after work starts.",
+      "c2": "No risk. Clients already know these terms.",
+      "c3": "No new work."
+    },
+    "b": {
+      "c1": "Worse. First milestone is around week 5, so first cash arrives around day 82, and later when sign-off slips.",
+      "c2": "Low risk. Clients know milestone terms and rarely object.",
+      "c3": "High. Milestones must be defined per contract, and sign-offs tracked and chased."
+    },
+    "c": {
+      "c1": "Better. Up to $117,000 arrives at signing next quarter, roughly one month of fixed costs; about $85,000 if both late payers refuse.",
+      "c2": "Some risk. Two of three clients asked said yes; one late payer objected. Contained by offering today's terms to any client who refuses.",
+      "c3": "Low. One clause in the contract template and one extra invoice per contract."
+    }
+  },
+  "groups": [
+    {
+      "title": "Where we are",
+      "basis": "Facts about cash, payment behaviour and the contracts the new model can reach",
+      "items": [
+        {
+          "text": "Clients pay on average 47 days after invoice.",
+          "kind": "fact",
+          "source": "receivables report, 30 November"
+        },
+        {
+          "text": "Three clients account for 60 percent of late payments.",
+          "kind": "fact",
+          "source": "receivables report, 30 November"
+        },
+        {
+          "text": "The cash reserve fell below one month of fixed costs twice in the last year, in March and August.",
+          "kind": "fact",
+          "source": "bank balance history, December 2025 to November 2026"
+        },
+        {
+          "text": "Fixed costs, mostly payroll and rent, are about $110,000 a month.",
+          "kind": "fact",
+          "source": "monthly cost report, November"
+        },
+        {
+          "text": "Existing contracts cannot change before renewal. Next quarter, four contracts renew and two new ones start, worth about $390,000 in total. Two of the four renewals are with the three late-paying clients. The two late-payer renewals are worth about $105,000 together.",
+          "kind": "fact",
+          "source": "contract register, 1 December"
+        },
+        {
+          "text": "In 9 of last year's 15 projects, at least one client sign-off came more than two weeks late.",
+          "kind": "fact",
+          "source": "project tracker, 2026"
+        }
+      ]
+    },
+    {
+      "title": "Criteria and evaluation",
+      "basis": "Each option judged on the three criteria, ranked cash reserve first, client acceptance second, effort third",
+      "items": [
+        {
+          "text": "Only the deposit brings cash forward; milestone billing with nothing upfront pays later than today.",
+          "kind": "judgment",
+          "criterion": "c1"
+        },
+        {
+          "text": "The deposit carries some renewal risk, concentrated in the late-paying clients. It is acceptable only because any client who refuses is offered today's terms at once, so the deposit itself cannot cost a renewal.",
+          "kind": "judgment",
+          "criterion": "c2"
+        },
+        {
+          "text": "The deposit is the cheapest change to run; milestone billing would add steady chasing work for one person.",
+          "kind": "judgment",
+          "criterion": "c3"
+        },
+        {
+          "text": "Monthly billing in advance was not on the table. It would bring cash forward on every invoice, but it asks every client to pay each month before seeing the work, a larger change than one upfront payment, so it is the next step only if the deposit is refused widely.",
+          "kind": "judgment",
+          "criterion": "c2"
+        }
+      ]
+    },
+    {
+      "title": "How to run it",
+      "basis": "Steps for the recommended option, by owner and date",
+      "items": [
+        {
+          "text": "The operations manager adds the deposit clause to the contract template by 4 January.",
+          "kind": "judgment",
+          "criterion": "c3"
+        },
+        {
+          "text": "The partners call the two late-paying clients before their renewal terms go out on 8 January.",
+          "kind": "judgment",
+          "criterion": "c2"
+        },
+        {
+          "text": "The operations manager reports deposit acceptance and cash received to the partners on 31 January.",
+          "kind": "judgment",
+          "criterion": "c1"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "Clients may refuse the deposit, most likely the late payers. Any client who refuses is offered today's monthly terms on the spot, so no renewal is lost over it. If two or more of the six contracts refuse by 31 January, I will bring the model back to you, with monthly billing in advance as the alternative to test."
+  ],
+  "if_not": "All six contracts start on monthly billing in arrears, no cash is brought forward, and two of the three late payers renew on the same terms, so the reserve stays exposed to dips like those in March and August.",
+  "unverified": [
+    "Client acceptance of the deposit rests on three informal conversations, not on signed terms.",
+    "The $117,000 figure assumes all six contracts sign at their current value and all accept the deposit."
+  ],
+  "stamp": {
+    "sha256": "000eeb08f5ee68108c84e81d3f595917594d97a761b9b1aa42435ddd0bf73a3e",
+    "task": "decision",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [],
+    "rules": 32
+  }
+}

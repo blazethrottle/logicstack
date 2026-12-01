@@ -37,7 +37,7 @@ RULES = {
     "S5": ("type", "There are 2 to 5 groups, each with a title and the basis it was split on"),
     "S6": ("lint", "No group holds more than 70% of the items (when there are 6 or more)"),
     "S7": ("lint", "The same item does not appear in two groups"),
-    "S8": ("type", "Every item is a fact with a source or a judgment with a criterion"),
+    "S8": ("type", "Every item is a fact with a source, a judgment with a criterion, or an unknown with how it could be found"),
     "S9": ("type", "The explain form has 2+ options, 2 to 4 criteria each with a reason, and every option x criterion cell filled"),
     "S10": ("type", "An explain-form conclusion names the criteria it rests on"),
     "S11": ("type", "A document that asks for a decision or action states the risks and what happens if nothing is done"),
@@ -95,7 +95,7 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
 
     qs = sk.get("questions")
     if not isinstance(qs, list) or not 1 <= len(qs) <= 2 or not all(isinstance(q, dict) and sentence_like(q.get("text", "")) for q in qs):
-        add("S1", "questions must be 1 or 2 objects {text, type}. Write each question as one sentence.")
+        add("S1", "questions must be 1 or 2 objects {text, type}. Write each question as one sentence: no line break, at most 240 characters.")
         return out
     if sk.get("expected_response") not in RESPONSES:
         add("S2", f"expected_response must be one of {sorted(RESPONSES)}.")
@@ -106,7 +106,7 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
     option_ids = [o.get("id") for o in options if isinstance(o, dict)]
     concl = sk.get("conclusion") or {}
     if not sentence_like(concl.get("text", "")):
-        add("S3", "Write conclusion.text as one sentence.")
+        add("S3", "Write conclusion.text as one sentence: no line break, at most 240 characters. Move detail into the groups.")
     for q in qs:
         qt = q.get("type")
         if qt not in QTYPES:
@@ -144,8 +144,10 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
                 add("S8", f"A fact needs a source: {text!r}")
             elif kind == "judgment" and not (it.get("criterion") or "").strip():
                 add("S8", f"A judgment needs a criterion: {text!r}")
-            elif kind not in ("fact", "judgment"):
-                add("S8", f"An item's kind must be fact or judgment: {text!r}")
+            elif kind == "unknown" and not (it.get("find") or "").strip():
+                add("S8", f"An unknown needs find, how it could be found out: {text!r}")
+            elif kind not in ("fact", "judgment", "unknown"):
+                add("S8", f"An item's kind must be fact, judgment or unknown: {text!r}")
     total = sum(sizes)
     if total >= 6 and sizes and max(sizes) / total > 0.7:
         add("S6", f"One group holds {max(sizes)} of {total} items. Split that group further.")
@@ -272,12 +274,14 @@ def check_counts(lines) -> list[tuple[int, str]]:
     out = []
     rows = [(n, l) for n, l, code in lines if not code]
     for i, (n, l) in enumerate(rows):
-        if l.lstrip().startswith(("|", "#")):
-            continue
+        if l.lstrip().startswith(("|", "#")) or ITEM.match(l):
+            continue  # a count inside a list item is not an announcement of the list below it
         m = COUNT.search(l)
         if not m:
             continue
         word = (m.group(1) or m.group(2)).lower()
+        if word.isdigit() and m.group(0).lower().endswith("points"):
+            continue  # "11 points" is a size, not a count of items
         said = NUM.get(word) or int(word)
         nxt = [(k, x) for k, x in enumerate(rows[i + 1:], i + 1) if x[1].strip()][:3]
         for k, (_, x) in nxt:
@@ -288,6 +292,9 @@ def check_counts(lines) -> list[tuple[int, str]]:
                         break
                     body.append(y)
                 got = len(body) - 2
+                columns = len([c for c in body[0].strip().strip("|").split("|")])
+                if said in (columns, columns - 1):
+                    break  # "three criteria" may count the columns of an option x criterion table
             elif ITEM.match(x):
                 got = 0
                 for _, y in rows[k:]:
@@ -325,7 +332,8 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
         concl = norm((sk.get("conclusion") or {}).get("text", ""))
         head = norm(" ".join(l for _, l in [p for p in prose if p[1].strip()][:12]))
         if concl and concl not in head:
-            out.append(("D1", "The conclusion sentence is not in the first 12 lines. Put the skeleton's conclusion.text at the top."))
+            out.append(("D1", "The skeleton's conclusion.text is not in the first 12 non-empty lines of the document, word for word. "
+                        "If you changed one of the two, change the other to match."))
         headings = [norm(l.lstrip("#")) for _, l in prose if l.lstrip().startswith("#")]
         for g in sk.get("groups") or []:
             t = norm(g.get("title", ""))
@@ -340,8 +348,9 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
                 add("D3", n, f"Vague condition {term!r}. Replace it with a number or an observable condition.")
         if not low.startswith(("#", "|")):
             for sent in re.split(r"(?<=[.!?。])\s+", low):
-                if any(c in sent for c in CHANGE) and not re.search(r"\d", sent):
-                    add("D4", n, "A change is claimed without a number. Say what moved, from what to what, by how much.")
+                word = next((c for c in CHANGE if c in sent), None)
+                if word and not re.search(r"\d", sent):
+                    add("D4", n, f"A change is claimed without a number ({word!r}). Say what moved, from what to what, by how much.")
                     break
             first = re.sub(r"^[-*\d.\s)]+", "", low)
             if any(first.startswith(s) for s in SEQ):
@@ -357,7 +366,7 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
         if opens:
             before = [x[1].lower() for x in lines[max(0, i - 6):i] if x[1].strip()][-3:]
             if not any(t in b for b in before for t in TAKEAWAY):
-                add("D6", n, "Put a takeaway line ('Takeaway: ...') before this table or code block.")
+                add("D6", n, "Put a takeaway line ('Takeaway: ...') within the three non-empty lines above this table or code block.")
 
     run, start, indent0 = 0, 0, None
     for n, l, code in lines + [(0, "<end>", False)]:

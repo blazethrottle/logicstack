@@ -11,11 +11,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: every rule is proven to fire
+      - name: every rule is proven to fire, and the engine refuses out-of-order steps
         run: python tests/test_rules.py
+      - name: each hook answers its event
+        run: python tests/test_hooks.py
       - name: rule table matches the code
         run: python tools/lt_check.py rules | diff - RULES.md
+      - name: generated skills match their specs
+        run: python tools/gen_skills.py --check
       - name: shipped examples carry a valid stamp
-        run: for f in examples/*.md; do python tools/lt_check.py verify "$f"; done
+        run: for f in examples/*.md examples/*/*.md; do python tools/lt_check.py verify "$f"; done
+      - name: every task has an example
+        run: for d in specs/*/; do ls examples/$(basename "$d")/*.md > /dev/null; done
       - name: every skill has a name and a description
         run: python tests/test_skills.py

@@ -1,0 +1,30 @@
+{
+  "task": "market-analysis",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "decision": {
+      "value": "Whether the chain should add e-bike servicing at its five shops next year (go or no-go, and if go, how many shops first).",
+      "source": "document"
+    },
+    "scope": {
+      "value": "Servicing and repair of privately owned e-bikes (battery, motor, electrics and ordinary mechanical work on e-bikes) for riders in our mid-sized home city, next calendar year. Sales of e-bikes are out of scope.",
+      "source": "document"
+    },
+    "known": {
+      "value": "Chain repair-request log: e-bikes 9 percent of repair requests two years ago, 22 percent last year; front-desk turn-away tally of about 30 e-bike jobs a month; competitor phone check: dealer centres quote a 3-week wait; course price list: certified e-bike technician course 1,800 per person; supplier quote: battery and motor diagnostic tool set about 6,000 per shop.",
+      "source": "document"
+    },
+    "rivals": {
+      "value": "Two dealer-run e-bike service centres and one mobile e-bike mechanic serving the city.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "add4d3c5b6287f524a68085bd9f55ab1cdf78ab231f93dbfe08b3d502ddce55f",
+      "kept": 3,
+      "dropped": 0
+    }
+  ]
+}

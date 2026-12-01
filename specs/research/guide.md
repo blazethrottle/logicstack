@@ -17,7 +17,7 @@ Unverified / What would change the answer
 ## What to do at each stage
 
 1. **Skeleton.** Write the question from the intake. A claim to check is a `whether` question. "What do we know about X" is a `what` or `status` question.
-2. **Skeleton.** Before searching, split the question into the parts that must all be answered for the whole to be answered. One basis, no overlap, no gap. These are the groups. A part where you find nothing stays in the document as "not found", with where it could be found.
+2. **Skeleton.** Before searching, split the question into the parts that must all be answered for the whole to be answered. One basis, no overlap, no gap. These are the groups. A part where you find nothing stays in the document as "not found", with where it could be found. In the skeleton it is an item of kind `unknown` with `find`.
 3. **Skeleton.** Collect. For each source record what it says, who says it, and the date. A current fact (a price, a rule, a person's role, a version) is checked on the day, not recalled.
 4. **Skeleton.** For each part write one line: what these sources show. Then one line for all parts together. That line is the answer. Test it backwards: if someone doubts it, do the sources shown answer them without help?
 5. **Draft.** Keep facts and judgments apart on the page. A fact has a source. A judgment says what it rests on.

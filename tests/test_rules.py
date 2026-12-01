@@ -100,6 +100,23 @@ def main():
         (t / "n.md").write_text(DOC + NL + "One more sentence." + NL, encoding="utf-8")
         if lt.main(["verify", str(t / "n.md")]) != 1:
             bad.append("G1: the stamp survived an edit")
+    # D8 blocked correct writing three times while the examples were written. These must pass.
+    correct = [
+        "The shorter trial cost about 11 points of import completion and the release a further 20." + NL * 2 + "- one" + NL + "- two" + NL,
+        "Takeaway: the importer fix leads on all three criteria." + NL * 2
+        + "| option | speed | cost | risk |" + NL + "|---|---|---|---|" + NL + "".join(f"| o{i} | a | b | c |" + NL for i in range(4)),
+        "1. Slide title" + NL + "   - Evidence: the three options with their monthly cost." + NL + "   - Source: finance sheet" + NL,
+    ]
+    for i, text in enumerate(correct):
+        if any(r == "D8" for r, _ in lt.check_doc(DOC + NL + text, SK)):
+            bad.append(f"D8 fired on correct text {i}")
+    # an empty box of a frame is recorded as an unknown, with how it could be found
+    gap = sk(lambda s: s["groups"][0]["items"].append({"text": "Supplier terms are not known", "kind": "unknown", "find": "call the two distributors"}))
+    if lt.check_skeleton(gap):
+        bad.append("S8: an unknown item with find did not pass")
+    gap["groups"][0]["items"][-1].pop("find")
+    if "S8" not in {r for r, _ in lt.check_skeleton(gap)}:
+        bad.append("S8: an unknown item without find passed")
     # S14: a plan that says how, with no owner and no date
     plan = sk(lambda s: (s["questions"].append({"text": "How do we start it?", "type": "how"}),
                          s.update(method=[{"who": "the editor", "what": "send the first issue", "by": "6 May"}])))

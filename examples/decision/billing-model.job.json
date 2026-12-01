@@ -1,0 +1,30 @@
+{
+  "task": "decision",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "decider": {
+      "value": "The two founding partners of the 12-person design studio, deciding together at the quarterly meeting; the operations manager prepares the request.",
+      "source": "document"
+    },
+    "deadline": {
+      "value": "The quarterly meeting on the 28th. If no decision is made there, next quarter starts on monthly billing in arrears by default.",
+      "source": "document"
+    },
+    "constraints": {
+      "value": "Existing contracts cannot be changed before renewal, so any new model applies only to new contracts and renewals.",
+      "source": "document"
+    },
+    "options": {
+      "value": "Keep monthly billing in arrears (doing nothing); move to milestone billing; require a 30 percent deposit plus monthly billing.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "d4fa4445317a960129e65489937637a8eeb7ac01e12feb74d69bea912bd1e79d",
+      "kept": 3,
+      "dropped": 0
+    }
+  ]
+}

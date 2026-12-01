@@ -15,7 +15,7 @@ An analysis is done when it changes what the reader will do. A tour of everythin
    | where customers drop off | the steps from first hearing of us to buying again |
    | who to target | segments split on one basis the customer would recognise |
 
-3. **Skeleton.** Fill the boxes with facts, each with a source and a date. An empty box is a finding: write "not found" and how it could be found. Do not let the boxes you could fill stand in for the whole.
+3. **Skeleton.** Fill the boxes with facts, each with a source and a date. An empty box is a finding: record it as an item of kind `unknown` with `find` (how it could be found), and write "not found" in the document. Do not let the boxes you could fill stand in for the whole.
 4. **Skeleton.** Observe, box by box: one line each, with numbers, that a reader who saw none of the data could picture. Then infer across boxes. Look for what several observations share, and for what one box implies for another ("every growing competitor sells through one channel only; we sell through four"). Every inference is a judgment with its premise named.
 5. **Draft.** Answer the question. State what it means for the decision. If the analysis cannot support a recommendation, say what it does support and what is missing.
 

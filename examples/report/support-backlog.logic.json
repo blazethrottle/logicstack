@@ -1,0 +1,128 @@
+{
+  "questions": [
+    {
+      "text": "Where does the open-ticket backlog stand now, at the end of the six-week project?",
+      "type": "status"
+    }
+  ],
+  "expected_response": "feedback",
+  "form": "parallel",
+  "conclusion": {
+    "text": "The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but without temporary help the permanent team has no margin at a January-level peak."
+  },
+  "groups": [
+    {
+      "title": "Backlog and response time now",
+      "basis": "The project's two measures, start of week 1 against end of week 6",
+      "items": [
+        {
+          "text": "Open tickets fell from 1,240 at the start of week 1 to 310 at the end of week 6.",
+          "kind": "fact",
+          "source": "Helpdesk ticket export, 27 November; weekly backlog snapshots"
+        },
+        {
+          "text": "Median first-response time fell from 19 hours in week 1 to 5 hours in week 6.",
+          "kind": "fact",
+          "source": "Helpdesk ticket export, 27 November"
+        }
+      ]
+    },
+    {
+      "title": "What moved the numbers",
+      "basis": "The two levers: more closing capacity and fewer incoming tickets",
+      "items": [
+        {
+          "text": "Two temporary agents joined in week 2 and closed 810 tickets between them in weeks 2 to 6, about 80 a week each.",
+          "kind": "fact",
+          "source": "Temporary-agent timesheets; helpdesk export by agent"
+        },
+        {
+          "text": "The returns-policy FAQ went live in week 3; returns-policy questions fell from 190 to 70 a week, and total incoming fell from 640 to 520 a week.",
+          "kind": "fact",
+          "source": "Helpdesk tag report, weeks 1 to 6"
+        },
+        {
+          "text": "The FAQ's effect lasts without extra staff; the temporary agents' effect ends when their contracts end.",
+          "kind": "judgment",
+          "criterion": "The FAQ lowers incoming volume on its own; temporary agents add capacity only while employed"
+        }
+      ]
+    },
+    {
+      "title": "What is left and why it is stuck",
+      "basis": "The 310 remaining tickets by what they wait on: the carrier or us",
+      "items": [
+        {
+          "text": "230 of the 310 open tickets are damaged-delivery claims waiting on the carrier; the carrier's median reply time is 11 days.",
+          "kind": "fact",
+          "source": "Carrier claims tracker, 27 November"
+        },
+        {
+          "text": "The other 80 are ordinary tickets, none older than 3 days.",
+          "kind": "fact",
+          "source": "Helpdesk ticket export, 27 November"
+        },
+        {
+          "text": "More agents will not shrink the 230 carrier claims.",
+          "kind": "judgment",
+          "criterion": "These tickets wait on a carrier reply, not on agent work"
+        }
+      ]
+    },
+    {
+      "title": "Capacity after the temporary contracts end",
+      "basis": "Weekly incoming tickets against the permanent team's closing rate, now and at last January's peak",
+      "items": [
+        {
+          "text": "Incoming is now 520 tickets a week; the five permanent agents close about 560 a week.",
+          "kind": "fact",
+          "source": "Helpdesk ticket export, weeks 5 and 6"
+        },
+        {
+          "text": "Last December averaged 640 incoming tickets a week and last January 690, both before the FAQ, including 160 and 210 returns-policy questions.",
+          "kind": "fact",
+          "source": "Helpdesk ticket export, December 2025 and January 2026"
+        },
+        {
+          "text": "Both temporary contracts end on 12 December; keeping one agent costs about $3,600 a month, keeping both about $7,200.",
+          "kind": "fact",
+          "source": "Staffing agency contract and November invoice"
+        },
+        {
+          "text": "With the FAQ effect counted, incoming is about 540 a week in December and 560 in January, so spare capacity without a temporary agent falls from about 40 today to about 0 in January; one temporary agent keeps about 80, two about 160.",
+          "kind": "judgment",
+          "criterion": "Returns-policy questions kept at the current 37% share; spare capacity is weekly closing minus weekly incoming at 80 closures a week per temporary agent"
+        },
+        {
+          "text": "With zero margin, each lost permanent agent-week in January adds about 110 tickets that cannot be won back; a backlog of about 720 in week 4 went with an 11-hour median first response against the 8-hour target.",
+          "kind": "judgment",
+          "criterion": "One permanent agent closes about 110 a week; week-4 backlog snapshot and project brief target"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "If the carrier's median reply time rises from 11 days to over 14 days in the holiday peak, the 230 carrier claims will not fall, whatever our staffing.",
+    "The 80 closures a week per temporary agent is the average over weeks 2 to 6; a new temporary agent would close fewer at first, as the current two closed about 50 each in week 2."
+  ],
+  "if_not": "Both temporary agents leave on 12 December; the backlog holds roughly at today's level through January while all five permanent agents work, and every lost agent-week adds about 110 tickets that January's volume leaves no room to clear.",
+  "unverified": [
+    "Whether December and January volume will match last year; this year's sales calendar has not been checked against last year's.",
+    "Whether the FAQ cuts returns-policy questions by the same share in the post-holiday returns season as it did in weeks 3 to 6.",
+    "Whether the temporary agents' closed tickets stayed closed; reopen rates were not checked."
+  ],
+  "shared_context": [
+    "An open ticket is any ticket not yet closed, including tickets waiting on a customer or the carrier."
+  ],
+  "stamp": {
+    "sha256": "122876bb57d637d9a3d385cd977d142d2f31a74f347fd398a917039eec73865c",
+    "task": "report",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [
+      "sources"
+    ],
+    "rules": 32
+  }
+}

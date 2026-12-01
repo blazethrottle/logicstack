@@ -1,0 +1,30 @@
+{
+  "task": "research",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "question": {
+      "value": "Why did trial-to-paid conversion fall from 18 percent to 11 percent in the second quarter?",
+      "source": "document"
+    },
+    "use": {
+      "value": "The head of product will use the answer to pick what to fix first.",
+      "source": "document"
+    },
+    "scope": {
+      "value": "Second quarter (April to June) against the first quarter; all regions; only internal sources: billing export, support ticket log, eight customer interview notes, release log, pricing-page history. Out: public benchmarks, competitor data, marketing spend.",
+      "source": "document"
+    },
+    "depth": {
+      "value": "About three working days. Certain enough to rank the causes by size and pick one fix; exact attribution to a percentage point is not needed.",
+      "source": "assumed"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "1c46d51a7b8c6f9c459c9798bfb054c31705ac09a1eef4bf5e55601cc3db4126",
+      "kept": 3,
+      "dropped": 0
+    }
+  ]
+}

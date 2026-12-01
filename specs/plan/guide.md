@@ -26,7 +26,8 @@ Conclusion:  the plan in one sentence: the approach, the end date, the biggest d
 I need:      your approval / your people / a decision on X, by <date>
 
 ## What done looks like        the outcome and how we will see it
-## Steps                       Takeaway line, then who / what / by when
+## <phase or deliverable 1>    each group of the skeleton is a heading; under it a Takeaway line, then who / what / by when
+## <phase or deliverable 2>
 ## What we depend on           people, budget, other teams, decisions
 ## Out of scope
 

@@ -1,0 +1,30 @@
+{
+  "task": "strategy",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "goal": {
+      "value": "Raise gross profit by 25 percent within 12 months, without new outside funding.",
+      "source": "document"
+    },
+    "resources": {
+      "value": "18 staff, one roastery running at 70 percent of capacity, one retail shop, no new outside funding.",
+      "source": "document"
+    },
+    "position": {
+      "value": "Wholesale to independent cafes is 55 percent of revenue at a 28 percent gross margin; online subscriptions are 15 percent at a 46 percent margin with 4 percent monthly churn; the one retail shop is 30 percent of revenue. Two competitors opened shops in the same city this year.",
+      "source": "document"
+    },
+    "directions": {
+      "value": "Grow wholesale to independent cafes; grow online subscriptions; open a second retail shop; carry on as now.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "doc": "2db2154230e121fbcc7ab9e37ff599ca56f0a13078116e40cb69c04eac898749",
+      "kept": 8,
+      "dropped": 0
+    }
+  ]
+}

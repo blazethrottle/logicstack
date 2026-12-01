@@ -1,0 +1,242 @@
+{
+  "questions": [
+    {
+      "text": "Should we fix slow support by hiring a second full-time support agent, a part-time agent, buying a chatbot, or changing nothing?",
+      "type": "which"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "explain",
+  "conclusion": {
+    "text": "Hire a second full-time support agent at 3,400 a month, because it is the only option that brings each agent's load below the level that gave 3-hour responses and keeps it there until about August 2027.",
+    "choice": "hire",
+    "because": [
+      "load",
+      "certainty"
+    ]
+  },
+  "options": [
+    {
+      "id": "hire",
+      "name": "Hire a second full-time support agent (3,400 a month fully loaded)"
+    },
+    {
+      "id": "parttime",
+      "name": "Hire a part-time agent, 20 hours a week (1,800 a month fully loaded)"
+    },
+    {
+      "id": "chatbot",
+      "name": "Buy the chatbot (900 a month)"
+    },
+    {
+      "id": "nothing",
+      "name": "Change nothing"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "load",
+      "name": "Tickets per full-time agent a month",
+      "why": "In the last six months the median first response stayed at 4 hours or less only while one agent handled 320 tickets a month or fewer; the load per agent is what sets the wait"
+    },
+    {
+      "id": "cost",
+      "name": "Monthly cost against revenue at risk",
+      "why": "Leadership has to weigh a recurring cost against the recurring revenue that slow support keeps removing"
+    },
+    {
+      "id": "certainty",
+      "name": "How sure we are of the effect",
+      "why": "A fix that does not work costs months while customers keep leaving"
+    }
+  ],
+  "matrix": {
+    "hire": {
+      "load": "210 tickets each, below the 300 that gave 3-hour responses; back at 300 only by about August 2027",
+      "cost": "3,400 a month, about the 3,500 a month of revenue that slow support removes every six months",
+      "certainty": "Medium to high: rests on the load-to-wait link seen in six months of our data, and the new agent is slower until 1 March"
+    },
+    "parttime": {
+      "load": "280 per full-time equivalent at today's 420 tickets, but back at 300 by January as tickets grow",
+      "cost": "1,800 a month, and the loss returns once the load passes 300 again",
+      "certainty": "Medium: same load-to-wait link, with almost no room for growth"
+    },
+    "chatbot": {
+      "load": "336 tickets for one agent even at the vendor's full 20 percent; June (320 tickets, 4 hours) and July (340 tickets, 5 hours) put the wait at about 5 hours at that load, above the 4-hour target",
+      "cost": "900 a month, but with the wait above target most of the loss likely continues",
+      "certainty": "Low: rests on the same load-to-wait link plus the vendor's untested 20 percent"
+    },
+    "nothing": {
+      "load": "420 tickets for one agent and rising about 20 a month",
+      "cost": "No new cost, and the loss continues",
+      "certainty": "High that the wait stays at 11 hours or grows"
+    }
+  },
+  "groups": [
+    {
+      "title": "One agent now carries too many tickets",
+      "basis": "the argument in order: the problem",
+      "items": [
+        {
+          "text": "Our one agent handled 300 tickets a month in May and 420 in November, about 20 more each month",
+          "kind": "fact",
+          "source": "helpdesk export, 28 November"
+        },
+        {
+          "text": "Median first response rose from 3 hours in May to 11 hours in November, and passed 4 hours once the load went above 320 tickets a month",
+          "kind": "fact",
+          "source": "helpdesk export, 28 November"
+        }
+      ]
+    },
+    {
+      "title": "Slow support is already costing us customers",
+      "basis": "the argument in order: what the problem costs",
+      "items": [
+        {
+          "text": "7 of the 50 customers who cancelled in the last six months (14 percent) named slow support in the exit survey",
+          "kind": "fact",
+          "source": "exit survey, June to November"
+        },
+        {
+          "text": "Those 7 customers paid 3,500 a month together",
+          "kind": "fact",
+          "source": "billing export, 28 November"
+        },
+        {
+          "text": "At the current rate, every six months of slow support removes another 3,500 a month of revenue, about the monthly cost of the hire",
+          "kind": "judgment",
+          "criterion": "cost; the survey reason is self-reported"
+        }
+      ]
+    },
+    {
+      "title": "Only a full second agent brings the load down and keeps it down",
+      "basis": "the argument in order: the options compared",
+      "items": [
+        {
+          "text": "A second full-time agent cuts the load to 210 tickets each and stays below 300 until about August 2027",
+          "kind": "judgment",
+          "criterion": "load"
+        },
+        {
+          "text": "A part-time agent cuts the load to 280 per full-time equivalent, back at 300 by January",
+          "kind": "judgment",
+          "criterion": "load"
+        },
+        {
+          "text": "The chatbot, even at the vendor's full 20 percent, leaves one agent with 336 tickets a month, about a 5-hour wait",
+          "kind": "judgment",
+          "criterion": "load, certainty"
+        },
+        {
+          "text": "Changing nothing keeps one agent at 420 tickets a month and rising",
+          "kind": "judgment",
+          "criterion": "load"
+        }
+      ]
+    },
+    {
+      "title": "What we ask for today",
+      "basis": "the argument in order: what follows from the decision",
+      "items": [
+        {
+          "text": "With approval today the new agent can start by 18 January and handle tickets alone by 1 March",
+          "kind": "judgment",
+          "criterion": "hiring and training plan of the support manager"
+        },
+        {
+          "text": "Success is a median first response under 4 hours by the end of March",
+          "kind": "judgment",
+          "criterion": "load"
+        }
+      ]
+    }
+  ],
+  "method": [
+    {
+      "who": "Support manager",
+      "what": "Post the job and start interviews",
+      "by": "5 December"
+    },
+    {
+      "who": "Support manager",
+      "what": "Make an offer and agree a start date",
+      "by": "9 January"
+    },
+    {
+      "who": "Support manager",
+      "what": "Train the new agent until they handle tickets alone",
+      "by": "1 March"
+    },
+    {
+      "who": "Support manager",
+      "what": "Report median first response to the leadership team",
+      "by": "31 March"
+    }
+  ],
+  "slides": [
+    {
+      "title": "We ask you to choose today how to fix slow support: a full-time agent, a part-time agent, a chatbot or no change",
+      "proves": "question",
+      "evidence": "each option with its monthly cost: 3,400, 1,800, 900 and 0",
+      "source": "finance estimate, 20 November; chatbot vendor quote, 14 November"
+    },
+    {
+      "title": "Hire a second full-time agent: it is the only option that brings the load per agent below 300 tickets and keeps it there until about August 2027",
+      "proves": "conclusion",
+      "evidence": "one line per option: tickets per agent a month to August 2027, against the 300 line",
+      "source": "helpdesk export, 28 November"
+    },
+    {
+      "title": "Our one agent went from 300 to 420 tickets a month in six months",
+      "proves": "One agent now carries too many tickets",
+      "evidence": "line chart: tickets a month, May to November",
+      "source": "helpdesk export, 28 November"
+    },
+    {
+      "title": "Over the same six months, median first response rose from 3 hours to 11 hours, passing 4 hours above 320 tickets",
+      "proves": "One agent now carries too many tickets",
+      "evidence": "line chart: median first response by month, on the same time axis as the ticket count",
+      "source": "helpdesk export, 28 November"
+    },
+    {
+      "title": "Every six months, slow support removes another 3,500 a month of revenue, about the cost of the hire",
+      "proves": "Slow support is already costing us customers",
+      "evidence": "bar: 50 cancellations, 7 naming slow support (14 percent); their combined monthly fee against the 3,400 monthly cost",
+      "source": "exit survey, June to November; billing export, 28 November"
+    },
+    {
+      "title": "The chatbot leaves a 5-hour wait even at its full 20 percent, and a part-time agent's margin is gone by January",
+      "proves": "Only a full second agent brings the load down and keeps it down",
+      "evidence": "table: the options on load, cost and certainty",
+      "source": "helpdesk export, 28 November; finance estimate, 20 November; chatbot vendor quote, 14 November"
+    },
+    {
+      "title": "Approve today and the new agent handles tickets alone by 1 March, with responses under 4 hours by the end of March",
+      "proves": "What we ask for today",
+      "evidence": "timeline: post the job 5 December, offer 9 January, start 18 January, alone 1 March, report 31 March",
+      "source": "support manager's hiring plan, 28 November"
+    }
+  ],
+  "risks": [
+    "Responses stay slow during the 6 weeks of training, until 1 March",
+    "If tickets keep growing by about 20 a month, two agents reach 300 each by about August 2027 and the question returns"
+  ],
+  "if_not": "One agent keeps carrying 420 or more tickets a month, the 11-hour wait stays or grows, and slow support keeps removing about 3,500 a month of revenue every six months",
+  "unverified": [
+    "The vendor's 20 percent deflection has not been tested on our tickets",
+    "The exit survey reason is self-reported, so some of the 7 customers may have left for other reasons too",
+    "Whether ticket volume keeps growing at the same pace",
+    "Whether the load-to-wait link of the last six months holds at loads we have not seen, such as 210 tickets"
+  ],
+  "stamp": {
+    "sha256": "4a71108903b8c98dfda1d2cdb87a951390ba7f245086c493abee2564a035d6c0",
+    "task": "slides",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [],
+    "rules": 32
+  }
+}

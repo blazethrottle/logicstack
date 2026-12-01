@@ -7,11 +7,17 @@
 | S5 | type | There are 2 to 5 groups, each with a title and the basis it was split on |
 | S6 | lint | No group holds more than 70% of the items (when there are 6 or more) |
 | S7 | lint | The same item does not appear in two groups |
-| S8 | type | Every item is a fact with a source or a judgment with a criterion |
+| S8 | type | Every item is a fact with a source, a judgment with a criterion, or an unknown with how it could be found |
 | S9 | type | The explain form has 2+ options, 2 to 4 criteria each with a reason, and every option x criterion cell filled |
 | S10 | type | An explain-form conclusion names the criteria it rests on |
 | S11 | type | A document that asks for a decision or action states the risks and what happens if nothing is done |
 | S12 | type | Unverified items are listed (an explicit empty list when there are none) |
+| S13 | type | Every required input of the task is answered and carries its source (user, document or assumed) |
+| S14 | type | A how-question lists the method: who does what by when |
+| T1 | type | The question type, the expected response and the form fit the task's spec |
+| L1 | lint | A slide title is a sentence of three or more words, not a topic label |
+| L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
+| L3 | lint | The storyline document lists the skeleton's slide titles as numbered items, in the same order |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |
 | D3 | lint | No vague conditions (as needed, as appropriate, depending on the situation) |
@@ -22,4 +28,7 @@
 | D8 | lint | A stated count ('three reasons') matches the table or list that follows it |
 | W1 | lint | A waiver carries a reason |
 | F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
+| F2 | gate | A stamp calls the review current only when no edit followed the last review |
+| F3 | gate | A job takes at most two review rounds |
+| O1 | gate | The skeleton passes before the document exists, unless the job records that it adopted an existing one |
 | G1 | gate | The stamp hash matches the current document and skeleton |
