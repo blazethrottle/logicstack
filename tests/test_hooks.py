@@ -387,6 +387,7 @@ def stop_waits_for_a_background_reviewer(expect) -> None:
 def card_answer_finds_the_job_that_asked(expect) -> None:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
+        (t / ".git").mkdir()
         old, new = t / "old" / "research.md", t / "new" / "report.md"
         engine("start", "research", old)
         engine("start", "report", new)
@@ -410,6 +411,30 @@ def card_answer_finds_the_job_that_asked(expect) -> None:
                f"card-answer kept a guess the person corrected: {job_of(new)['inputs']['scope']} {out[-200:]}")
         _, out, _ = card(t, "reader", "Who reads it?", "-CFO")
         expect(job_of(new)["inputs"].get("reader") == {"value": "-CFO", "source": "user"}, f"card-answer lost an answer that starts with '-': {out[-200:]}")
+
+
+def card_answer_stays_inside_the_project(expect) -> None:
+    """Like the Stop hook, the card-answer hook looks only through the project that holds the working directory, and
+    outside a project only through the working directory itself."""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        if marked_above(t):
+            print("note: no-project card case not run, because the temp folder sits inside a repository or a logicstack project")
+            return
+        deeper = t / "sub" / "plan.md"
+        engine("start", "decision", deeper)
+        card(t, "decider", "Who decides?", "The lead")
+        expect(job_of(deeper)["inputs"].get("decider") is None,
+               "outside a project, card-answer looked into a subfolder of the working directory")
+        card(deeper.parent, "decider", "Who decides?", "The lead")
+        expect(job_of(deeper)["inputs"].get("decider") == {"value": "The lead", "source": "user"},
+               "outside a project, card-answer did not find the job in the working directory itself")
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t) / "proj", ())
+        outside = t.parent / "other" / "plan.md"
+        engine("start", "decision", outside)
+        card(t, "decider", "Who decides?", "The lead")
+        expect(job_of(outside)["inputs"].get("decider") is None, "card-answer recorded an answer into a job outside the project")
 
 
 def stop_verifies_in_process(expect) -> None:
@@ -456,7 +481,7 @@ def main() -> int:
 
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
-                    card_answer_finds_the_job_that_asked, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton):
+                    card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton):
         try:
             section(expect)
         except Exception as e:

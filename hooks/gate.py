@@ -9,7 +9,8 @@ pre-write     : before Write/Edit/MultiEdit of a markdown file inside a delivera
 post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules. On failure, or when
                 the checker cannot read the files, exit 2, so the message goes back to the agent.
 card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job has,
-                when that job still waits for it (no value yet, or only an assumed one).
+                when that job still waits for it (no value yet, or only an assumed one). It looks for jobs in the project
+                that holds the working directory, like stop; outside a project, only in the working directory itself.
 stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
                 or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
                 stamped, and every document beside a skeleton or inside a deliverables folder must carry a valid engine stamp
@@ -232,6 +233,17 @@ def post_edit(data: dict) -> int:
     return 0
 
 
+def job_files(data: dict) -> tuple[Path, list[Path]]:
+    """The folder a card answer may belong to, and the job files in it: every one in the project that holds the working
+    directory, as the Stop hook sees them; outside a project only those in the working directory itself, not below it,
+    because a home folder holds other work."""
+    root = root_of(data)
+    if root is not None:
+        return root, [f for f in walk(root) if f.name.endswith(".job.json")]
+    cwd = Path(os.path.realpath(data.get("cwd") or "."))
+    return cwd, sorted(f for f in cwd.glob("*.job.json") if f.is_file())
+
+
 def card_answer(data: dict) -> int:
     """Answers arrive keyed by the question text. The header of each question carries the input id. An answer goes to the
     only open job that has that input, when it still waits for it. When several jobs have it, the hook cannot know which
@@ -241,11 +253,9 @@ def card_answer(data: dict) -> int:
     answers = response.get("answers") or {}
     if not isinstance(questions, list) or not isinstance(answers, dict):
         return 0
-    # Outside a project, only the working directory itself is looked through: the job that asked was opened there.
-    root = root_of(data) or Path(os.path.realpath(data.get("cwd") or "."))
+    root, files = job_files(data)
     specs = ls.specs()
-    jobs = [(f, job) for f, job, _ in read_jobs(f for f in walk(root) if f.name.endswith(".job.json"))
-            if job and job["stage"] in ls.ACCEPTS["answer"]]
+    jobs = [(f, job) for f, job, _ in read_jobs(files) if job and job["stage"] in ls.ACCEPTS["answer"]]
     record = f"{ENGINE_TEXT} answer <doc> {{}} --source user --value=\"<the answer>\""
     notes = []
     for q in questions:
