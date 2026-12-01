@@ -15,7 +15,8 @@ mutation that proves it fires, so a rule cannot exist as prose alone.
 
 Exit code 0 = pass, 1 = rule failures, 2 = usage error or unreadable input.
 A line may carry a waiver: <!-- lt-allow: D4 reason text -->. A waiver without a reason is itself a failure (W1).
-Word lists cover English and Korean. Add a language by extending VAGUE, CHANGE, SEQ, TAKEAWAY and COUNT.
+Word lists cover English and Korean. Add a language by extending VAGUE, CHANGE, SEQ, TAKEAWAY, NUM and COUNT_NOUNS, and
+for slide titles TOPIC and VERB. Terms match whole words, so a term inside a longer word does not fire.
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ RULES = {
     "S13": ("type", "Every required input of the task is answered and carries its source (user, document or assumed)"),
     "S14": ("type", "A how-question lists the method: who does what by when"),
     "T1": ("type", "The question type, the expected response and the form fit the task's spec"),
-    "L1": ("lint", "A slide title is a sentence of three or more words, not a topic label"),
+    "L1": ("lint", "A slide title states its point as a sentence, not a topic label such as 'Market overview'"),
     "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
     "L3": ("lint", "The storyline document lists the skeleton's slide titles as numbered items, in the same order"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
@@ -67,21 +68,91 @@ RULES = {
 }
 STAMP_FORMAT = 2
 
+# The word lists match whole words only (see as_word), so a term inside a longer word does not fire. A longer word that
+# starts with a vague term but is not vague goes in NOT_VAGUE.
 VAGUE = ["as needed", "as appropriate", "if necessary", "where applicable", "depending on the situation", "when appropriate",
          "상황에 따라", "경우에 따라", "적절히", "적절한", "필요시", "필요 시", "필요하면", "필요에 따라", "가급적", "최대한", "등등"]
-CHANGE = ["improved", "increased", "decreased", "reduced", "faster", "slower", "grew", "dropped",
-          "개선", "향상", "증가", "감소", "늘었", "줄었", "빨라", "느려", "단축", "절감", "상승", "하락"]
-SEQ = ["first,", "then,", "next,", "after that", "finally,", "first i", "then i", "next i",
-       "먼저", "우선", "그다음", "그 다음", "그 후", "그런 다음", "이어서", "이후", "마지막으로"]
+NOT_VAGUE = ["최대한도"]
+# CHANGE holds regular expressions, matched on lower-cased text. Each matches a claim that something moved, not a noun or
+# a goal: Korean 개선 counts in 개선됐다 but not in 개선안, English dropped counts in "the rate dropped" but not in
+# "dropped the idea", and faster counts in "loads faster" but not in "a faster step".
+CHANGE = [r"\b(?:improved|increased|decreased|reduced|grew)\b",
+          r"\bdropped\b(?!\s+(?:the|a|an|this|that|these|those|it|them|our|their|its|his|her|my|your)\b)",
+          r"\b(?:faster|slower)\b(?=\s*(?:than\b|[.,;:!?)]|$))",
+          r"\b(?:is|are|was|were|got|gets|became|becomes|now)\s+(?:\w+\s+)?(?:faster|slower)\b",
+          r"(?:개선|향상|증가|감소|단축|절감|상승|하락)\s?(?:했|하였|됐|되었|됨|시켰)",
+          r"늘었|줄었|늘어났|줄어들었|빨라졌|느려졌"]
+# An amount in words. Digits count too, except inside a label such as Q3, v2 or FY24, and a number word from NUM
+# followed by 배, times or fold counts (see has_amount).
+AMOUNT_WORDS = [r"\b(?:twice|half|halved|doubled|tripled)\b", r"절반"]
+# SEQ holds regular expressions, matched on the lower-cased start of a line: a sequence word followed by a comma, by
+# "I", or (Korean) by a space, so that "First issue", "Then it" and 우선순위 are not work-log openers.
+SEQ = [r"(?:first|then|next|finally)(?:,|\s+i\b)", r"after that\b",
+       r"(?:먼저|우선|그다음|그 다음|그 후|그런 다음|이어서|이후|마지막으로)(?=[\s,]|$)"]
 TAKEAWAY = ["takeaway", "what this shows", "알 수 있는 것"]
+# D8 reads a stated count. A number word must be in NUM, and the noun it counts in COUNT_NOUNS (Korean counts with 가지).
 NUM = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
        "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10}
-COUNT = re.compile(
-    r"\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\s+"
-    r"(?:reasons|points|criteria|options|steps|things|items|factors|risks|questions|groups|parts)\b"
-    r"|(\d+|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*가지", re.I)
+COUNT_NOUNS = ["reasons", "points", "criteria", "options", "steps", "things", "items", "factors", "risks", "questions", "groups", "parts"]
+
+
+def count_pattern() -> re.Pattern:
+    """Built from NUM and COUNT_NOUNS, so that every number word the pattern can match has a value."""
+    nums = "|".join(re.escape(w) for w in sorted(NUM, key=len, reverse=True))
+    nouns = "|".join(re.escape(w) for w in COUNT_NOUNS)
+    # 가지 followed by 고, 며, 러 or 게 is the verb to have (모두 가지고), not the counter.
+    return re.compile(rf"\b(\d+|{nums})\s+(?:{nouns})\b|(?<![가-힣])(\d+|{nums})\s*가지(?![고며러게])", re.I)
+
+
+COUNT = count_pattern()
 WAIVER = re.compile(r"<!--\s*lt-allow:\s*([A-Z]\d+)\s*(.*?)\s*-->")
 ITEM = re.compile(r"^(\s*)([-*]|\d+[.)])\s+\S")
+# A slide title that ends in one of these, with no verb, names a topic instead of stating a point.
+TOPIC = {"overview", "summary", "analysis", "update", "updates", "review", "landscape", "background", "introduction",
+         "agenda", "results", "findings", "status", "recap", "outlook", "highlights", "details", "next steps", "risks",
+         "개요", "현황", "분석", "요약", "배경", "소개", "결과", "검토", "동향", "정리", "안건", "목차"}
+# A predicate: an auxiliary or a common verb after the first word, a word in -ed after the first word, an auxiliary that
+# opens a question, or a Korean sentence ending. The first word is skipped because "Needs analysis" is a noun phrase.
+VERB = re.compile(r"^(?:is|are|was|were|does|do|did|can|should|will|must|has|have)\s"
+                  r"|\s(?:is|are|was|were|be|been|has|have|had|will|would|can|cannot|could|should|must|may|might|does|do|did|"
+                  r"needs|makes|shows|drives|explains|requires|means|matters|depends|leads|beats|wins|loses|costs|takes|keeps|"
+                  r"grows|falls|rises)\b|\s\w+ed\b|(?:다|요|음|함|됨|임)$")
+
+
+def as_word(term: str) -> str:
+    """A list term as a regular expression that does not match inside a longer word of the same script."""
+    latin = term[0].isascii()
+    left = r"(?<![a-z])" if latin else r"(?<![가-힣])"
+    right = r"(?![a-z])" if term[-1].isascii() and term[-1].isalpha() else ""
+    return left + re.escape(term) + right
+
+
+VAGUE_RE = re.compile("|".join(as_word(t) for t in sorted(VAGUE, key=len, reverse=True)))
+NOT_VAGUE_RE = re.compile("|".join(re.escape(t) for t in NOT_VAGUE) or r"(?!)")
+CHANGE_RE = re.compile("|".join(f"(?:{c})" for c in CHANGE))
+SEQ_RE = re.compile("|".join(f"(?:{s})" for s in SEQ))
+
+
+def has_amount(sentence: str) -> bool:
+    """A number that can say how much: a digit outside labels such as q3, v2.1 or fy24, or an amount in words."""
+    nums = "|".join(re.escape(w) for w in sorted(NUM, key=len, reverse=True))
+    times = rf"(?<!\w)(?:{nums})\s?(?:배|times\b|-?fold\b)"
+    return bool(re.search(r"(?<![a-z\d.])\d", sentence) or re.search("|".join(AMOUNT_WORDS + [times]), sentence))
+
+
+def topic_label(title: str) -> bool:
+    """L1: a single word, a trailing colon, a verbless phrase that ends in a topic word, or a verbless Latin-script
+    phrase of one or two words. A title with a predicate is a sentence, whatever its length."""
+    low = title.strip().lower()
+    if not low or low.endswith(":"):
+        return True
+    low = low.rstrip(".!? ")
+    if VERB.search(low):
+        return False
+    words = low.split()
+    ends_in_topic = any(low == t or low.endswith(" " + t) for t in TOPIC)
+    latin_only = not re.search(r"[가-힣]", low)
+    return len(words) == 1 or ends_in_topic or (latin_only and len(words) < 3)
 
 
 class BadInput(ValueError):
@@ -210,7 +281,14 @@ def load_findings(path: Path) -> list:
 
 
 def read_doc(path: Path) -> str:
-    return read_text(path, "document")
+    text = read_text(path, "document")
+    return text[1:] if text.startswith("﻿") else text
+
+
+def doc_bytes(path: Path) -> bytes:
+    """The document as the hashes see it: line endings and a byte order mark are how an editor saved it, not its text."""
+    data = path.read_bytes()
+    return (data[3:] if data.startswith(b"\xef\xbb\xbf") else data).replace(b"\r\n", b"\n")
 
 
 def norm(text: str) -> str:
@@ -355,7 +433,7 @@ def check_slides(sk: dict) -> list[tuple[str, str]]:
     anchors = {norm(g.get("title", "")) for g in sk.get("groups") or []} | {"question", "conclusion"}
     for n, s in enumerate(slides, 1):
         title, evidence = str(s.get("title", "")).strip(), str(s.get("evidence", "")).strip()
-        if len(title.split()) < 3 or title.endswith(":"):
+        if topic_label(title):
             out.append(("L1", f"Slide {n} title {title!r} names a topic. Write the point of the slide as a sentence."))
         if norm(str(s.get("proves", ""))) not in anchors:
             out.append(("L2", f"Slide {n}: proves must be a group title, 'question' or 'conclusion', not {s.get('proves')!r}."))
@@ -382,7 +460,7 @@ def check_storyline(text: str, sk: dict) -> list[tuple[str, str]]:
 
 
 def fingerprint(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return hashlib.sha256(doc_bytes(path)).hexdigest()
 
 
 def body_lines(text: str) -> list[tuple[int, str, bool]]:
@@ -414,7 +492,11 @@ def check_counts(lines) -> list[tuple[int, str]]:
         word = (m.group(1) or m.group(2)).lower()
         if word.isdigit() and m.group(0).lower().endswith("points"):
             continue  # "11 points" is a size, not a count of items
-        said = NUM.get(word) or int(word)
+        if re.search(r"[:：]\s*\S", l[m.end():]):
+            continue  # "two reasons: the budget and the editor" lists its items itself
+        said = int(word) if word.isdigit() else NUM.get(word)
+        if said is None:
+            continue
         nxt = [(k, x) for k, x in enumerate(rows[i + 1:], i + 1) if x[1].strip()][:3]
         for k, (_, x) in nxt:
             if x.strip().startswith("|"):
@@ -444,16 +526,48 @@ def check_counts(lines) -> list[tuple[int, str]]:
     return out
 
 
+def sentences(lines) -> list[tuple[list[int], str]]:
+    """The prose sentences, lower-cased, each with the lines it spans. A hard-wrapped paragraph is joined first, so a
+    sentence whose number sits on the next line is one sentence. Headings, tables, code, quotes and blank lines end a
+    paragraph, and a list item starts one."""
+    paras, cur = [], []
+    for n, l, code in lines:
+        s = l.strip()
+        breaks = code or not s or s.startswith(("#", "|", ">"))
+        if (breaks or ITEM.match(l)) and cur:
+            paras.append(cur)
+            cur = []
+        if not breaks:
+            cur.append((n, s.lower()))
+    if cur:
+        paras.append(cur)
+    out = []
+    for para in paras:
+        joined, starts = "", []
+        for n, s in para:
+            starts.append((len(joined), n))
+            joined += s + " "
+        pos = 0
+        for sent in re.split(r"(?<=[.!?。])\s+", joined.strip()):
+            pos = joined.find(sent, pos)
+            spans = [n for i, (at, n) in enumerate(starts)
+                     if at < pos + len(sent) and (i + 1 == len(starts) or starts[i + 1][0] > pos)]
+            out.append((spans, sent))
+            pos += len(sent)
+    return out
+
+
 def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
-    lines = body_lines(text)
     waived: dict[int, set[str]] = {}
-    for n, line, _ in lines:
+    for n, line, _ in body_lines(text):
         for rule, reason in WAIVER.findall(line):
             if not reason:
                 out.append(("W1", f"line {n}: the waiver has no reason."))
             else:
                 waived.setdefault(n, set()).add(rule)
+    # The rules below read the text without its waivers: a waiver's reason is not prose.
+    lines = [(n, WAIVER.sub("", l).rstrip() if not code else l, code) for n, l, code in body_lines(text)]
 
     def add(rule: str, n: int, msg: str) -> None:
         if rule not in waived.get(n, set()):
@@ -474,19 +588,18 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
 
     seq_hits = []
     for n, l in prose:
-        low = WAIVER.sub("", l.lower()).strip()
-        for term in VAGUE:
-            if term in low:
-                add("D3", n, f"Vague condition {term!r}. Replace it with a number or an observable condition.")
-        if not low.startswith(("#", "|")):
-            for sent in re.split(r"(?<=[.!?。])\s+", low):
-                word = next((c for c in CHANGE if c in sent), None)
-                if word and not re.search(r"\d", sent):
-                    add("D4", n, f"A change is claimed without a number ({word!r}). Say what moved, from what to what, by how much.")
-                    break
-            first = re.sub(r"^[-*\d.\s)]+", "", low)
-            if any(first.startswith(s) for s in SEQ):
-                seq_hits.append(n)
+        low = NOT_VAGUE_RE.sub(" ", l.lower()).strip()
+        for term in dict.fromkeys(m.group(0) for m in VAGUE_RE.finditer(low)):
+            add("D3", n, f"Vague condition {term!r}. Replace it with a number or an observable condition.")
+        if not low.startswith(("#", "|")) and SEQ_RE.match(re.sub(r"^[-*\d.\s)]+", "", low)):
+            seq_hits.append(n)
+    reported: set[int] = set()
+    for spans, sent in sentences(lines):
+        m = CHANGE_RE.search(sent)
+        if m and not has_amount(sent) and spans[0] not in reported and not any("D4" in waived.get(k, set()) for k in spans):
+            reported.add(spans[0])
+            out.append(("D4", f"line {spans[0]}: A change is claimed without a number ({m.group(0)!r}). "
+                              "Say what moved, from what to what, by how much."))
     if len(seq_hits) >= 3:
         add("D5", seq_hits[0], f"{len(seq_hits)} sentences open with a sequence word (lines {seq_hits}). Write conclusion -> grounds, not a work log.")
 
@@ -544,7 +657,7 @@ def digest(doc: Path, sk: dict) -> str:
     """The text a review reads: the document and the skeleton without its stamp."""
     body = {k: v for k, v in sk.items() if k != "stamp"}
     h = hashlib.sha256()
-    h.update(doc.read_bytes().replace(b"\r\n", b"\n"))
+    h.update(doc_bytes(doc))
     h.update(json.dumps(body, ensure_ascii=False, sort_keys=True).encode())
     return h.hexdigest()
 

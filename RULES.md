@@ -15,7 +15,7 @@
 | S13 | type | Every required input of the task is answered and carries its source (user, document or assumed) |
 | S14 | type | A how-question lists the method: who does what by when |
 | T1 | type | The question type, the expected response and the form fit the task's spec |
-| L1 | lint | A slide title is a sentence of three or more words, not a topic label |
+| L1 | lint | A slide title states its point as a sentence, not a topic label such as 'Market overview' |
 | L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
 | L3 | lint | The storyline document lists the skeleton's slide titles as numbered items, in the same order |
 | D1 | lint | The conclusion sentence is in the first 12 lines |

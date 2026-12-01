@@ -6,6 +6,7 @@ cannot be added as text alone. Run: python tests/test_rules.py
 """
 import copy
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -54,15 +55,79 @@ DOC_MUTATIONS = {
     "D3": [lambda d: d + NL + "Switch to weekly as needed." + NL,
            lambda d: d + NL + "상황에 따라 매주로 바꾼다." + NL],
     "D4": [lambda d: d + NL + "The open rate improved a lot." + NL,
-           lambda d: d + NL + "오픈율이 크게 개선됐다." + NL],
+           lambda d: d + NL + "오픈율이 크게 개선됐다." + NL,
+           lambda d: d + NL + "구독자가 늘었다." + NL,
+           lambda d: d + NL + "Retention improved in Q3." + NL,                  # a quarter, a version or a year is not an amount
+           lambda d: d + NL + "Engagement increased after the v2 template." + NL,
+           lambda d: d + NL + "The open rate dropped after the redesign." + NL,
+           lambda d: d + NL + "Pages load faster." + NL,
+           lambda d: d + NL + "The open rate improved" + NL + "after the redesign." + NL],   # a hard-wrapped sentence is one sentence
     "D5": [lambda d: d + NL + "First, I read the data." + NL * 2 + "Then, I built the table." + NL * 2 + "Finally, I picked one." + NL,
+           lambda d: d + NL + "First I read the data." + NL * 2 + "Then I built the table." + NL * 2 + "Next I picked one." + NL,
            lambda d: d + NL + "먼저 자료를 봤다." + NL * 2 + "그다음 표를 만들었다." + NL * 2 + "마지막으로 결론을 냈다." + NL],
     "D6": [lambda d: d.replace(TAKEAWAY_LINE, "")],
     "D7": [lambda d: d + NL + "".join(f"- item {i}" + NL for i in range(7))],
     "D8": [lambda d: d + NL + "There are four reasons." + NL * 2 + "- one" + NL + "- two" + NL,      # a plan once said three and listed five
+           lambda d: d + NL + "There are three reasons:" + NL * 2 + "- one" + NL + "- two" + NL,
            lambda d: d + NL + "이유는 네 가지다." + NL * 2 + "- 하나" + NL + "- 둘" + NL],
     "W1": [lambda d: d + NL + "Adjust as needed. <!-- lt-allow: D3 -->" + NL],
 }
+# Correct writing that a rule once blocked by matching part of a word. Each text, appended to the passing example, must not
+# fire that rule. A rule that blocks correct writing is fixed, not waived again and again.
+MUST_PASS = {
+    "D3": ["고객 정보를 메일 본문에 넣는 것은 부적절한 처리다.",
+           "법인카드 최대한도는 월 300만 원이다.",
+           "Revenue rose to 5 percent. <!-- lt-allow: D8 count as appropriate here -->"],     # the waiver's reason is not prose
+    "D4": ["개선안은 다음 주 월요일 회의에서 공유한다.",
+           "판단 기준은 월 구독자 증가율이다.",
+           "비용 절감 방안은 재무팀이 검토한다.",
+           "가장 큰 위험은 오픈율 하락이다.",
+           "구독자가 두 배로 늘었다.",
+           "We dropped the podcast idea because nobody owns it.",
+           "The editor needs a faster review step before each issue.",
+           "The open rate improved" + NL + "from 31% to 38% after the redesign.",
+           "The open rate improved" + NL + "after the redesign. <!-- lt-allow: D4 the export lost the numbers -->"],
+    "D5": ["- 우선순위 1: 담당자 확정" + NL + "- 우선순위 2: 일정표 공유" + NL + "- 우선순위 3: 발송 도구 교체",
+           "First issue goes out on 6 May." + NL * 2 + "Next issue covers pricing." + NL * 2 + "Then it moves to every two weeks."],
+    "D8": ["The shorter trial cost about 11 points of import completion and the release a further 20." + NL * 2 + "- one" + NL + "- two",
+           "Takeaway: the importer fix leads on all three criteria." + NL * 2
+           + "| option | speed | cost | risk |" + NL + "|---|---|---|---|" + NL + "".join(f"| o{i} | a | b | c |" + NL for i in range(4)),
+           "1. Slide title" + NL + "   - Evidence: the three options with their monthly cost." + NL + "   - Source: finance sheet",
+           "세 후보 모두 가지고 있는 약점이 있다." + NL * 2 + "- 인력" + NL + "- 예산" + NL + "- 일정",
+           "We wait for two reasons: the budget and the editor." + NL * 2 + "Topics for the first issues:" + NL * 2
+           + "- pricing" + NL + "- hiring" + NL + "- tools"],
+}
+
+
+def shape_never_crashes():
+    """Every field of a skeleton set to every wrong JSON type is either refused by the loader or checked: never a traceback."""
+    base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
+                                          "evidence": "x", "source": "y"}],
+                                 method=[{"who": "a", "what": "b", "by": "c"}]))
+    spec = {"task": "decision", "question_types": ["which"], "responses": ["decide"], "form": "explain"}
+    wrong = [None, 42, 1.5, True, "x", "", [], {}, ["x"], [{}], [None], {"a": 1}, [["x"]]]
+
+    def paths(v, p=()):
+        yield p
+        children = v.items() if isinstance(v, dict) else enumerate(v) if isinstance(v, list) else ()
+        for k, x in children:
+            yield from paths(x, p + (k,))
+
+    bad = []
+    for p in list(paths(base))[1:]:
+        for w in wrong:
+            s = copy.deepcopy(base)
+            parent = s
+            for k in p[:-1]:
+                parent = parent[k]
+            parent[p[-1]] = copy.deepcopy(w)
+            try:
+                if lt.skeleton_shape(s) is None:
+                    lt.check_skeleton(s), lt.check_doc(DOC, s), lt.check_slides(s), lt.check_storyline(DOC, s), lt.check_task(s, spec)
+            except Exception as e:  # the point of the test: any exception here is the bug
+                bad.append(f"skeleton field {list(p)} = {w!r} crashed the checker: {e!r}")
+                break
+    return bad[:5]
 
 
 def main():
@@ -112,23 +177,63 @@ def main():
             if (test_engine.call("stamp", t / "m.md", "--findings", t / "f.json", main=lt.main)[0] == 0) != closes:
                 bad.append(f"F1: resolved={resolved!r} {'did not close' if closes else 'closed'} a finding")
         # a skeleton or findings file of the wrong shape is a refusal that names the file (exit 2), not a traceback
-        (t / "bad.logic.json").write_text(json.dumps({**SK, "groups": ["Where we are", "Criteria"]}), encoding="utf-8")
-        (t / "bad.json").write_text('{"rule": "gap"}', encoding="utf-8")
-        for argv, name in ((["skeleton", t / "bad.logic.json"], "bad.logic.json"), (["doc", t / "m.md", "--skeleton", t / "bad.logic.json"], "bad.logic.json"),
-                           (["findings", t / "bad.json", "--doc", t / "m.md"], "bad.json")):
-            code, out = test_engine.clean(*argv, main=lt.main)
+        shapes = {"groups_as_text": {**SK, "groups": ["Where we are", "Criteria"]},
+                  "items_as_text": sk(lambda s: s["groups"][0].update(items=["800 subscribers"])),
+                  "conclusion_as_text": sk(lambda s: s.update(conclusion="Start every two weeks.")),
+                  "question_as_number": sk(lambda s: s["questions"][0].update(text=42)),
+                  "because_as_objects": sk(lambda s: s["conclusion"].update(because=[{"id": "q"}])),
+                  "title_null": sk(lambda s: s["groups"][0].update(title=None))}
+        cases = []
+        for name, body in shapes.items():
+            (t / f"{name}.logic.json").write_text(json.dumps(body), encoding="utf-8")
+            cases += [(["skeleton", t / f"{name}.logic.json"], f"{name}.logic.json"),
+                      (["doc", t / "m.md", "--skeleton", t / f"{name}.logic.json"], f"{name}.logic.json")]
+        for name, body in (("wrapped", '{"findings": []}'), ("empty_object", "{}"), ("one_finding", '{"rule": "gap"}')):
+            (t / f"{name}.json").write_text(body, encoding="utf-8")
+            cases.append((["findings", t / f"{name}.json", "--doc", t / "m.md"], f"{name}.json"))
+        for argv, name in cases:
+            try:
+                code, out = test_engine.clean(*argv, main=lt.main)
+            except Exception as e:  # the bug this guards against: a traceback where a refusal belongs
+                code, out = repr(e), ""
             if code != 2 or name not in out:
-                bad.append(f"a malformed input to lt_check {argv[0]} gave exit {code}: {out.strip()[-120:]}")
-    # D8 blocked correct writing three times while the examples were written. These must pass.
-    correct = [
-        "The shorter trial cost about 11 points of import completion and the release a further 20." + NL * 2 + "- one" + NL + "- two" + NL,
-        "Takeaway: the importer fix leads on all three criteria." + NL * 2
-        + "| option | speed | cost | risk |" + NL + "|---|---|---|---|" + NL + "".join(f"| o{i} | a | b | c |" + NL for i in range(4)),
-        "1. Slide title" + NL + "   - Evidence: the three options with their monthly cost." + NL + "   - Source: finance sheet" + NL,
-    ]
-    for i, text in enumerate(correct):
-        if any(r == "D8" for r, _ in lt.check_doc(DOC + NL + text, SK)):
-            bad.append(f"D8 fired on correct text {i}")
+                bad.append(f"a malformed input to lt_check {argv[0]} {name} gave exit {code}: {out.strip()[-120:]}")
+        bad += shape_never_crashes()
+        # a document re-saved with a byte order mark is the same text: same rules, same stamp
+        (t / "b.md").write_text(DOC, encoding="utf-8")
+        (t / "b.logic.json").write_text(json.dumps(SK, ensure_ascii=False), encoding="utf-8")
+        lt.main(["stamp", str(t / "b.md")])
+        (t / "b.md").write_bytes(b"\xef\xbb\xbf" + DOC.encode("utf-8"))
+        if test_engine.clean("verify", t / "b.md", main=lt.main)[0] != 0:
+            bad.append("a byte order mark added to a stamped document voided its stamp")
+        if lt.check_doc(lt.read_doc(t / "b.md"), SK) != lt.check_doc(DOC, SK):
+            bad.append("a byte order mark changed what the document rules see")
+    for rule, texts in MUST_PASS.items():
+        for i, text in enumerate(texts):
+            hit = [m for r, m in lt.check_doc(DOC + NL + text + NL, SK) if r == rule]
+            if hit:
+                bad.append(f"{rule} fired on correct text {i}: {hit[0]}")
+    # Adding a language as CONTRIBUTING.md says: a number word in NUM and a noun in COUNT_NOUNS are all D8 needs.
+    saved = dict(lt.NUM), list(getattr(lt, "COUNT_NOUNS", [])), lt.COUNT
+    try:
+        lt.NUM["tres"] = 3
+        lt.COUNT_NOUNS.append("razones")
+        lt.COUNT = lt.count_pattern()
+        said = DOC + NL + "Hay tres razones." + NL * 2 + "- a" + NL + "- b" + NL
+        if "D8" not in {r for r, _ in lt.check_doc(said, SK)}:
+            bad.append("D8: a count in a newly added language did not fire")
+    except Exception as e:  # the bug this guards against: a number word COUNT matches but NUM does not know
+        bad.append(f"D8: adding a language as documented crashed the check: {e!r}")
+    finally:
+        lt.NUM.clear(); lt.NUM.update(saved[0]); lt.COUNT_NOUNS = saved[1]; lt.COUNT = saved[2]
+    keep = lt.COUNT
+    try:
+        lt.COUNT = re.compile(r"\b(tres)\s+(?:reasons)\b|(\d+)\s*가지", re.I)
+        lt.check_doc(DOC + NL + "Hay tres reasons." + NL * 2 + "- a" + NL + "- b" + NL, SK)
+    except Exception as e:
+        bad.append(f"D8: a number word missing from NUM crashed the check instead of being skipped: {e!r}")
+    finally:
+        lt.COUNT = keep
     # an empty box of a frame is recorded as an unknown, with how it could be found
     gap = sk(lambda s: s["groups"][0]["items"].append({"text": "Supplier terms are not known", "kind": "unknown", "find": "call the two distributors"}))
     if lt.check_skeleton(gap):
@@ -154,8 +259,14 @@ def main():
     if lt.check_slides(deck) or lt.check_storyline(story, deck):
         bad.append("L1-L3: a well-formed deck did not pass")
     topic = copy.deepcopy(deck); topic["slides"][1]["title"] = "Workload analysis"       # a topic label, the classic bad slide title
-    if "L1" in {r for r, _ in lt.check_slides(topic)}:
+    labels = ["Workload analysis", "Market Size Overview", "Competitive landscape summary", "시장 현황", "Pricing", "Next steps:"]
+    sentences = ["가격이 문제다", "매출이 줄었다", "3분기 매출 20% 감소", "Costs doubled", titles[1]]
+    l1 = lambda title: "L1" in {r for r, _ in lt.check_slides(sk(lambda s: s.update(slides=[dict(deck["slides"][1], title=title)])))}
+    if "L1" in {r for r, _ in lt.check_slides(topic)} and all(l1(t) for t in labels):
         extra.add("L1")
+    else:
+        bad.append(f"L1 passed a topic label: {[t for t in labels if not l1(t)]}")
+    bad += [f"L1 fired on a slide title that states its point: {t!r}" for t in sentences if l1(t)]
     unsourced = copy.deepcopy(deck); unsourced["slides"][1].pop("source")
     if "L2" in {r for r, _ in lt.check_slides(unsourced)}:
         extra.add("L2")
