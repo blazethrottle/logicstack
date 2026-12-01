@@ -224,7 +224,8 @@ def launcher_finds_python(expect) -> None:
             return subprocess.run([real_sh, "-c", command], input=data, capture_output=True, env=env)
 
         cases = {"only python3": {"python3": run_py}, "only python": {"python": run_py},
-                 "a python3 that runs nothing, and python": {"python3": "exit 49", "python": run_py}, "no python": {}}
+                 "a python3 that runs nothing, and python": {"python3": "exit 49", "python": run_py},
+                 "only the py launcher": {"py": '[ "$1" = -3 ] && shift; ' + run_py}, "no python": {}}
         for n, (label, programs) in enumerate(cases.items()):
             folder = t / f"bin{n}"
             folder.mkdir()
@@ -321,8 +322,9 @@ def stop_reads_only_job_files(expect) -> None:
         (t / "ci").mkdir()
         (t / "ci" / "nightly.job.json").write_text('{"name": "nightly"}', encoding="utf-8")
         (t / "ci" / "other.job.json").write_text("[]", encoding="utf-8")
+        (t / "ci" / "deploy.job.json").write_text('{"task": "build", "stage": "deploy"}', encoding="utf-8")
         code, _, err = hook("stop", {"cwd": str(t)})
-        expect(code == 2 and "reports/q3.md" in err and "nightly" not in err and "Traceback" not in err,
+        expect(code == 2 and "reports/q3.md" in err and "ci/" not in err and "Traceback" not in err,
                f"stop did not skip files that are not job files: exit {code} {err[-300:]}")
         code, _, err = card(t, "decider", "Who decides?", "The lead")
         expect(code == 0 and "Traceback" not in err, f"card-answer crashed on a file that is not a job file: {err[-200:]}")
@@ -361,6 +363,13 @@ def card_answer_finds_the_job_that_asked(expect) -> None:
         expect(job_of(old)["inputs"].get("scope") is None and job_of(new)["inputs"]["scope"]["source"] == "assumed"
                and "old/research.md" in out and "new/report.md" in out,
                f"card-answer recorded an answer into a job that did not ask, or did not name the documents: {out[-300:]}")
+        # the report's scope came from a document and the person confirms or corrects it: the research job did not ask
+        engine("answer", new, "scope", "--source", "document", "--value", "EU only")
+        _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")
+        expect(job_of(old)["inputs"].get("scope") is None and job_of(new)["inputs"]["scope"]["source"] == "document"
+               and "old/research.md" in out and "new/report.md" in out,
+               f"card-answer recorded a confirmation of one job's answer into another job: {out[-300:]}")
+        engine("answer", new, "scope", "--source", "assumed", "--value", "EU only")
         shutil.rmtree(t / "old")
         _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")
         expect(job_of(new)["inputs"]["scope"] == {"value": "EU and UK", "source": "user"} and "new/report.md" in out,

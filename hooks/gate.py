@@ -8,8 +8,8 @@ pre-write     : before Write/Edit/MultiEdit of a markdown file inside a delivera
                 that cannot be read refuses markdown writes below it with exit 2 and says what is wrong.
 post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules. On failure, or when
                 the checker cannot read the files, exit 2, so the message goes back to the agent.
-card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job
-                still waits for (no value yet, or only an assumed one).
+card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job has,
+                when that job still waits for it (no value yet, or only an assumed one).
 stop          : before the agent ends its turn, check the project that holds the working directory: every job must be
                 stamped, and every document beside a skeleton or inside a deliverables folder must carry a valid engine stamp
                 (logicstack.py verify). A job that waits in intake while its document has no text, or was dropped, does not
@@ -134,8 +134,8 @@ def root_of(data: dict) -> Path:
 
 
 def read_jobs(files) -> list[tuple[Path, dict | None, str]]:
-    """Each job file with its job, or with what keeps it from being read. A JSON file that is not an object holding a
-    task and a stage belongs to another tool that uses the same suffix, and is left out."""
+    """Each job file with its job, or with what keeps it from being read. A JSON file whose task is not a logicstack task
+    or whose stage is not a logicstack stage belongs to another tool that uses the same suffix, and is left out."""
     out = []
     for f in files:
         try:
@@ -143,7 +143,8 @@ def read_jobs(files) -> list[tuple[Path, dict | None, str]]:
         except (lt.BadInput, OSError) as e:
             out.append((f, None, str(e)))
             continue
-        if not (isinstance(raw, dict) and "task" in raw and "stage" in raw):
+        if not (isinstance(raw, dict) and isinstance(raw.get("task"), str) and raw["task"] in ls.specs()
+                and raw.get("stage") in ls.STAGES + ["dropped"]):
             continue
         problem = ls.job_shape(raw)
         out.append((f, None, f"{f.as_posix()}: {problem}.") if problem else (f, raw, ""))
@@ -233,8 +234,8 @@ def post_edit(data: dict) -> int:
 
 def card_answer(data: dict) -> int:
     """Answers arrive keyed by the question text. The header of each question carries the input id. An answer goes to the
-    one open job that still waits for that input; when several wait, the hook cannot know which job asked, so it records
-    nothing and says so."""
+    only open job that has that input, when it still waits for it. When several jobs have it, the hook cannot know which
+    job asked, so it records nothing and says so."""
     response = data.get("tool_response") if isinstance(data.get("tool_response"), dict) else {}
     questions = response.get("questions") or (data.get("tool_input") or {}).get("questions") or []
     answers = response.get("answers") or {}
@@ -258,16 +259,18 @@ def card_answer(data: dict) -> int:
                 got = job["inputs"].get(header)
                 (holding if got and got["source"] != "assumed" else waiting).append(sibling(f, ".job.json", ".md"))
         names = lambda docs: ", ".join(name(root, d) for d in docs)
-        if len(waiting) == 1:
+        if len(waiting) == 1 and not holding:
             # one argument, so that an answer starting with '-' is not read as an option
             code, out = run(ENGINE, "answer", str(waiting[0]), header, "--source", "user", "--value=" + value)
             notes.append(f"{names(waiting)}: {out}" if code == 0 else f"could not record {header} for {names(waiting)}: {out}")
-        elif waiting:
-            notes.append(f"{header}: nothing recorded, because {len(waiting)} open jobs wait for this input ({names(waiting)}). "
-                         f"Record it for the job that asked: {record.format(header)}")
+        elif len(waiting + holding) > 1:
+            # The question may confirm an answer one job already holds while another job still lacks it, so the hook
+            # cannot tell which job asked.
+            notes.append(f"{header}: nothing recorded, because more than one open job has this input "
+                         f"({names(waiting + holding)}). Record it for the job that asked: {record.format(header)}")
         elif holding:
-            notes.append(f"{header}: nothing recorded, because each open job with this input already holds an answer from the person "
-                         f"or a document ({names(holding)}). If this answer changes one, record it: {record.format(header)}")
+            notes.append(f"{header}: nothing recorded, because {names(holding)} already holds an answer from the person or a "
+                         f"document. If this answer changes it, record it: {record.format(header)}")
     if notes:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                  "additionalContext": "logicstack, the person's answers: " + " | ".join(notes)}},
@@ -292,7 +295,7 @@ def unstamped(root: Path) -> dict[str, str]:
     for f, job, problem in read_jobs(f for f in files if f.name.endswith(".job.json")):
         doc = sibling(f, ".job.json", ".md")
         if problem:
-            bad[key(doc)] = (f, f"{problem} Fix that file, or delete it if it is not a logicstack job.")
+            bad[key(doc)] = (f, f"{problem} Fix that job file, then continue it: {ENGINE_TEXT} next {sh(doc)}")
         elif job["stage"] == "dropped" or (job["stage"] == "intake" and not has_text(doc)):
             parked.add(key(doc))
         elif job["stage"] != "stamped":
