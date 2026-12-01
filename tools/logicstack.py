@@ -12,6 +12,7 @@ A job is one document. Beside `report.md` live `report.job.json` (stage, intake 
   review <doc.md> [findings.json]                record an independent review of the text as it is now
   stamp <doc.md>                                 stamp a reviewed document
   verify <doc.md>                                fail unless the stamp matches the current text
+  drop <doc.md>                                  abandon a job. The files stay; the hooks stop asking for a stamp
   status [dir]                                   list the jobs under a folder and their stage
   log [dir]                                      count what the jobs under a folder did
 
@@ -85,7 +86,11 @@ def load_job(doc: Path) -> dict:
     job_path = paths(doc)[0]
     if not job_path.is_file():
         raise Refused(f"No job for {doc.name}. Open one first: {ME} start <task> {doc.as_posix()}  (tasks: {', '.join(specs())})")
-    return json.loads(job_path.read_text(encoding="utf-8"))
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    if job["stage"] == "dropped":
+        raise Refused(f"The job for {doc.name} was dropped. To work on it again, delete {job_path.name} and start a new job "
+                      f"(add --adopt if the document has text).")
+    return job
 
 
 def save_job(doc: Path, job: dict) -> None:
@@ -176,8 +181,11 @@ def guidance(doc: Path, job: dict) -> str:
     thinking = ", ".join((ROOT / "skills" / s / "SKILL.md").as_posix() for s in spec.get("thinking", []))
     if stage == "intake":
         lines = [head, "Fill each input from the conversation and the documents first. Ask the person only for what is left,",
-                 "in their language, in one message. In Claude Code use AskUserQuestion with each question's header set to the id.",
-                 "An answer you had to guess is recorded as assumed and is reported as unverified.", ""]
+                 "in their language, in one message.",
+                 "In Claude Code use AskUserQuestion: one question per open input, the header set to the input id, and 2 to 4 options that are",
+                 "likely answers drawn from the context. The person can always choose Other and type their own. Without that tool,",
+                 "ask in a numbered list and end your turn; the job waits in this stage.",
+                 "If the person told you not to ask, or cannot be asked, record your best guess as assumed. It is reported as unverified.", ""]
         for item in spec["inputs"]:
             got = job["inputs"].get(item["id"])
             mark = f"answered ({got['source']})" if got else "OPEN"
@@ -353,6 +361,17 @@ def cmd_stamp(a) -> int:
     return 0
 
 
+def cmd_drop(a) -> int:
+    doc = Path(a.doc)
+    job = load_job(doc)
+    was = job["stage"]
+    job["stage"] = "dropped"
+    save_job(doc, job)
+    record(doc, "drop", stage=was)
+    print(f"Dropped the job for {doc.name} (it was in stage {was}). The files stay. The document is a draft without a stamp.")
+    return 0
+
+
 def cmd_verify(a) -> int:
     return lt.main(["verify", a.doc])
 
@@ -391,7 +410,9 @@ def cmd_log(a) -> int:
     print(f"log: {log.as_posix()} ({len(rows)} events)")
     print(f"jobs started: {len(started)}")
     print(f"jobs stamped: {len(stamped & started)} of {len(started)} started")
-    print(f"jobs not stamped: {len(started - stamped)} of {len(started)} started")
+    dropped = {r["job"] for r in rows if r["event"] == "drop"}
+    print(f"jobs dropped: {len(dropped & started)} of {len(started)} started")
+    print(f"jobs still open: {len(started - stamped - dropped)} of {len(started)} started")
     print(f"intake answers: {len(answers)} (" + ", ".join(f"{k} {v}" for k, v in by_source.items()) + ")")
     print(f"reviews: {len([r for r in rows if r['event'] == 'review'])}")
     print("gate failures by rule: " + (", ".join(f"{k} {v}" for k, v in sorted(failed.items())) or "none"))
@@ -409,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tasks")
     p = sub.add_parser("start"); p.add_argument("task"); p.add_argument("doc"); p.add_argument("--adopt", action="store_true")
-    for name in ("next", "check", "stamp", "verify"):
+    for name in ("next", "check", "stamp", "verify", "drop"):
         sub.add_parser(name).add_argument("doc")
     p = sub.add_parser("answer"); p.add_argument("doc"); p.add_argument("id")
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)

@@ -9,6 +9,7 @@ post-edit     : after Write/Edit of a document that has a skeleton beside it, ru
                 On failure exit 2, so the failures go back to the agent.
 card-answer   : after AskUserQuestion, record the answer whose header is the id of an open intake input.
 stop          : before the agent ends its turn, every job must be stamped and every skeleton must carry a valid stamp.
+                A job that waits for the person's answers (stage intake) or was dropped does not block.
                 Exit 2 blocks the stop once. When the harness reports a stop hook is already active the hook
                 lets the turn end, so a failing gate can never trap a session.
 
@@ -152,12 +153,18 @@ def card_answer(data: dict) -> int:
 
 def stop(data: dict) -> int:
     root = Path(data.get("cwd") or ".")
-    bad = set()
+    bad, parked = set(), set()
     for f in under(root, "*.job.json"):
-        if read_json(f).get("stage") != "stamped":
-            bad.add(sibling(f, ".job.json", ".md").relative_to(root).as_posix())
+        stage = read_json(f).get("stage")
+        name = sibling(f, ".job.json", ".md").relative_to(root).as_posix()
+        if stage in ("intake", "dropped"):
+            parked.add(name)
+        elif stage != "stamped":
+            bad.add(name)
     for sk in under(root, "*.logic.json"):
         doc = sibling(sk, ".logic.json", ".md")
+        if doc.relative_to(root).as_posix() in parked:
+            continue
         if doc.is_file() and run(CHECK, "verify", str(doc))[0] != 0:
             bad.add(doc.relative_to(root).as_posix())
     if bad:

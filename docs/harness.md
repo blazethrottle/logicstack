@@ -12,11 +12,11 @@ Takeaway: the engine holds the order everywhere; only Claude Code also has hooks
 
 ## Paths
 
-Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tools/`. From any `SKILL.md` it is two levels up. The checker is `python <plugin>/tools/lt_check.py`. On systems where Python 3 is `python3`, use that.
+Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tools/`. From any `SKILL.md` it is two levels up. The engine is `python <plugin>/tools/logicstack.py`; the rules it runs live in `tools/lt_check.py`. On systems where Python 3 is `python3`, use that.
 
 ## The review agent without subagents
 
-If the harness cannot spawn a subagent, open a fresh session that has not seen the drafting conversation. Give it three things: `agents/logic-adversary.md`, the document, the skeleton. Save its JSON output beside the document as `<name>.findings.json`. The author's session then runs `lt_check findings` and continues from there. A review done in the session that wrote the document does not count.
+If the harness cannot spawn a subagent, open a fresh session that has not seen the drafting conversation. Give it three things: `agents/logic-adversary.md`, the document, the skeleton. Save its JSON output beside the document as `<name>.findings.json`. The author's session then runs `logicstack.py review <doc>` and continues from there. A review done in the session that wrote the document does not count.
 
 ## Claude Code hooks
 

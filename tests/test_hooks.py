@@ -49,8 +49,9 @@ def main() -> int:
         expect(denied(hook("pre-write", write(doc))[1]), "pre-write let prose be written before the skeleton passed")
 
         # the person answers two cards. The payload has the shape Claude Code records for AskUserQuestion.
-        questions = [{"header": "decider", "question": "Who decides?", "options": [], "multiSelect": False},
-                     {"header": "deadline", "question": "By when?", "options": [], "multiSelect": False}]
+        opts = [{"label": "A", "description": "a"}, {"label": "B", "description": "b"}]
+        questions = [{"header": "decider", "question": "Who decides?", "options": opts, "multiSelect": False},
+                     {"header": "deadline", "question": "By when?", "options": opts, "multiSelect": False}]
         answers = {"Who decides?": "The head of sales", "By when?": "Friday"}
         code, out, _ = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": questions},
                                             "tool_response": {"questions": questions, "answers": answers}})
@@ -58,11 +59,15 @@ def main() -> int:
         expect(job["inputs"].get("decider") == {"value": "The head of sales", "source": "user"} and "deadline" in job["inputs"],
                f"card-answer did not record the person's answers: {job['inputs']}")
 
+        expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a job that waits for the person's answers")
+
+        job["stage"] = "draft"
+        doc.with_suffix(".job.json").write_text(json.dumps(job), encoding="utf-8")
         code, _, err = hook("stop", {"cwd": str(t)})
         expect(code == 2 and "reports/q3.md" in err, "stop let the turn end with an unstamped job")
         expect(hook("stop", {"cwd": str(t), "stop_hook_active": True})[0] == 0, "stop blocked twice")
-
-        job["stage"] = "draft"
+        subprocess.run(ENGINE + ["drop", str(doc)], capture_output=True)
+        expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a dropped job")
         doc.with_suffix(".job.json").write_text(json.dumps(job), encoding="utf-8")
         expect(not hook("pre-write", write(doc))[1], "pre-write refused the draft after the skeleton passed")
 

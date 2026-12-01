@@ -168,11 +168,18 @@ def run() -> tuple[set, list]:
                     bad.append(f"transition {stage} x {cmd}: refused={refused}, table says accepted={stage in ls.ACCEPTS[cmd]}")
         expect(pairs == len(ls.STAGES) * 3, "transition table was not walked in full")
 
+        # a dropped job refuses further steps and is counted
+        doc7 = t / "g.md"
+        call("start", "decision", doc7)
+        expect(call("drop", doc7)[0] == 0, "drop failed")
+        code, out = call("check", doc7)
+        expect(code == 1 and "was dropped" in out, "a dropped job accepted a step")
+
         # the log reports its denominators
         code, out = call("log", t)
-        expect("of " in out and "Not in this log" in out and "jobs started:" in out, "log does not print its denominators or its blind spot")
+        expect("of " in out and "Not in this log" in out and "jobs started:" in out and "jobs dropped: 1 of 6" in out, "log does not print its denominators or its blind spot")
         started = [l for l in out.splitlines() if l.startswith("jobs started:")]
-        expect(started and int(started[0].split(":")[1]) == 5, f"log counted the wrong number of started jobs: {started}")
+        expect(started and int(started[0].split(":")[1]) == 6, f"log counted the wrong number of started jobs: {started}")
     return proven, bad
 
 

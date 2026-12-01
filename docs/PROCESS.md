@@ -34,7 +34,7 @@ Takeaway: the further down the table, the harder to skip.
 | the order of the steps | the engine refuses a command the current stage does not accept | not through the engine; an agent that never opens a job is not in it |
 | before a write | Claude Code `PreToolUse` hook refuses a markdown write in a deliverables folder that has no job, or whose skeleton has not passed | only outside the folders named in `.logicstack.json` |
 | right after a write | Claude Code `PostToolUse` hook runs the document rules on any document that has a skeleton | only by having no skeleton |
-| at the end of a turn | Claude Code `Stop` hook blocks once while a job has no stamp | it blocks once, then prints the failure and lets the turn end, so a session cannot be trapped |
+| at the end of a turn | Claude Code `Stop` hook blocks once while a job past intake has no stamp and was not dropped | it blocks once, then prints the failure and lets the turn end, so a session cannot be trapped |
 | on commit or merge | `ENGINE verify` in pre-commit or CI | not without changing the repository's settings |
 | the rules themselves | CI: every rule has a proving test, `RULES.md` matches the code, the skills match the specs | no |
 

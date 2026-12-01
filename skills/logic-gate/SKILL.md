@@ -22,7 +22,7 @@ Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forwar
 | review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | at least one review, no open finding, at most two rounds |
 | stamped | report the stamp line | any edit voids the stamp; `ENGINE check <doc>` reopens the job |
 
-`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did.
+`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job: the files stay and the hooks stop asking for a stamp.
 
 ## The files beside the document
 
@@ -47,7 +47,8 @@ Takeaway: the engine writes the job file; you write the other two.
   "matrix":   {"a": {"c1": "…"}},
   "groups": [{"title": "…", "basis": "what this split is based on",
               "items": [{"text": "…", "kind": "fact", "source": "…"},
-                        {"text": "…", "kind": "judgment", "criterion": "…"}]}],
+                        {"text": "…", "kind": "judgment", "criterion": "…"},
+                        {"text": "…", "kind": "unknown", "find": "how it could be found out"}]}],
   "method": [{"who": "…", "what": "…", "by": "…"}],
   "slides": [{"title": "…", "proves": "a group title", "evidence": "…", "source": "…"}],
   "risks": ["…"], "if_not": "what happens if nothing is done",
@@ -79,4 +80,4 @@ An exception goes on the offending line with its reason: `<!-- lt-allow: D4 quot
 
 ## Without hooks
 
-In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the document rules after every write, and block the end of the turn while a job has no stamp. A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.
+In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the document rules after every write, and block the end of the turn while a job has no stamp (a job that waits for the person's answers, or was dropped, does not block). A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.
