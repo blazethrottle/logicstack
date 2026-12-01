@@ -611,7 +611,110 @@ def old_stamps_migrate_once(c: Case) -> None:
     d = t / "old-nojob.md"
     old_format(d)
     d.with_suffix(".job.json").unlink()
-    c.expect(call("migrate", d)[0] == 1, "migrate rewrote a stamp that has no job file")
+    code, out = call("migrate", d)
+    c.expect(code == 1 and "--adopt" in out, f"migrate rewrote a stamp that has no job file, or did not point at --adopt: {out.strip()[-160:]}")
+
+    # migrate carries over only a stamp the engine wrote: each case breaks one condition of an otherwise valid old stamp.
+    def edit_job(doc: Path, change) -> None:
+        job_path = doc.with_suffix(".job.json")
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+        change(job)
+        job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+    def edit_log(doc: Path, keep) -> None:
+        rows = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines() if l.strip()]
+        log.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows if keep(r, doc.name)), encoding="utf-8")
+
+    refusals = {
+        "a job not in stage stamped": (lambda doc: edit_job(doc, lambda j: j.update(stage="review")), "stage review"),
+        "inputs that do not pass intake": (lambda doc: edit_job(doc, lambda j: j.update(inputs={})), "intake"),
+        "no review record": (lambda doc: edit_job(doc, lambda j: j.update(reviews=[])), "no review"),
+        "no stamp event in the log": (lambda doc: edit_log(doc, lambda r, n: not (r["job"] == n and r["event"] == "stamp")), "stamp event"),
+        "a stamp event before the last start": (lambda doc: edit_log(doc, lambda r, n: True) or ls.record(doc, "start", task="decision"),
+                                                "stamp event"),
+    }
+    for label, (spoil, word) in refusals.items():
+        d = t / f"old-{len(label)}-{label.split()[1]}.md"
+        old_format(d)
+        spoil(d)
+        code, out = call("migrate", d)
+        c.expect(code == 1 and word in out and "--adopt" in out and stamp_of(d).get("format") is None,
+                 f"migrate rewrote an old stamp with {label}, or did not say why and point at --adopt: exit {code} {out.strip()[-200:]}")
+    # The verifier's case: a legacy stamp that never came from the engine, given a task key and a hand-written stamped job.
+    d = t / "legacy" / "newsletter.md"
+    d.parent.mkdir()
+    for f in FIXTURES.glob("newsletter.*"):
+        shutil.copy(f, d.parent / f.name)
+    sk = json.loads(d.with_suffix(".logic.json").read_text(encoding="utf-8"))
+    sk["stamp"].update(task="decision", reviewed="current", review_rounds=1, skeleton_first=True, assumed_inputs=[])
+    d.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+    d.with_suffix(".job.json").write_text(json.dumps({
+        "task": "decision", "stage": "stamped", "adopted": False, "reviews": [{"doc": lt.fingerprint(d), "kept": 0, "dropped": 0}],
+        "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}}), encoding="utf-8")
+    code, out = call("migrate", d)
+    c.expect(code == 1 and "--adopt" in out and call("verify", d)[0] == 1,
+             f"migrate turned a hand-made stamp with a hand-written job into an engine stamp: {out.strip()[-200:]}")
+
+
+def job_file_agrees_with_the_log(c: Case) -> None:
+    """One edit to the job file is not enough to stamp: the reviews it holds must match the reviews the log recorded."""
+    t = c.new()
+
+    def edit_job(doc: Path, change) -> None:
+        job_path = doc.with_suffix(".job.json")
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+        change(job)
+        job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+    # T1: a review record added by hand, with no review in the log
+    d = t / "added.md"
+    to_review(d)
+    edit_job(d, lambda j: j["reviews"].append({"round": 1, "target": j["review_target"], "findings": [], "dropped": 0}))
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "F1" in out and "disagree" in out, f"stamp accepted a review record the log never saw: exit {code} {out.strip()[-200:]}")
+    # T1b: a kept finding deleted from the job file, and the findings file deleted
+    d = t / "deleted.md"
+    to_review(d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+    call("review", d)
+    edit_job(d, lambda j: j["reviews"][-1].update(findings=[]))
+    d.with_suffix(".findings.json").unlink()
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "F1" in out and "disagree" in out, f"stamp accepted a job whose kept finding was deleted by hand: exit {code} {out.strip()[-200:]}")
+    # the same count, other findings: the hash the log recorded differs
+    d = t / "swapped.md"
+    to_review(d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+    call("review", d)
+    edit_job(d, lambda j: j["reviews"][-1].update(findings=[{"rule": "gap", "quote": "a sentence that is not in the document", "why": "x"}]))
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "disagree" in out, f"stamp accepted a job whose kept finding was swapped by hand: exit {code} {out.strip()[-200:]}")
+    rows = [json.loads(l) for l in (t / ".logicstack" / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+    review = [r for r in rows if r["event"] == "review" and r["job"].endswith("swapped.md")]
+    c.expect(review and review[0].get("kept") == 1 and isinstance(review[0].get("findings"), str),
+             f"the review event does not log the kept count and a hash of the kept findings: {review}")
+    # verify checks the same once the job is stamped
+    d = t / "after.md"
+    stamped(d)
+    c.expect(call("verify", d)[0] == 0, "verify failed on a fresh stamp")
+    edit_job(d, lambda j: j["reviews"].append(dict(j["reviews"][-1])))
+    code, out = call("verify", d)
+    c.expect(code == 1 and "G1" in out and "disagree" in out, f"verify accepted a stamped job with a review record added by hand: {out.strip()[-200:]}")
+    # T2b: a hand-computed engine stamp beside a hand-written stamped job with no inputs or no review
+    for label, job in (("no inputs and no review", {"inputs": {}, "reviews": []}),
+                       ("no review", {"inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}, "reviews": []}),
+                       ("no inputs", {"inputs": {}, "reviews": [{"round": 1, "target": "x", "findings": [], "dropped": 0}]})):
+        d = c.new() / "forged.md"
+        d.write_text(DOC, encoding="utf-8")
+        write_skeleton(d)
+        d.with_suffix(".job.json").write_text(json.dumps({"task": "decision", "stage": "stamped", "adopted": False, **job}), encoding="utf-8")
+        sk = lt.write_stamp(d, json.loads(json.dumps(SK)), {"format": 2, "engine": True, "task": "decision", "reviewed": "current",
+                                                            "review_rounds": 1, "skeleton_first": True, "assumed_inputs": [], "rules": 32})
+        write_skeleton(d, sk)
+        code, out = call("verify", d)
+        c.expect(code == 1 and "G1" in out, f"verify accepted a forged stamp beside a hand-written stamped job with {label}: {out.strip()[-200:]}")
+        code, out = call("check", d)
+        c.expect(code == 1, f"check accepted a forged stamp beside a hand-written stamped job with {label}: {out.strip()[-200:]}")
 
 
 def examples_carry_engine_stamps(c: Case) -> None:
@@ -665,7 +768,7 @@ def truth() -> list[str]:
     made: list[Path] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
-                    old_stamps_migrate_once, examples_carry_engine_stamps, docs_match_the_code):
+                    old_stamps_migrate_once, job_file_agrees_with_the_log, examples_carry_engine_stamps, docs_match_the_code):
         try:
             section(Case(bad, made))
         except Exception as e:

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import hashlib
 import json
 import os
 import shlex
@@ -123,6 +124,17 @@ def record(doc: Path, event: str, **fields) -> None:
 
 
 def read_log(log: Path) -> list[dict]:
+    """The events of a log. Read once per version of the file: the Stop hook verifies many documents in one process."""
+    try:
+        st = log.stat()
+    except OSError:
+        return []
+    return _read_log(str(log), st.st_mtime_ns, st.st_size)
+
+
+@functools.lru_cache(maxsize=16)
+def _read_log(where: str, _mtime: int, _size: int) -> list[dict]:
+    log = Path(where)
     if not log.is_file():
         return []
     rows = []
@@ -149,6 +161,60 @@ def review_rounds(doc: Path, job: dict) -> int:
     """Review rounds this document has had in any job. The log is append-only, so dropping, deleting or restarting a job
     does not reset the count; the job's own count covers a log that is not there (another clone, a shipped example)."""
     return max(len(job["reviews"]), sum(1 for r in history(doc) if r["event"] == "review"))
+
+
+def findings_hash(found: list[dict]) -> str:
+    """A short hash of the kept findings (rule and quote, not the resolved reasons added later). The review event logs it,
+    so that editing the findings the job keeps no longer matches the log. It has no key: it raises the cost of a false
+    stamp from one edited file to two, and does not make it impossible."""
+    keys = sorted(finding_key(f) for f in found if isinstance(f, dict))
+    return hashlib.sha256(json.dumps(keys, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def since_last_start(doc: Path) -> list[dict] | None:
+    """This document's events after its last start, or None when the log holds no start for it (no log, another clone,
+    a job file written by hand): then there is nothing to compare the job file with."""
+    rows = history(doc)
+    starts = [i for i, r in enumerate(rows) if r["event"] == "start"]
+    return rows[starts[-1] + 1:] if starts else None
+
+
+def kept_count(review: dict) -> int | None:
+    # A record from the previous engine stores the count; a current one stores the findings themselves.
+    if "kept" in review:
+        return review["kept"] if isinstance(review["kept"], int) else None
+    return len(review["findings"]) if isinstance(review.get("findings"), list) else None
+
+
+def log_disagrees(doc: Path, job: dict) -> str:
+    """Why the job's review records do not match the reviews the log recorded for this document since its last start,
+    or "" when they match or the log holds no start for the document."""
+    events = since_last_start(doc)
+    if events is None:
+        return ""
+    logged = [r for r in events if r["event"] == "review" and r.get("ok", True)]
+    records = job["reviews"]
+    head = f"The job file and the event log disagree for {doc.name}: "
+    tail = " Something edited one of them. Drop the job and start again, or restore the file that was edited."
+    if len(records) != len(logged):
+        return head + f"the job holds {len(records)} review record(s), the log {len(logged)} review(s) since the job started." + tail
+    for n, (rec, ev) in enumerate(zip(records, logged), 1):
+        if kept_count(rec) != ev.get("kept"):
+            return head + f"review {n} kept {ev.get('kept')} finding(s) in the log and {kept_count(rec)} in the job." + tail
+        if isinstance(ev.get("findings"), str) and (not isinstance(rec.get("findings"), list) or findings_hash(rec["findings"]) != ev["findings"]):
+            return head + f"the findings review {n} kept are not the ones the log recorded." + tail
+    return ""
+
+
+def job_problem(doc: Path, job: dict, sk: dict) -> str:
+    """Why a stamped job does not back its stamp, or "": it needs a review and inputs that pass intake (unless the stamp
+    was migrated from a job the previous engine ran), and it must agree with the log."""
+    if not (sk.get("stamp") or {}).get("migrated"):
+        if not job["reviews"]:
+            return f"The stamp matches, but the job for {doc.name} records no review, so the stamp is not backed by one."
+        if lt.check_inputs(spec_of(job), job["inputs"]):
+            return f"The stamp matches, but the job for {doc.name} holds inputs that do not pass intake, so the stamp is not backed by them."
+    return log_disagrees(doc, job)
 
 
 def had_text(rows: list[dict]) -> bool:
@@ -518,9 +584,12 @@ def cmd_check(a) -> int:
     job = load_job(doc)
     if job["stage"] == "stamped":
         kind, why = stamp_problem(doc)
-        if kind == "engine":
+        problem = job_problem(doc, job, lt.load_skeleton(paths(doc)[1])) if kind == "engine" else ""
+        if kind == "engine" and not problem:
             print("PASS (stamped)")
             return 0
+        if problem:
+            return reopen(doc, job, problem)
         if kind == "old-engine":
             print(why, file=sys.stderr)
             return 1
@@ -568,7 +637,7 @@ def cmd_review(a) -> int:
     kept, dropped = lt.check_findings(findings, lt.read_doc(doc))
     job["reviews"].append({"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)})
     save_job(doc, job)
-    record(doc, "review", round=rounds + 1, kept=len(kept), dropped=len(dropped))
+    record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept))
     print(json.dumps({"round": rounds + 1, "kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
     print(guidance(doc, job))
     return 0
@@ -591,6 +660,9 @@ def cmd_stamp(a) -> int:
         found = open_findings(doc, job)
         if found:
             fails.append(("F1", f"{len(found)} review finding(s) are open." + NL + NL.join(list_open(found)) + NL + CLOSE))
+    disagree = log_disagrees(doc, job)
+    if disagree:
+        fails.append(("F1", disagree))
     if fails:
         record(doc, "stamp", ok=False, rules=sorted({r for r, _ in fails}))
         return lt.report(fails)
@@ -611,11 +683,14 @@ def cmd_stamp(a) -> int:
 
 def cmd_migrate(a) -> int:
     doc = Path(a.doc)
+    job_path, sk_path, f_path = paths(doc)
+    adopt = (f"migrate carries over only a stamp the earlier engine wrote for a job it ran to the end. To bring {doc.name} under "
+             f"the engine, delete {sh(job_path)} if it is there, then run: {ME} start <task> {sh(doc)} --adopt")
+    if not job_path.is_file():
+        raise Refused(f"No job file for {doc.name}, so nothing shows the engine wrote its stamp. " + adopt)
     job = load_job(doc)
-    _, sk_path, f_path = paths(doc)
     if job["stage"] != "stamped":
-        raise Refused(f"migrate rewrites the stamp of a stamped job, and the job for {doc.name} is in stage {job['stage']}. "
-                      f"Continue it: {ME} next {sh(doc)}")
+        raise Refused(f"The job for {doc.name} is in stage {job['stage']}, not stamped. Continue it: {ME} next {sh(doc)}  Or: " + adopt)
     if not sk_path.is_file():
         raise Refused(f"No skeleton file: {sk_path.name}, so there is no stamp to migrate.")
     sk = lt.load_skeleton(sk_path)
@@ -624,7 +699,18 @@ def cmd_migrate(a) -> int:
         raise Refused({"engine": f"The stamp of {doc.name} is already in the current format.",
                        "changed": f"The old stamp no longer matches {doc.name} and its skeleton, so there is nothing true to carry over. "
                                   f"Run check (it reopens the job), then stamp: {ME} check {sh(doc)}"}.get(
-            kind, f"{doc.name} has no old-format engine stamp to migrate."))
+            kind, f"{doc.name} has no old-format engine stamp to migrate. " + adopt))
+    # The job file and the stamp are plain files. What the engine alone writes is the log, so the log must show that the
+    # engine stamped this document after it last started a job for it.
+    if not job["reviews"]:
+        raise Refused(f"The job for {doc.name} has no review record, so no review backs the stamp. " + adopt)
+    if lt.check_inputs(spec_of(job), job["inputs"]):
+        raise Refused(f"The job for {doc.name} holds inputs that do not pass intake, so the stamp was not written by a job that "
+                      f"passed it. " + adopt)
+    events = since_last_start(doc)
+    if not any(r["event"] == "stamp" and r.get("ok") is True for r in events or []):
+        raise Refused(f"The event log ({log_of(doc)[0].as_posix()}) holds no ok stamp event for {doc.name} after its last start, "
+                      f"so nothing shows the engine wrote this stamp. " + adopt)
     reviews, old = job["reviews"], sk["stamp"]
     # The old engine computed every claim from the job and the files. Recompute them, so that a claim edited by hand
     # is not carried into a stamp whose hash would now vouch for it.
@@ -675,11 +761,14 @@ def unverified(doc: Path) -> str:
     """Why the document is not done, or "" when an engine stamp matches it and its job, if any, is stamped.
     verify and the Stop hook both ask this, so the two cannot disagree."""
     kind, why = stamp_problem(doc)
-    job_path = paths(doc)[0]
+    job_path, sk_path, _ = paths(doc)
     if kind == "engine" and job_path.is_file():
-        stage = read_job(job_path)["stage"]
-        if stage != "stamped":
-            return f"The stamp matches, but the job for {doc.name} is in stage {stage}, not stamped. See: {ME} next {sh(doc)}"
+        job = read_job(job_path)
+        if job["stage"] != "stamped":
+            return f"The stamp matches, but the job for {doc.name} is in stage {job['stage']}, not stamped. See: {ME} next {sh(doc)}"
+        problem = job_problem(doc, job, lt.load_skeleton(sk_path))
+        if problem:
+            return f"{problem} Run: {ME} check {sh(doc)}"
     return "" if kind == "engine" else why
 
 
