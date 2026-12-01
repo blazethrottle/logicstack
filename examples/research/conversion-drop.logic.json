@@ -100,7 +100,9 @@
     "Eight interviews show reasons, not sizes."
   ],
   "stamp": {
-    "sha256": "a6ec4e45cff4fa960355d711524382205ca6f7397c2e282610fb0d99e05014fb",
+    "sha256": "a6f56a99a1fa2dbc89147e58b4e27f14487f89bd247fa3f1e8b2c9ae890e3f37",
+    "format": 2,
+    "engine": true,
     "task": "research",
     "reviewed": "before-edit",
     "review_rounds": 1,
@@ -108,6 +110,7 @@
     "assumed_inputs": [
       "depth"
     ],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

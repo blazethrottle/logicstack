@@ -123,12 +123,15 @@
     "Amounts are in our local currency, as in all our internal reports."
   ],
   "stamp": {
-    "sha256": "c3b8ef6ad8a12f7415c21eca78cccae089d329d5f0ddaa06e1937e3681583f07",
+    "sha256": "589ba3eb42723b83f69d9abbcbc6745cb05c7e4185ee6a110bd8523767d68646",
+    "format": 2,
+    "engine": true,
     "task": "market-analysis",
     "reviewed": "before-edit",
     "review_rounds": 1,
     "skeleton_first": true,
     "assumed_inputs": [],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

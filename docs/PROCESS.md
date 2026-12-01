@@ -43,7 +43,7 @@ Harnesses without hooks rely on the first, second, sixth and seventh rows.
 To require the gate in your own repository, add a CI step:
 
 ```text
-for f in reports/*.md; do python path/to/logicstack/tools/logicstack.py verify "$f"; done
+for f in reports/*.md; do python path/to/logicstack/tools/logicstack.py verify "$f" || exit 1; done
 ```
 
 ## 3. Measuring

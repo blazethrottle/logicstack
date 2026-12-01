@@ -16,9 +16,9 @@ sys.path.insert(0, str(ROOT / "tests"))
 import lt_check as lt  # noqa: E402
 import test_engine  # noqa: E402
 
-SK = json.loads((ROOT / "examples/newsletter.logic.json").read_text(encoding="utf-8"))
+SK = json.loads((ROOT / "tests/fixtures/newsletter.logic.json").read_text(encoding="utf-8"))
 SK.pop("stamp", None)
-DOC = (ROOT / "examples/newsletter.md").read_text(encoding="utf-8")
+DOC = (ROOT / "tests/fixtures/newsletter.md").read_text(encoding="utf-8")
 NL = "\n"
 
 
@@ -97,9 +97,28 @@ def main():
             bad.append("G1: passed without a stamp")
         if lt.main(["stamp", str(t / "n.md")]) != 0 or lt.main(["verify", str(t / "n.md")]) != 0:
             bad.append("G1: stamping failed")
+        stamp = json.loads((t / "n.logic.json").read_text(encoding="utf-8"))["stamp"]
+        if stamp.get("engine") is not False or "reviewed" in stamp:
+            bad.append(f"G1: a standalone stamp does not mark itself as not an engine stamp, or claims a review: {stamp}")
         (t / "n.md").write_text(DOC + NL + "One more sentence." + NL, encoding="utf-8")
         if lt.main(["verify", str(t / "n.md")]) != 1:
             bad.append("G1: the stamp survived an edit")
+        # F1 in a standalone stamp: resolved closes a finding only as a reason in words
+        (t / "m.md").write_text(DOC, encoding="utf-8")
+        (t / "m.logic.json").write_text(json.dumps(SK, ensure_ascii=False), encoding="utf-8")
+        for resolved, closes in ((True, False), (" ", False), ("The count is from this week's export.", True)):
+            (t / "f.json").write_text(json.dumps([{"rule": "gap", "quote": "There are 800 subscribers", "why": "stale",
+                                                   "resolved": resolved}]), encoding="utf-8")
+            if (test_engine.call("stamp", t / "m.md", "--findings", t / "f.json", main=lt.main)[0] == 0) != closes:
+                bad.append(f"F1: resolved={resolved!r} {'did not close' if closes else 'closed'} a finding")
+        # a skeleton or findings file of the wrong shape is a refusal that names the file (exit 2), not a traceback
+        (t / "bad.logic.json").write_text(json.dumps({**SK, "groups": ["Where we are", "Criteria"]}), encoding="utf-8")
+        (t / "bad.json").write_text('{"rule": "gap"}', encoding="utf-8")
+        for argv, name in ((["skeleton", t / "bad.logic.json"], "bad.logic.json"), (["doc", t / "m.md", "--skeleton", t / "bad.logic.json"], "bad.logic.json"),
+                           (["findings", t / "bad.json", "--doc", t / "m.md"], "bad.json")):
+            code, out = test_engine.clean(*argv, main=lt.main)
+            if code != 2 or name not in out:
+                bad.append(f"a malformed input to lt_check {argv[0]} gave exit {code}: {out.strip()[-120:]}")
     # D8 blocked correct writing three times while the examples were written. These must pass.
     correct = [
         "The shorter trial cost about 11 points of import completion and the release a further 20." + NL * 2 + "- one" + NL + "- two" + NL,

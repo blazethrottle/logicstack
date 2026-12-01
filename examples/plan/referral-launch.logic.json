@@ -160,7 +160,9 @@
     "The estimate of at most 3 referral questions a day in launch week is an assumption, not based on past data"
   ],
   "stamp": {
-    "sha256": "68475a88ac1c762dfdc009e9c6b7c93ae8d98f4c8e2bb32077aca858691a5679",
+    "sha256": "a6c96c13deef167145c207bea8962ae77c0250de3f260b5576bfb4710825332e",
+    "format": 2,
+    "engine": true,
     "task": "plan",
     "reviewed": "before-edit",
     "review_rounds": 1,
@@ -168,6 +170,7 @@
     "assumed_inputs": [
       "outcome"
     ],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

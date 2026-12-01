@@ -24,7 +24,58 @@
     {
       "doc": "2db2154230e121fbcc7ab9e37ff599ca56f0a13078116e40cb69c04eac898749",
       "kept": 8,
-      "dropped": 0
+      "dropped": 0,
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "Sell a second blend and retail bags to existing cafes, adding about $25k a month of wholesale revenue.",
+          "why": "The $25k has no derivation, yet its $7.0k of gross profit is what lifts the recommended direction over the target: without it the direction gives $15.2k, the same as subscriptions alone. The unstated premise is that the 35 cafes without bags each buy about $714 a month more, about 39 percent above the $1,833 average per cafe.",
+          "fix": "Show how the $25k is built (cafes converted × extra spend per cafe, with a source such as a pilot or the account review), or give a range and say whether the low end still reaches $100.8k."
+        },
+        {
+          "rule": "beyond",
+          "quote": "subscriptions earn the most per dollar but lose about 39 percent of subscribers a year",
+          "why": "The document's own figures give the shop a 60 percent margin against 46 percent for subscriptions, so subscriptions earn less per dollar than the shop, not the most.",
+          "fix": "Say subscriptions earn more per dollar than wholesale (46 vs 28 percent) but less than the shop (60 percent), and check that ruling out a shop direction still holds."
+        },
+        {
+          "rule": "gap",
+          "quote": "At 4 percent churn the plan adds about $15k, not $20k.",
+          "why": "The table's own model at 4 percent churn (140 new a month, $30 per subscriber, 46 percent margin) gives about +$13.4k from subscriptions, +$7.0k from cafes and -$1.4k drift, so about $19k. The plan figure is $22.2k, not $20k, so neither number follows from the data shown.",
+          "fix": "Recompute the downside from the table's assumptions and state it against the $22.2k plan and the $20.2k target."
+        },
+        {
+          "rule": "gap",
+          "quote": "about 2,200 subscribers if churn falls to 2.5 percent and new subscribers reach 140 a month",
+          "why": "The gross profit counts every one of 2,200 subscribers at $30 a month, but churn is to fall through skip and pause, and skipped or paused subscribers pay nothing that month. The unstated premise is that skip and pause cost no revenue.",
+          "fix": "Estimate the share of subscribers who skip or pause in a month and take their lost revenue out of the +$16.6k."
+        },
+        {
+          "rule": "beyond",
+          "quote": "It is the only direction that reaches the 25 percent gross profit target within our cash and roasting capacity.",
+          "why": "The data shows the direction reaches the target with only $2.0k to spare, and only if churn drops from 4 to 2.5 percent, new subscribers triple from 45 to 140, and cafes add $25k, none of which is tested. At 100 new subscribers a month it gives about $16.5k.",
+          "fix": "Say this is the only direction that can reach the target if those three assumptions hold, and give the $2.0k margin of safety next to the recommendation."
+        },
+        {
+          "rule": "criterion",
+          "quote": "Fits but tight: roastery at about 93 percent",
+          "why": "The fit criterion sets no utilisation limit, so nothing explains why 93 percent passes and 106 percent fails. If the practical ceiling, allowing for maintenance and peaks, is below 93 percent, the recommended direction fails a hard limit.",
+          "fix": "State the maximum sustainable roastery utilisation, with its reason, and judge every direction against that number."
+        },
+        {
+          "rule": "missing",
+          "quote": "Fits: about $95k, within the reserve",
+          "why": "The cash criterion counts only new spend. It leaves out the working capital (green coffee stock and cafe receivables) needed for about $61k more monthly revenue, and it leaves a buffer of only $25k out of $120k.",
+          "fix": "Add working capital and a minimum cash floor to the cash criterion, and show the lowest reserve balance the plan reaches."
+        },
+        {
+          "rule": "missing",
+          "quote": "raise gross profit by 25 percent within 12 months without new outside funding",
+          "why": "Gross profit depends on both volume and margin, but every direction evaluated is a volume move. A price or margin lever, such as subscription or wholesale price changes or mix toward retail bags, is never considered, even though the recommended plan has only $2.0k of margin of safety.",
+          "fix": "Add a price or margin direction to the options table, or explain why it was ruled out.",
+          "resolved": "Fixed in the document: 'Raise prices only' is now a direction in the table, evaluated on all three criteria (+$6.8k at most). The quoted words remain because they are the question itself."
+        }
+      ]
     }
   ]
 }

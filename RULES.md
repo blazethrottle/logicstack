@@ -31,4 +31,4 @@
 | F2 | gate | A stamp calls the review current only when no edit followed the last review |
 | F3 | gate | A job takes at most two review rounds |
 | O1 | gate | The skeleton passes before the document exists, unless the job records that it adopted an existing one |
-| G1 | gate | The stamp hash matches the current document and skeleton |
+| G1 | gate | Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped |

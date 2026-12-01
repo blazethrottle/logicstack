@@ -231,12 +231,15 @@
     "Whether the load-to-wait link of the last six months holds at loads we have not seen, such as 210 tickets"
   ],
   "stamp": {
-    "sha256": "4a71108903b8c98dfda1d2cdb87a951390ba7f245086c493abee2564a035d6c0",
+    "sha256": "03949de4413fff5b4fed2ab041a1dee55645eb54725a6214c2adb83b37f4ebad",
+    "format": 2,
+    "engine": true,
     "task": "slides",
     "reviewed": "before-edit",
     "review_rounds": 1,
     "skeleton_first": true,
     "assumed_inputs": [],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

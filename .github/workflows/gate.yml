@@ -19,8 +19,8 @@ jobs:
         run: python tools/lt_check.py rules | diff - RULES.md
       - name: generated skills match their specs
         run: python tools/gen_skills.py --check
-      - name: shipped examples carry a valid stamp
-        run: for f in examples/*.md examples/*/*.md; do python tools/lt_check.py verify "$f"; done
+      - name: shipped examples carry a valid engine stamp
+        run: for f in examples/*/*.md; do python tools/logicstack.py verify "$f" || exit 1; done
       - name: every task has an example
         run: for d in specs/*/; do ls examples/$(basename "$d")/*.md > /dev/null; done
       - name: every skill has a name and a description

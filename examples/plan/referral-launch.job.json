@@ -24,7 +24,40 @@
     {
       "doc": "b9b068c3aee58db04bb03172be8cbc42ba6b1aa21c6a25a8b84d4064475362e8",
       "kept": 5,
-      "dropped": 0
+      "dropped": 0,
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "the one dependency that can move the date is the contractor's billing change due 24 April",
+          "why": "The quote is three weeks of work and the order is signed on 7 April, which puts delivery on 28 April. The 24 April due date only holds if the contractor works faster than they quoted, and the document never says so.",
+          "fix": "Change the due date to 28 April, or get a written commitment to 24 April, then check that the test on 5 May still has enough room after delivery."
+        },
+        {
+          "rule": "gap",
+          "quote": "The developer has 12 working days in the six weeks. The referral link in the student account and its tracking need about 7, which leaves 5 days of slack.",
+          "why": "The developer works 2 days a week and the link is due 28 April. From approval on 3 April or the order on 7 April that is about 3 to 3.5 weeks, so roughly 6 to 7 days, not 12, and the claimed 5 days of slack goes away.",
+          "fix": "Count the developer's days only from the real start date to 28 April and state the slack that is actually left, or move the 28 April date."
+        },
+        {
+          "rule": "gap",
+          "quote": "Takeaway: the referral launch and the enrolment campaign reach different people and share no changes in the campaign week.",
+          "why": "Only the email goes to current students. The people the link brings in are newcomers, which is the same group of new prospects the 19 May campaign targets, so 'different people' is not shown, and the plan never says whether a referral reward can stack with a campaign offer.",
+          "fix": "Say how a newcomer who sees both the referral and the campaign is handled (whether offers stack, and how the sign-up is attributed), or drop the claim that the two reach different people."
+        },
+        {
+          "rule": "missing",
+          "quote": "No change to billing or the referral link between 13 and 26 May keeps the campaign week free of new faults.",
+          "why": "The referral runs live from 12 May, but the freeze bans every fix from 13 to 26 May. The plan has no step for a fault found after launch, such as the reward not being paid, even though it says an unpaid reward costs trust.",
+          "fix": "Add what happens if a referral fault appears during the freeze: pause the link, or allow an emergency fix with a named person who approves it.",
+          "resolved": "Fixed by adding the step the finding asked for: the next line says the support lead adds the free lesson by hand if a reward is not paid during the freeze, and only the director can approve an emergency billing fix. The quoted sentence itself stays because the freeze is still the plan."
+        },
+        {
+          "rule": "gap",
+          "quote": "Ready-made replies keep referral questions from adding to that load.",
+          "why": "Reply templates make each answer faster, but they do not reduce how many questions arrive. The plan gives no estimate of how many referral questions will come during the campaign week, on top of 14 billing questions a day.",
+          "fix": "Estimate how many referral questions to expect and show that support can handle them alongside the campaign, or reword the claim to say the templates cut handling time."
+        }
+      ]
     }
   ]
 }

@@ -158,12 +158,15 @@
     "The $117,000 figure assumes all six contracts sign at their current value and all accept the deposit."
   ],
   "stamp": {
-    "sha256": "000eeb08f5ee68108c84e81d3f595917594d97a761b9b1aa42435ddd0bf73a3e",
+    "sha256": "10fef7ae670cb11474da248436f3f171dc0b0938ccd28be741941cb0e76fd7ec",
+    "format": 2,
+    "engine": true,
     "task": "decision",
     "reviewed": "before-edit",
     "review_rounds": 1,
     "skeleton_first": true,
     "assumed_inputs": [],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

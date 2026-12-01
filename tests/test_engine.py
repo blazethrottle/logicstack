@@ -5,8 +5,12 @@ run() returns the engine-level rules it proved to fire, so tests/test_rules.py c
 Run: python tests/test_engine.py
 """
 import contextlib
+import hashlib
 import io
 import json
+import os
+import shlex
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -14,18 +18,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import logicstack as ls  # noqa: E402
+import lt_check as lt  # noqa: E402
 
-SK = json.loads((ROOT / "examples/newsletter.logic.json").read_text(encoding="utf-8"))
+FIXTURES = ROOT / "tests" / "fixtures"
+SK = json.loads((FIXTURES / "newsletter.logic.json").read_text(encoding="utf-8"))
 SK.pop("stamp", None)
-DOC = (ROOT / "examples/newsletter.md").read_text(encoding="utf-8")
+DOC = (FIXTURES / "newsletter.md").read_text(encoding="utf-8")
 INPUTS = ["decider", "deadline", "constraints", "options"]
+QUOTE = "There are 800 subscribers"
 
 
-def call(*argv) -> tuple[int, str]:
+def call(*argv, main=ls.main) -> tuple[int, str]:
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = ls.main([str(x) for x in argv])
+        try:
+            code = main([str(x) for x in argv])
+        except SystemExit as e:  # argparse rejects an unknown command or argument this way
+            code = e.code if isinstance(e.code, int) else 2
     return code, out.getvalue() + err.getvalue()
+
+
+def clean(*argv, main=ls.main) -> tuple[int, str]:
+    """call, with an escaping exception reported as code -1: malformed input must be a refusal, never a traceback."""
+    try:
+        return call(*argv, main=main)
+    except Exception as e:
+        return -1, f"traceback: {type(e).__name__}: {e}"
 
 
 def write_skeleton(doc: Path, sk=SK) -> None:
@@ -50,6 +68,27 @@ def to_review(doc: Path) -> None:
 
 def stamp_of(doc: Path) -> dict:
     return json.loads(doc.with_suffix(".logic.json").read_text(encoding="utf-8"))["stamp"]
+
+
+def findings(doc: Path, *items) -> None:
+    doc.with_suffix(".findings.json").write_text(json.dumps(list(items), ensure_ascii=False), encoding="utf-8")
+
+
+def stamped(doc: Path) -> None:
+    """Drive a fresh job to a stamp after one clean review."""
+    to_review(doc)
+    findings(doc)
+    assert call("review", doc)[0] == 0 and call("stamp", doc)[0] == 0
+
+
+def log_line(folder: Path, start: str) -> str:
+    return next((l for l in call("log", folder)[1].splitlines() if l.startswith(start)), "")
+
+
+def project() -> Path:
+    t = Path(tempfile.mkdtemp())
+    (t / ".logicstack.json").write_text("{}", encoding="utf-8")
+    return t
 
 
 def run() -> tuple[set, list]:
@@ -100,6 +139,8 @@ def run() -> tuple[set, list]:
             proven.add("F2")
         else:
             bad.append("F2: a text edited after its review was stamped reviewed: " + str(stamp_of(doc)["reviewed"]))
+        expect(stamp_of(doc)["skeleton_first"] is False, "skeleton_first: the text existed before the skeleton passed (O1 fired), "
+                                                         "yet the stamp says skeleton_first: true")
         expect(call("verify", doc)[0] == 0, "verify failed on a fresh stamp")
         doc.write_text(doc.read_text(encoding="utf-8") + "\nOne more sentence.\n", encoding="utf-8")
         expect(call("verify", doc)[0] == 1, "the stamp survived an edit")
@@ -180,6 +221,8 @@ def run() -> tuple[set, list]:
         expect("of " in out and "Not in this log" in out and "jobs started:" in out and "jobs dropped: 1 of 6" in out, "log does not print its denominators or its blind spot")
         started = [l for l in out.splitlines() if l.startswith("jobs started:")]
         expect(started and int(started[0].split(":")[1]) == 6, f"log counted the wrong number of started jobs: {started}")
+        # plan.md was stamped, then edited and reopened: it is open now, not stamped
+        expect("jobs stamped: 2 of 6" in out and "jobs still open: 3 of 6" in out, "log: a reopened job is still counted as stamped")
 
         # a value the file cannot hold must not destroy the job that was already saved
         doc7 = t / "broken-write.md"
@@ -193,7 +236,358 @@ def run() -> tuple[set, list]:
         except ValueError:
             kept = None
         expect(kept is not None and kept.get("decider", {}).get("value") == "the lead", "a failed write destroyed the saved job")
+    bad += truth()
     return proven, bad
+
+
+class Case:
+    """One section of truth(): fresh project folders, and a list of what went wrong."""
+
+    def __init__(self, bad: list, made: list):
+        self.bad, self.made = bad, made
+
+    def expect(self, cond, msg) -> None:
+        if not cond:
+            self.bad.append(msg)
+
+    def new(self) -> Path:
+        self.made.append(project())
+        return self.made[-1]
+
+
+def findings_live_in_the_job(c: Case) -> None:
+    t = c.new()
+    # Deleting or emptying the findings file, or a resolved without a reason, closes nothing.
+    for variant, after in (("deleted", None), ("emptied", []), ("resolved true", [{"resolved": True}]),
+                           ("resolved blank", [{"resolved": " "}])):
+        d = t / f"open-{variant.replace(' ', '-')}.md"
+        to_review(d)
+        finding = {"rule": "gap", "quote": QUOTE, "why": "the count is stale"}
+        findings(d, finding)
+        c.expect(call("review", d)[0] == 0, f"F1 ({variant}): the review was not recorded")
+        if after is None:
+            d.with_suffix(".findings.json").unlink()
+        else:
+            findings(d, *[{**finding, **x} for x in after])
+        code, out = call("stamp", d)
+        c.expect(code == 1 and "F1" in out, f"F1: a kept finding was closed by the findings file being {variant}: stamp exit {code}")
+    # A reason in words closes a finding, and survives a second round that overwrites the findings file.
+    d = t / "reason.md"
+    to_review(d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+    call("review", d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale", "resolved": "The count comes from this week's export."})
+    c.expect(call("next", d)[0] == 0, "next failed in stage review")
+    findings(d)
+    c.expect(call("review", d)[0] == 0, "a second review round of the current text was refused")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and stamp_of(d)["review_rounds"] == 2, f"a resolved reason was lost when the second round overwrote the file: {out.strip()[-160:]}")
+    # An empty second round does not close a finding the first round kept.
+    d = t / "second-round.md"
+    to_review(d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+    call("review", d)
+    call("next", d)
+    findings(d)
+    call("review", d)
+    c.expect(call("stamp", d)[0] == 1, "F1: an empty second review closed the first round's open finding")
+
+
+def review_reads_a_known_text(c: Case) -> None:
+    t = c.new()
+    # The reviewer read the text handed out; an edit before `review` must not turn its findings into 'dropped'.
+    d = t / "moved.md"
+    to_review(d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+    d.write_text(DOC.replace(QUOTE, "There are 8000 subscribers"), encoding="utf-8")
+    code, out = call("review", d)
+    c.expect(code == 1 and "fresh review" in out, f"review accepted findings about a text that changed after the review was handed out: exit {code}")
+    call("next", d)
+    findings(d)
+    c.expect(call("review", d)[0] == 0 and call("stamp", d)[0] == 0 and stamp_of(d)["reviewed"] == "current",
+             "after next handed out the current text, its review was not accepted")
+    d = t / "moved-skeleton.md"
+    to_review(d)
+    sk = json.loads(d.with_suffix(".logic.json").read_text(encoding="utf-8"))
+    sk["if_not"] = "Nothing changes and the editor burns out by June."
+    d.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+    findings(d)
+    c.expect(call("review", d)[0] == 1, "review accepted findings after the skeleton changed since the review was handed out")
+    # reviewed: current only when neither the document nor the skeleton changed after the last review.
+    d = t / "skeleton-after.md"
+    to_review(d)
+    findings(d)
+    call("review", d)
+    sk = json.loads(d.with_suffix(".logic.json").read_text(encoding="utf-8"))
+    sk["if_not"] = "Nothing changes and the editor burns out by June."
+    d.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+    code, _ = call("stamp", d)
+    c.expect(code == 0 and stamp_of(d)["reviewed"] == "before-edit",
+             f"F2: the skeleton changed after the review, yet the stamp says reviewed: {stamp_of(d).get('reviewed')}")
+
+
+def claims_are_inside_the_hash(c: Case) -> None:
+    d = c.new() / "claims.md"
+    stamped(d)
+    sk_path = d.with_suffix(".logic.json")
+    c.expect(stamp_of(d).get("format") == 2 and stamp_of(d).get("engine") is True, f"an engine stamp does not carry its format: {stamp_of(d)}")
+    for field, value in (("reviewed", "before-edit"), ("skeleton_first", False), ("review_rounds", 2), ("task", "report"),
+                         ("assumed_inputs", ["decider"]), ("format", 1)):
+        sk = json.loads(sk_path.read_text(encoding="utf-8"))
+        before = dict(sk["stamp"])
+        sk["stamp"][field] = value
+        sk_path.write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+        c.expect(call("verify", d)[0] == 1, f"G1: verify passed after the stamp's {field} was edited")
+        sk["stamp"] = before
+        sk_path.write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+    c.expect(call("verify", d)[0] == 0, "verify failed on the restored stamp")
+
+
+def only_an_engine_stamp_is_done(c: Case) -> None:
+    t = c.new()
+    plain = t / "plain" / "memo.md"
+    plain.parent.mkdir()
+    plain.write_text(DOC, encoding="utf-8")
+    write_skeleton(plain)
+    (t / "none.json").write_text("[]", encoding="utf-8")
+    call("stamp", plain, "--findings", t / "none.json", main=lt.main)
+    c.expect(stamp_of(plain).get("engine") is False and "reviewed" not in stamp_of(plain),
+             f"a standalone stamp does not say it is not an engine stamp, or claims a review: {stamp_of(plain)}")
+    code, out = call("verify", plain, main=lt.main)
+    c.expect(code == 0 and "not an engine stamp" in out, "lt_check verify does not say that a standalone stamp is not an engine stamp")
+    code, out = call("verify", plain)
+    c.expect(code == 1 and "G1" in out and "--adopt" in out, f"verify accepted a stamp written with no job: {out.strip()}")
+    legacy = t / "legacy" / "newsletter.md"
+    legacy.parent.mkdir()
+    for f in FIXTURES.glob("newsletter.*"):
+        shutil.copy(f, legacy.parent / f.name)
+    code, out = call("verify", legacy)
+    c.expect(code == 1 and "--adopt" in out, "verify accepted the legacy stamp of a document that never had a job")
+    d = t / "has-job.md"
+    to_review(d)
+    c.expect(call("stamp", d, main=lt.main)[0] == 1, "lt_check stamp wrote a stamp beside an engine job")
+    c.expect(call("verify", d)[0] == 1, "verify passed a document whose job is in stage review")
+    d = t / "dropped.md"
+    stamped(d)
+    call("drop", d)
+    c.expect(call("verify", d)[0] == 1, "verify passed a stamp whose job was dropped")
+    d.with_suffix(".job.json").unlink()
+    c.expect(call("verify", d)[0] == 1, "a dropped job's stamp passed verify once its job file was deleted")
+    c.expect(call("start", "decision", t / "blank.md", "--adopt")[0] == 1, "start --adopt accepted a document with no text")
+
+
+def rounds_hold_across_restarts(c: Case) -> None:
+    # The two-round limit holds per document across drop, delete and restart (counted from the append-only log).
+    t = c.new()
+    d = t / "plan.md"
+    to_review(d)
+    findings(d)
+    call("review", d)
+    call("review", d)
+    call("drop", d)
+    d.with_suffix(".job.json").unlink()
+    text = d.read_text(encoding="utf-8")
+    d.unlink()
+    c.expect(call("start", "decision", d)[0] == 0, "restart after a drop failed")
+    answer_all(d)
+    call("check", d)
+    call("check", d)
+    d.write_text(text, encoding="utf-8")
+    call("check", d)
+    findings(d)
+    code, out = call("review", d)
+    c.expect(code == 1 and "F3" in out, "F3: dropping, deleting and restarting the job reset the two-round review limit")
+    c.expect(call("stamp", d)[0] == 1, "a restarted job with no review of its own was stamped")
+    # A restart after one round keeps that round, and the document had text before this job's skeleton.
+    t = c.new()
+    d = t / "plan.md"
+    to_review(d)
+    findings(d)
+    call("review", d)
+    call("drop", d)
+    d.with_suffix(".job.json").unlink()
+    text = d.read_text(encoding="utf-8")
+    d.unlink()
+    code, out = call("start", "decision", d)
+    c.expect(code == 0 and "skeleton_first: false" in out, "a restart of a document that had text does not say it is not skeleton-first")
+    answer_all(d)
+    call("check", d)
+    call("check", d)
+    d.write_text(text, encoding="utf-8")
+    call("check", d)
+    findings(d)
+    code, out = call("review", d)
+    c.expect(code == 0 and call("stamp", d)[0] == 0, f"the second round of a restarted job was refused: {out.strip()[-160:]}")
+    s = stamp_of(d)
+    c.expect(s.get("review_rounds") == 2 and s.get("skeleton_first") is False,
+             f"a restarted job's stamp under-reports rounds or over-claims skeleton_first: {s}")
+    c.expect(log_line(t, "jobs stamped:") == "jobs stamped: 1 of 1 started" and log_line(t, "jobs dropped:") == "jobs dropped: 0 of 1 started",
+             "log: a restarted job is counted as both stamped and dropped")
+
+
+def malformed_input_is_refused(c: Case) -> None:
+    t = c.new()
+    cases = []
+    d = t / "utf16.md"
+    d.write_bytes(DOC.encode("utf-16"))
+    cases.append(("start --adopt on a UTF-16 document", d.name, ("start", "decision", d, "--adopt")))
+    d = t / "utf16-check.md"
+    to_review(d)
+    d.write_bytes(DOC.encode("utf-16"))
+    cases.append(("check on a UTF-16 document", d.name, ("check", d)))
+    d = t / "cp949.md"
+    to_review(d)
+    d.write_bytes(("# 결론\n" + DOC).encode("cp949", errors="replace"))
+    cases.append(("check on a CP949 document", d.name, ("check", d)))
+    for label, body in (("an object", '{"rule": "gap", "quote": "There are 800 subscribers", "why": "w"}'),
+                        ("a list of strings", '["There are 800 subscribers"]'),
+                        ("a BOM", "﻿[]"), ("a number as the why", '[{"rule": "gap", "quote": "There are 800 subscribers", "why": 5}]')):
+        d = t / f"findings-{len(cases)}.md"
+        to_review(d)
+        d.with_suffix(".findings.json").write_text(body, encoding="utf-8")
+        cases.append((f"review with findings that are {label}", d.with_suffix(".findings.json").name, ("review", d)))
+    for label, body in (("groups as strings", json.dumps({**SK, "groups": ["Where we are", "Criteria"]})),
+                        ("an array", "[]"), ("a BOM", "﻿" + json.dumps(SK)),
+                        ("a conclusion as text", json.dumps({**SK, "conclusion": "Every two weeks."})),
+                        ("a list as the form", json.dumps({**SK, "form": ["explain"]})),
+                        ("a null group title", json.dumps({**SK, "groups": [{**g, "title": None} for g in SK["groups"]]}))):
+        d = t / f"skeleton-{len(cases)}.md"
+        call("start", "decision", d)
+        answer_all(d)
+        call("check", d)
+        d.with_suffix(".logic.json").write_text(body, encoding="utf-8")
+        cases.append((f"check with a skeleton that is {label}", d.with_suffix(".logic.json").name, ("check", d)))
+    for label, mutate in (("in an unknown stage", lambda j: {**j, "stage": "Review"}), ("an array", lambda j: []),
+                          ("inputs as a list", lambda j: {**j, "inputs": []}), ("a BOM", None)):
+        d = t / f"job-{len(cases)}.md"
+        call("start", "decision", d)
+        job_path = d.with_suffix(".job.json")
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+        job_path.write_text("﻿" + json.dumps(job) if mutate is None else json.dumps(mutate(job)), encoding="utf-8")
+        cases.append((f"next with a job file that is {label}", job_path.name, ("next", d)))
+    d = c.new() / "not-utf8-job.md"
+    call("start", "decision", d)
+    d.with_suffix(".job.json").write_bytes(json.dumps({"task": "decision"}).encode("utf-16"))
+    cases.append(("status with a job file that is not UTF-8", d.with_suffix(".job.json").name, ("status", d.parent)))
+    d = t / "answer.md"
+    call("start", "decision", d)
+    cases.append(("answer with a value that is not text", "decider", ("answer", d, "decider", "--source", "user", "--value", "Fri" + chr(0xDCEC))))
+    for label, name, argv in cases:
+        code, out = clean(*argv)
+        c.expect(code == 2 and name in out and "traceback" not in out.lower(), f"malformed input: {label} gave exit {code}: {out.strip()[-160:]}")
+    d = c.new() / "skeleton-gone.md"
+    stamped(d)
+    d.with_suffix(".logic.json").unlink()
+    d.write_text(DOC + "\nedited\n", encoding="utf-8")
+    code, out = clean("check", d)
+    status = [l.split()[0] for l in call("status", d.parent)[1].splitlines() if l.endswith("skeleton-gone.md")]
+    c.expect(code == 1 and status == ["review"], f"a stamped job whose skeleton is gone was not reopened: exit {code}, status {status}")
+
+
+def log_counts_each_job_once(c: Case) -> None:
+    # Jobs outside a project root keep their log in their own folder; log <dir> must still find them.
+    loose = Path(tempfile.mkdtemp())
+    c.made.append(loose)
+    if ls.project_root(loose) == loose:
+        for sub in ("q1", "q2"):
+            call("start", "decision", loose / sub / "plan.md")
+        c.expect(log_line(loose, "jobs started:") == "jobs started: 2", "log: jobs outside a project root are invisible")
+    # Where the file system ignores case, Plan.md and plan.md are one document and one job.
+    if os.path.normcase("A") == "a":
+        t = c.new()
+        call("start", "decision", t / "Plan.md")
+        d = t / "plan.md"
+        answer_all(d)
+        call("check", d)
+        write_skeleton(d)
+        call("check", d)
+        d.write_text(DOC, encoding="utf-8")
+        call("check", d)
+        findings(d)
+        call("review", d)
+        call("stamp", d)
+        c.expect(log_line(t, "jobs stamped:") == "jobs stamped: 1 of 1 started", "log: a change of case split one job in two")
+
+
+def printed_commands_survive_a_space(c: Case) -> None:
+    d = c.new() / "my docs" / "plan.md"
+    line = next((l for l in call("start", "decision", d)[1].splitlines() if l.startswith("Then: ")), "Then: ")[len("Then: "):]
+    argv = shlex.split(line)
+    c.expect(len(argv) == 4 and argv[:1] == ["python"] and Path(argv[1]).name == "logicstack.py" and argv[2] == "check"
+             and Path(argv[3]) == d and call(*argv[2:])[0] == 1, f"the printed next command does not survive a space in the path: {argv}")
+
+
+def old_stamps_migrate_once(c: Case) -> None:
+    t = c.new()
+
+    def old_format(doc: Path) -> None:
+        """A stamped job as the previous engine left it: the claims outside the hash, the review stored as counts."""
+        stamped(doc)
+        sk_path, job_path = doc.with_suffix(".logic.json"), doc.with_suffix(".job.json")
+        sk, job = json.loads(sk_path.read_text(encoding="utf-8")), json.loads(job_path.read_text(encoding="utf-8"))
+        sk.pop("stamp")
+        h = hashlib.sha256(doc.read_bytes().replace(b"\r\n", b"\n"))
+        h.update(json.dumps(sk, ensure_ascii=False, sort_keys=True).encode())
+        sk["stamp"] = {"sha256": h.hexdigest(), "task": "decision", "reviewed": "current", "review_rounds": 1,
+                       "skeleton_first": True, "assumed_inputs": [], "rules": 32}
+        job["reviews"] = [{"doc": hashlib.sha256(doc.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), "kept": 0, "dropped": 0}]
+        sk_path.write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+        job_path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+
+    d = t / "old.md"
+    old_format(d)
+    code, out = call("verify", d)
+    c.expect(code == 1 and "migrate" in out, "verify accepted an old-format stamp, or did not say to migrate it")
+    code, out = call("check", d)
+    c.expect(code == 1 and "migrate" in out and json.loads(d.with_suffix(".job.json").read_text(encoding="utf-8"))["stage"] == "stamped",
+             "check reopened an old-format stamp that only needs a migration")
+    code, out = call("migrate", d)
+    s = stamp_of(d)
+    c.expect(code == 0 and call("verify", d)[0] == 0 and s.get("migrated") is True and s.get("reviewed") == "current",
+             f"migrate did not produce a current engine stamp: {out.strip()[-160:]}")
+    log = t / ".logicstack" / "log.jsonl"
+    c.expect(log.is_file() and any(json.loads(l).get("event") == "migrate" for l in log.read_text(encoding="utf-8").splitlines()),
+             "migrate did not log a migrate event")
+    c.expect(call("migrate", d)[0] == 1, "migrate rewrote a stamp that is already current")
+    d = t / "old-edited.md"
+    old_format(d)
+    d.write_text(DOC + "\nA late line.\n", encoding="utf-8")
+    c.expect(call("migrate", d)[0] == 1 and call("verify", d)[0] == 1, "migrate carried an old stamp over a text it does not match")
+    d = t / "old-claim.md"
+    old_format(d)
+    sk = json.loads(d.with_suffix(".logic.json").read_text(encoding="utf-8"))
+    sk["stamp"]["review_rounds"] = 2
+    d.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+    c.expect(call("migrate", d)[0] == 1, "migrate carried a hand-edited claim into a stamp that now vouches for it")
+    d = t / "old-nojob.md"
+    old_format(d)
+    d.with_suffix(".job.json").unlink()
+    c.expect(call("migrate", d)[0] == 1, "migrate rewrote a stamp that has no job file")
+
+
+def examples_carry_engine_stamps(c: Case) -> None:
+    loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md"))
+    c.expect(not loose_docs, f"examples/ holds documents outside a task folder: {loose_docs}")
+    for doc in sorted((ROOT / "examples").glob("*/*.md")):
+        code, out = call("verify", doc)
+        c.expect(code == 0, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
+
+
+def truth() -> list[str]:
+    """The stamp says only what the program can prove, and only the engine writes a stamp that counts as done.
+    Each section runs on its own, so a crash in one is reported and does not hide the others."""
+    bad: list[str] = []
+    made: list[Path] = []
+    for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
+                    rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
+                    old_stamps_migrate_once, examples_carry_engine_stamps):
+        try:
+            section(Case(bad, made))
+        except Exception as e:
+            bad.append(f"{section.__name__} crashed: {type(e).__name__}: {e}")
+    for p in made:
+        shutil.rmtree(p, ignore_errors=True)
+    return bad
 
 
 if __name__ == "__main__":

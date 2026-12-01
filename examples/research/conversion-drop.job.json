@@ -24,7 +24,29 @@
     {
       "doc": "1c46d51a7b8c6f9c459c9798bfb054c31705ac09a1eef4bf5e55601cc3db4126",
       "kept": 3,
-      "dropped": 0
+      "dropped": 0,
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "most of that drop came after the 2 May importer release, so the importer is the first thing to fix",
+          "why": "The 'so' needs the importer to account for most of the lost conversion, but the document's own figures split it almost evenly: an importer fix that restores the 41 percent import rate gives only about 14 percent (about 3.5 of the 7 lost points), while the shorter trial (52 to 41 percent import, about 17.3 to 14.4 percent conversion) accounts for about 3 points, and five of eight interviewees blamed running out of time.",
+          "fix": "Translate each cause's import-rate effect into conversion points with the same 30 / 3.6 percent arithmetic and show the importer's share is the larger one, or state that the two causes are close in size and change the claim to match."
+        },
+        {
+          "rule": "criterion",
+          "quote": "a decision to put the importer fix first, ahead of any change to trial length or the card requirement.",
+          "why": "The ranking gives no criterion (effect size, cost, time to effect, reversibility), and the main alternative, restoring the 30-day trial, is never evaluated even though the document estimates it cost about 11 points of import completion and the risk line says the importer fix alone stops at about 14 percent.",
+          "fix": "State the criteria for the ranking with a reason for each, then score the importer fix, a trial-length revert and the card requirement on every one before recommending.",
+          "resolved": "Fixed in the text: a 'What to fix first' section now states three criteria with a reason for each and scores the importer fix, restoring the 30-day trial, dropping the card requirement and doing nothing on every one; the quoted request line stays because it is the decision being asked for."
+        },
+        {
+          "rule": "missing",
+          "quote": "## Risks and the cost of waiting",
+          "why": "The decision section covers the cost of waiting but not the cost or delivery time of the importer fix itself, so the reader cannot weigh it against a trial-length change that might be only a setting.",
+          "fix": "Add the estimated engineering effort and the date by which the importer fix would take effect, next to the same figures for reverting the trial length.",
+          "resolved": "Fixed in the text: the risks section now says the effort and delivery date of the importer fix are not in the five sources, that engineering must supply them before the order is final, and that a trial-length change may be only a setting."
+        }
+      ]
     }
   ]
 }

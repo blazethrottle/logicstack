@@ -115,7 +115,9 @@
     "An open ticket is any ticket not yet closed, including tickets waiting on a customer or the carrier."
   ],
   "stamp": {
-    "sha256": "122876bb57d637d9a3d385cd977d142d2f31a74f347fd398a917039eec73865c",
+    "sha256": "0449c92f95b2df024d93707bf22270dfbdd64c5bda10174ab56e0c304f06049a",
+    "format": 2,
+    "engine": true,
     "task": "report",
     "reviewed": "before-edit",
     "review_rounds": 1,
@@ -123,6 +125,7 @@
     "assumed_inputs": [
       "sources"
     ],
-    "rules": 32
+    "rules": 32,
+    "migrated": true
   }
 }

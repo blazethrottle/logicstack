@@ -8,7 +8,8 @@ pre-write     : before Write/Edit of a markdown file inside a deliverables folde
 post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules.
                 On failure exit 2, so the failures go back to the agent.
 card-answer   : after AskUserQuestion, record the answer whose header is the id of an open intake input.
-stop          : before the agent ends its turn, every job must be stamped and every skeleton must carry a valid stamp.
+stop          : before the agent ends its turn, every job must be stamped and every skeleton must carry a valid engine stamp
+                (logicstack.py verify: a stamp written by lt_check alone does not count).
                 A job that waits for the person's answers (stage intake) or was dropped does not block.
                 Exit 2 blocks the stop once. When the harness reports a stop hook is already active the hook
                 lets the turn end, so a failing gate can never trap a session.
@@ -16,6 +17,7 @@ stop          : before the agent ends its turn, every job must be stamped and ev
 A document outside a deliverables folder with no job and no skeleton is not seen here. See docs/PROCESS.md.
 """
 import json
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +26,14 @@ HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parent / "tools"
 CHECK = [sys.executable, str(TOOLS / "lt_check.py")]
 ENGINE = [sys.executable, str(TOOLS / "logicstack.py")]
-ENGINE_TEXT = "python " + str(TOOLS / "logicstack.py").replace("\\", "/")
+
+
+def sh(path) -> str:
+    """One shell word, so that a printed command still runs when the path holds a space."""
+    return shlex.quote(str(path).replace("\\", "/"))
+
+
+ENGINE_TEXT = "python " + sh(TOOLS / "logicstack.py")
 SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build"}
 SIDE = (".logic.json", ".job.json", ".findings.json")
 
@@ -96,10 +105,10 @@ def pre_write(data: dict) -> int:
     job = read_json(path.with_suffix(".job.json"))
     if not job:
         reason = (f"logicstack: {path.name} is in a deliverables folder and has no job. Open one before writing: "
-                  f"{ENGINE_TEXT} start <task> {path.as_posix()}  (list the tasks: {ENGINE_TEXT} tasks)")
+                  f"{ENGINE_TEXT} start <task> {sh(path)}  (list the tasks: {ENGINE_TEXT} tasks)")
     elif job.get("stage") in ("intake", "skeleton") and not job.get("adopted"):
         reason = (f"logicstack: the job for {path.name} is in stage {job.get('stage')}. The skeleton must pass before the prose. "
-                  f"Run: {ENGINE_TEXT} next {path.as_posix()}")
+                  f"Run: {ENGINE_TEXT} next {sh(path)}")
     else:
         return 0
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -165,7 +174,7 @@ def stop(data: dict) -> int:
         doc = sibling(sk, ".logic.json", ".md")
         if doc.relative_to(root).as_posix() in parked:
             continue
-        if doc.is_file() and run(CHECK, "verify", str(doc))[0] != 0:
+        if doc.is_file() and run(ENGINE, "verify", str(doc))[0] != 0:  # only an engine stamp counts as done
             bad.add(doc.relative_to(root).as_posix())
     if bad:
         print("logicstack: these deliverables have no valid stamp: " + ", ".join(sorted(bad))

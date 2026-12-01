@@ -7,8 +7,10 @@ mutation that proves it fires, so a rule cannot exist as prose alone.
   skeleton <file.logic.json>                      check the skeleton (S rules)
   doc <file.md> [--skeleton F]                    check the document against its skeleton (S and D rules)
   findings <findings.json> --doc <file.md>        keep only review findings whose quote is really in the document
-  stamp <file.md> [--skeleton F] [--findings F]   run every gate and record the document hash in the skeleton
-  verify <file.md> [--skeleton F]                 fail unless the stamp matches the current document and skeleton
+  stamp <file.md> [--skeleton F] [--findings F]   write a standalone stamp for a harness without the engine. It records
+                                                  that the S and D rules passed, and nothing else: no job, intake or review.
+                                                  logicstack.py verify refuses it; only the engine writes an engine stamp.
+  verify <file.md> [--skeleton F]                 fail unless the stamp matches the current document, skeleton and claims
   rules                                           print the rule table (rule, what enforces it, what it requires)
 
 Exit code 0 = pass, 1 = rule failures, 2 = usage error or unreadable input.
@@ -61,8 +63,9 @@ RULES = {
     "F2": ("gate", "A stamp calls the review current only when no edit followed the last review"),
     "F3": ("gate", "A job takes at most two review rounds"),
     "O1": ("gate", "The skeleton passes before the document exists, unless the job records that it adopted an existing one"),
-    "G1": ("gate", "The stamp hash matches the current document and skeleton"),
+    "G1": ("gate", "Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped"),
 }
+STAMP_FORMAT = 2
 
 VAGUE = ["as needed", "as appropriate", "if necessary", "where applicable", "depending on the situation", "when appropriate",
          "상황에 따라", "경우에 따라", "적절히", "적절한", "필요시", "필요 시", "필요하면", "필요에 따라", "가급적", "최대한", "등등"]
@@ -79,6 +82,133 @@ COUNT = re.compile(
     r"|(\d+|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*가지", re.I)
 WAIVER = re.compile(r"<!--\s*lt-allow:\s*([A-Z]\d+)\s*(.*?)\s*-->")
 ITEM = re.compile(r"^(\s*)([-*]|\d+[.)])\s+\S")
+
+
+class BadInput(ValueError):
+    """A file that cannot be read as the shape the tools need. The message names the file and what is wrong (exit code 2)."""
+
+
+def read_text(path: Path, what: str) -> str:
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise BadInput(f"{path.as_posix()}: the {what} is not UTF-8 text (byte {e.start} cannot be read). Save it as UTF-8.") from None
+
+
+def read_json(path: Path, what: str):
+    if path.read_bytes().startswith(b"\xef\xbb\xbf"):
+        raise BadInput(f"{path.as_posix()}: the {what} starts with a byte order mark (BOM). Save it as UTF-8 without a BOM.")
+    try:
+        return json.loads(read_text(path, what))
+    except json.JSONDecodeError as e:
+        raise BadInput(f"{path.as_posix()}: the {what} is not valid JSON (line {e.lineno}, column {e.colno}: {e.msg}).") from None
+
+
+def _kind(value) -> str:
+    return {dict: "an object", list: "a list", str: "text", bool: "true/false", type(None): "null"}.get(type(value), "a number")
+
+
+def skeleton_shape(sk) -> str | None:
+    """What makes a skeleton unreadable to the rules, or None. The rules assume these types; any other shape is refused here."""
+    if not isinstance(sk, dict):
+        return f"the skeleton must be a JSON object {{...}}, not {_kind(sk)}"
+
+    def bad(where: str, value, want: str) -> str:
+        return f"{where} must be {want}, not {_kind(value)}"
+
+    def text(obj: dict, keys, where: str, null_ok: bool = True) -> str | None:
+        for k in keys:
+            if k in obj and not isinstance(obj[k], str) and not (null_ok and obj[k] is None):
+                return bad(f"{where}.{k}" if where else k, obj[k], "text")
+        return None
+
+    def ident(obj: dict, where: str) -> str | None:
+        # JSON object keys are always text, so an id of any other type could never name a matrix row or column.
+        if obj.get("id") is not None and not isinstance(obj["id"], str):
+            return bad(f"{where}.id", obj["id"], "text")
+        return None
+
+    def objects(key: str) -> tuple[list, str | None]:
+        value = sk.get(key)
+        if value is None:
+            return [], None
+        if not isinstance(value, list):
+            return [], bad(key, value, "a list [...]")
+        for i, x in enumerate(value):
+            if not isinstance(x, dict):
+                return [], bad(f"{key}[{i}]", x, "an object {...}")
+        return value, None
+
+    problem = text(sk, ("expected_response", "form", "if_not"), "")
+    if problem:
+        return problem
+    for key in ("conclusion", "matrix"):
+        if sk.get(key) is not None and not isinstance(sk[key], dict):
+            return bad(key, sk[key], "an object {...}")
+    concl = sk.get("conclusion") or {}
+    because = concl.get("because")
+    problem = text(concl, ("text",), "conclusion", null_ok=False)
+    if not problem and because is not None and (not isinstance(because, list) or not all(isinstance(b, str) for b in because)):
+        problem = bad("conclusion.because", because, "a list of criterion ids")
+    if problem:
+        return problem
+    for o, row in (sk.get("matrix") or {}).items():
+        if row is not None and not isinstance(row, dict):
+            return bad(f"matrix.{o}", row, "an object {criterion id: evaluation}")
+    questions = sk.get("questions")
+    for i, q in enumerate(questions if isinstance(questions, list) else []):
+        problem = isinstance(q, dict) and text(q, ("text", "type"), f"questions[{i}]")
+        if problem:
+            return problem
+    for key, fields in (("options", ("name",)), ("criteria", ("name", "why")), ("slides", ()), ("groups", ("basis",))):
+        items, problem = objects(key)
+        for i, x in enumerate(items):
+            problem = problem or text(x, fields, f"{key}[{i}]") or (key in ("options", "criteria") and ident(x, f"{key}[{i}]")) or None
+        if problem:
+            return problem
+    for i, g in enumerate(objects("groups")[0]):
+        where = f"groups[{i}]"
+        problem = text(g, ("title",), where, null_ok=False)
+        if problem:
+            return problem
+        items = g.get("items")
+        if items is None:
+            continue
+        if not isinstance(items, list):
+            return bad(f"{where}.items", items, "a list [...]")
+        for j, it in enumerate(items):
+            if not isinstance(it, dict):
+                return bad(f"{where}.items[{j}]", it, "an object {...}")
+            problem = text(it, ("text", "source", "criterion", "find"), f"{where}.items[{j}]")
+            if problem:
+                return problem
+    return None
+
+
+def load_skeleton(path: Path) -> dict:
+    sk = read_json(path, "skeleton")
+    problem = skeleton_shape(sk)
+    if problem:
+        raise BadInput(f"{path.as_posix()}: {problem}.")
+    return sk
+
+
+def load_findings(path: Path) -> list:
+    findings = read_json(path, "findings file")
+    if not isinstance(findings, list):
+        raise BadInput(f"{path.as_posix()}: the findings file must be a JSON array [...] of findings, not {_kind(findings)}.")
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict):
+            raise BadInput(f"{path.as_posix()}: finding {i} must be an object {{rule, quote, why}}, not {_kind(f)}.")
+        for k in ("rule", "quote", "why"):
+            if f.get(k) is not None and not isinstance(f[k], str):
+                raise BadInput(f"{path.as_posix()}: finding {i}: {k} must be text, not {_kind(f[k])}.")
+    return findings
+
+
+def read_doc(path: Path) -> str:
+    return read_text(path, "document")
 
 
 def norm(text: str) -> str:
@@ -388,23 +518,63 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
     return out
 
 
+def well_formed(f: dict) -> bool:
+    """A finding carries a rule, a reason and a quote long enough to find again."""
+    return bool(f.get("rule")) and len(norm(str(f.get("quote") or ""))) >= 8 and bool((f.get("why") or "").strip())
+
+
 def check_findings(findings: list, text: str) -> tuple[list, list]:
     body = norm(text)
     kept, dropped = [], []
     for f in findings:
-        quote = norm(str(f.get("quote", "")))
-        ok = f.get("rule") and len(quote) >= 8 and quote in body and (f.get("why") or "").strip()
+        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body
         (kept if ok else dropped).append(f)
     return kept, dropped
 
 
-def digest(doc: Path, sk_path: Path) -> str:
-    sk = json.loads(sk_path.read_text(encoding="utf-8"))
-    sk.pop("stamp", None)
+def is_resolved(f: dict) -> bool:
+    """resolved closes a finding only as a reason in words: true, "" or a lone mark is not a reason."""
+    reason = f.get("resolved")
+    return isinstance(reason, str) and bool(re.search(r"\w", reason))
+
+
+def digest(doc: Path, sk: dict) -> str:
+    """The text a review reads: the document and the skeleton without its stamp."""
+    body = {k: v for k, v in sk.items() if k != "stamp"}
     h = hashlib.sha256()
     h.update(doc.read_bytes().replace(b"\r\n", b"\n"))
-    h.update(json.dumps(sk, ensure_ascii=False, sort_keys=True).encode())
+    h.update(json.dumps(body, ensure_ascii=False, sort_keys=True).encode())
     return h.hexdigest()
+
+
+def stamp_hash(doc: Path, sk: dict) -> str:
+    """The text and every field of the stamp except the hash itself, so that editing a claim voids the stamp."""
+    claims = {k: v for k, v in (sk.get("stamp") or {}).items() if k != "sha256"}
+    h = hashlib.sha256()
+    h.update(digest(doc, sk).encode())
+    h.update(json.dumps(claims, ensure_ascii=False, sort_keys=True).encode())
+    return h.hexdigest()
+
+
+def stamp_kind(doc: Path, sk: dict) -> str:
+    """engine, standalone, old-engine (an old-format engine stamp that still matches), old, changed or none."""
+    stamp = sk.get("stamp")
+    if not isinstance(stamp, dict) or not stamp.get("sha256"):
+        return "none"
+    if stamp.get("format") != STAMP_FORMAT:
+        if stamp.get("sha256") != digest(doc, sk):
+            return "changed"
+        return "old-engine" if stamp.get("task") else "old"
+    if stamp.get("sha256") != stamp_hash(doc, sk):
+        return "changed"
+    return "engine" if stamp.get("engine") is True else "standalone"
+
+
+def write_stamp(doc: Path, sk: dict, claims: dict) -> dict:
+    """The skeleton with a stamp whose hash covers the claims."""
+    sk["stamp"] = dict(claims)
+    sk["stamp"] = {"sha256": stamp_hash(doc, sk), **claims}
+    return sk
 
 
 def skeleton_for(doc: Path, given: str | None) -> Path:
@@ -442,9 +612,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"| {rid} | {level} | {text} |")
             return 0
         if a.cmd == "skeleton":
-            return report(check_skeleton(json.loads(Path(a.file).read_text(encoding="utf-8"))))
+            return report(check_skeleton(load_skeleton(Path(a.file))))
         if a.cmd == "findings":
-            kept, dropped = check_findings(json.loads(Path(a.file).read_text(encoding="utf-8")), Path(a.doc).read_text(encoding="utf-8"))
+            kept, dropped = check_findings(load_findings(Path(a.file)), read_doc(Path(a.doc)))
             print(json.dumps({"kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
             return 1 if kept else 0
         doc = Path(a.file)
@@ -452,29 +622,45 @@ def main(argv: list[str] | None = None) -> int:
         if not sk_path.is_file():
             print(f"FAIL G1 [gate] No skeleton file: {sk_path}. Write the skeleton before the prose.", file=sys.stderr)
             return 1
-        sk = json.loads(sk_path.read_text(encoding="utf-8"))
+        sk = load_skeleton(sk_path)
         if a.cmd == "doc":
-            return report(check_skeleton(sk) + check_doc(doc.read_text(encoding="utf-8"), sk))
+            return report(check_skeleton(sk) + check_doc(read_doc(doc), sk))
         if a.cmd == "verify":
-            stamp = sk.get("stamp") or {}
-            if stamp.get("sha256") != digest(doc, sk_path):
-                print("FAIL G1 [gate] No stamp, or the document or skeleton changed after it. Pass lt_check stamp again.", file=sys.stderr)
-                return 1
-            print("PASS (stamped)")
-            return 0
-        fails = check_skeleton(sk) + check_doc(doc.read_text(encoding="utf-8"), sk)
+            kind = stamp_kind(doc, sk)
+            if kind == "engine":
+                print("PASS (engine stamp)")
+                return 0
+            if kind == "standalone":
+                print("PASS (standalone stamp) - the rules passed for this text. This is not an engine stamp: no job, intake or review "
+                      "is recorded, and logicstack.py verify refuses it.")
+                return 0
+            print("FAIL G1 [gate] " + {
+                "old-engine": "The stamp is in the old format, whose claims are outside the hash. Rewrite it once: logicstack.py migrate <doc>.",
+                "old": "The stamp is in the old format, whose claims are outside the hash. Stamp the document again.",
+            }.get(kind, "No stamp, or the document, the skeleton or a claim of the stamp changed after it was written. "
+                        "Stamp it again: logicstack.py stamp <doc> for an engine job."), file=sys.stderr)
+            return 1
+        if doc.with_suffix(".job.json").is_file():
+            print(f"FAIL G1 [gate] {doc.name} has an engine job, and the engine stamps it: logicstack.py stamp <doc>.", file=sys.stderr)
+            return 1
+        text = read_doc(doc)
+        fails = check_skeleton(sk) + check_doc(text, sk)
         if a.findings:
-            kept, _ = check_findings(json.loads(Path(a.findings).read_text(encoding="utf-8")), doc.read_text(encoding="utf-8"))
-            open_findings = len([f for f in kept if not f.get("resolved")])
+            kept, _ = check_findings(load_findings(Path(a.findings)), text)
+            open_findings = len([f for f in kept if not is_resolved(f)])
             if open_findings:
-                fails.append(("F1", f"{open_findings} review finding(s) are open. Fix them, or set resolved with a reason."))
+                fails.append(("F1", f"{open_findings} review finding(s) are open. Fix them, or set resolved to the reason in words."))
         if fails:
             return report(fails)
-        sk["stamp"] = {"sha256": digest(doc, sk_path), "reviewed": bool(a.findings), "rules": len(RULES)}
+        write_stamp(doc, sk, {"format": STAMP_FORMAT, "engine": False, "rules": len(RULES)})
         sk_path.write_text(json.dumps(sk, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print("PASS (stamp written)" + ("" if a.findings else " - stamped without an independent review (reviewed=false)"))
+        print("PASS (standalone stamp written) - this is not an engine stamp: no job, intake or review is recorded, and "
+              "logicstack.py verify refuses it. To bring the document under the engine: logicstack.py start <task> <doc> --adopt")
         return 0
-    except (OSError, json.JSONDecodeError) as e:
+    except BadInput as e:
+        print(f"lt_check: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:
         print(f"lt_check: {e}", file=sys.stderr)
         return 2
 
