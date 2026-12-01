@@ -49,7 +49,7 @@ ACCEPTS = {
 }
 MAX_REVIEWS = 2
 NL = chr(10)
-SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build"}
+SKIP = {".git", ".claude", "node_modules", ".venv", "venv", "dist", "build"}
 
 
 def sh(path) -> str:

@@ -10,7 +10,8 @@ post-edit     : after Write/Edit of a document that has a skeleton beside it, ru
                 the checker cannot read the files, exit 2, so the message goes back to the agent.
 card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job has,
                 when that job still waits for it (no value yet, or only an assumed one).
-stop          : before the agent ends its turn, check the project that holds the working directory: every job must be
+stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
+                or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
                 stamped, and every document beside a skeleton or inside a deliverables folder must carry a valid engine stamp
                 (logicstack.py verify). A job that waits in intake while its document has no text, or was dropped, does not
                 count. Exit 2 blocks the stop once. When the harness reports a stop hook is already active, the list goes to
@@ -72,9 +73,10 @@ def name(root: Path, path: Path) -> str:
 
 
 def walk(root: Path):
-    """Every file under the root. The folders the engine skips are not entered at all, so a large node_modules costs nothing."""
+    """Every file under the root. The folders the engine skips (.claude with its plugin cache, .git, node_modules, build
+    output) and virtual environments are not entered at all, so a large one costs nothing."""
     for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in ls.SKIP]
+        dirs[:] = [x for x in dirs if x not in ls.SKIP and not (Path(d) / x / "pyvenv.cfg").is_file()]
         for f in files:
             yield Path(d) / f
 
@@ -118,18 +120,16 @@ def in_deliverables(path: Path) -> bool:
     return any(inside(path, folder) for cfg in configs_above(path) for folder in deliverables(cfg))
 
 
-def project_of(cwd: Path) -> Path:
-    """The folder the hooks look through: the repository that holds the working directory (the agent may have run cd
-    into a subfolder), else the nearest folder with a config, else the working directory itself."""
-    chain = [cwd, *cwd.parents]
-    for marker in (".git", CONFIG):
-        for d in chain:
-            if (d / marker).exists():
-                return d
-    return cwd
+def project_of(cwd: Path) -> Path | None:
+    """The project that holds the working directory: the nearest folder at or above it with a .logicstack.json or a .git
+    (the agent may have run cd into a subfolder). None when there is none, such as a home folder."""
+    for d in [cwd, *cwd.parents]:
+        if (d / CONFIG).is_file() or (d / ".git").exists():
+            return d
+    return None
 
 
-def root_of(data: dict) -> Path:
+def root_of(data: dict) -> Path | None:
     return project_of(Path(os.path.realpath(data.get("cwd") or ".")))
 
 
@@ -241,7 +241,8 @@ def card_answer(data: dict) -> int:
     answers = response.get("answers") or {}
     if not isinstance(questions, list) or not isinstance(answers, dict):
         return 0
-    root = root_of(data)
+    # Outside a project, only the working directory itself is looked through: the job that asked was opened there.
+    root = root_of(data) or Path(os.path.realpath(data.get("cwd") or "."))
     specs = ls.specs()
     jobs = [(f, job) for f, job, _ in read_jobs(f for f in walk(root) if f.name.endswith(".job.json"))
             if job and job["stage"] in ls.ACCEPTS["answer"]]
@@ -328,7 +329,10 @@ def stop(data: dict) -> int:
     tasks = data.get("background_tasks")
     if isinstance(tasks, list) and any(isinstance(t, dict) and t.get("type") == "subagent" for t in tasks):
         return 0
-    bad = unstamped(root_of(data))
+    root = root_of(data)
+    if root is None:
+        return 0  # no project: walking a home folder would take long and find other tools' copies, not this work
+    bad = unstamped(root)
     if not bad:
         return 0
     text = ("logicstack: these deliverables have no valid engine stamp, so they are drafts:\n"

@@ -135,7 +135,7 @@ def main_flow(expect) -> None:
 
     # only an engine stamp counts as done at the end of a turn
     with tempfile.TemporaryDirectory() as t:
-        t = Path(t)
+        t = project(Path(t), ())
         stamped_copy(t, "billing-model")
         expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a document with an engine stamp")
         sk = json.loads((ROOT / "tests" / "fixtures" / "newsletter.logic.json").read_text(encoding="utf-8"))
@@ -334,9 +334,41 @@ def stop_reads_only_job_files(expect) -> None:
                f"stop did not name a job file it cannot read: exit {code} {err[-300:]}")
 
 
-def stop_waits_for_a_background_reviewer(expect) -> None:
+def marked_above(folder: Path) -> bool:
+    return any((d / ".git").exists() or (d / ".logicstack.json").is_file() for d in [folder, *folder.parents])
+
+
+def stop_stays_inside_the_project(expect) -> None:
+    """Stop looks only through the project that holds the working directory, and never walks a tree with no project."""
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
+        if marked_above(t):
+            print("note: no-project case not run, because the temp folder sits inside a repository or a logicstack project")
+        else:
+            doc = t / "stray" / "q.md"
+            engine("start", "decision", doc)
+            set_stage(doc, "draft")
+            doc.write_text("# draft\n", encoding="utf-8")
+            code, _, err = hook("stop", {"cwd": str(t)})
+            expect(code == 0, f"stop walked a folder that is in no project and blocked: exit {code} {err[-200:]}")
+            (t / ".git").mkdir()
+            code, _, err = hook("stop", {"cwd": str(t)})
+            expect(code == 2 and "stray/q.md" in err, f"stop did not block on an unstamped job inside a project: exit {code} {err[-200:]}")
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t))
+        # folders that hold other tools' copies or installed packages are never entered
+        for folder in (".claude/plugins/cache/logicstack/examples", "node_modules/pkg", "myenv/lib", ".git/x"):
+            (t / folder).mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / "tests" / "fixtures" / "newsletter.md", t / folder / "memo.md")
+            shutil.copy(ROOT / "tests" / "fixtures" / "newsletter.logic.json", t / folder / "memo.logic.json")
+        (t / "myenv" / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 0, f"stop looked inside .claude, node_modules, .git or a virtual environment: exit {code} {err[-300:]}")
+
+
+def stop_waits_for_a_background_reviewer(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ())
         doc = t / "q3.md"
         engine("start", "decision", doc)
         set_stage(doc, "review")
@@ -385,7 +417,7 @@ def stop_verifies_in_process(expect) -> None:
     sys.path.insert(0, str(ROOT / "hooks"))
     import gate
     with tempfile.TemporaryDirectory() as t:
-        t = Path(t)
+        t = project(Path(t), ())
         for i in range(5):
             stamped_copy(t, f"r{i}")
         calls = []
@@ -423,7 +455,7 @@ def main() -> int:
             bad.append(msg)
 
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
-                    config_and_path_variants, stop_reads_only_job_files, stop_waits_for_a_background_reviewer,
+                    config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
                     card_answer_finds_the_job_that_asked, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton):
         try:
             section(expect)
