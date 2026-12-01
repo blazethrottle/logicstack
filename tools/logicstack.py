@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -93,8 +94,16 @@ def load_job(doc: Path) -> dict:
     return job
 
 
+def write_json(path: Path, value, indent: int = 2) -> None:
+    """Replace the file only after the new content is fully on disk, so a write that fails leaves the old file."""
+    data = (json.dumps(value, ensure_ascii=False, indent=indent) + "\n").encode("utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
 def save_job(doc: Path, job: dict) -> None:
-    paths(doc)[0].write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_json(paths(doc)[0], job)
 
 
 def spec_of(job: dict) -> dict:
@@ -322,7 +331,7 @@ def cmd_review(a) -> int:
         raise Refused(f"No findings file: {findings_path.as_posix()}. Save the reviewer's JSON array there (an empty array is a valid review).")
     findings = json.loads(findings_path.read_text(encoding="utf-8"))
     if findings_path != paths(doc)[2]:
-        paths(doc)[2].write_text(json.dumps(findings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        write_json(paths(doc)[2], findings, indent=1)
     kept, dropped = lt.check_findings(findings, doc.read_text(encoding="utf-8"))
     job["reviews"].append({"doc": lt.fingerprint(doc), "kept": len(kept), "dropped": len(dropped)})
     save_job(doc, job)
@@ -351,7 +360,7 @@ def cmd_stamp(a) -> int:
     sk = json.loads(sk_path.read_text(encoding="utf-8"))
     sk["stamp"] = {"sha256": lt.digest(doc, sk_path), "task": job["task"], "reviewed": reviewed, "review_rounds": len(job["reviews"]),
                    "skeleton_first": not job.get("adopted"), "assumed_inputs": assumed, "rules": len(lt.RULES)}
-    sk_path.write_text(json.dumps(sk, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_json(sk_path, sk)
     job["stage"] = "stamped"
     save_job(doc, job)
     record(doc, "stamp", ok=True, reviewed=reviewed, rounds=len(job["reviews"]), assumed=len(assumed))

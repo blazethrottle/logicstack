@@ -185,7 +185,7 @@ def main():
     if mode == "session-start":
         return session_start()
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8"))  # the harness sends UTF-8 whatever the console code page is
     except Exception:
         data = {}
     modes = {"pre-write": pre_write, "post-edit": post_edit, "card-answer": card_answer, "stop": stop}

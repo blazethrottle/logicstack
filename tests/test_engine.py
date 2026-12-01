@@ -180,6 +180,19 @@ def run() -> tuple[set, list]:
         expect("of " in out and "Not in this log" in out and "jobs started:" in out and "jobs dropped: 1 of 6" in out, "log does not print its denominators or its blind spot")
         started = [l for l in out.splitlines() if l.startswith("jobs started:")]
         expect(started and int(started[0].split(":")[1]) == 6, f"log counted the wrong number of started jobs: {started}")
+
+        # a value the file cannot hold must not destroy the job that was already saved
+        doc7 = t / "broken-write.md"
+        assert call("start", "decision", doc7)[0] == 0 and call("answer", doc7, "decider", "--source", "user", "--value", "the lead")[0] == 0
+        try:
+            call("answer", doc7, "deadline", "--source", "user", "--value", "Fri" + chr(0xDCEC))
+        except UnicodeEncodeError:
+            pass
+        try:
+            kept = json.loads(doc7.with_suffix(".job.json").read_text(encoding="utf-8"))["inputs"]
+        except ValueError:
+            kept = None
+        expect(kept is not None and kept.get("decider", {}).get("value") == "the lead", "a failed write destroyed the saved job")
     return proven, bad
 
 

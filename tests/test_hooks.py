@@ -4,6 +4,7 @@
 Run: python tests/test_hooks.py
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,9 +15,11 @@ GATE = [sys.executable, str(ROOT / "hooks" / "gate.py")]
 ENGINE = [sys.executable, str(ROOT / "tools" / "logicstack.py")]
 
 
-def hook(mode: str, payload: dict) -> tuple[int, str, str]:
-    r = subprocess.run(GATE + [mode], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
-    return r.returncode, r.stdout.strip(), r.stderr.strip()
+def hook(mode: str, payload: dict, env: dict | None = None) -> tuple[int, str, str]:
+    """The harness pipes UTF-8 JSON with the characters unescaped, whatever the console code page is."""
+    r = subprocess.run(GATE + [mode], input=json.dumps(payload, ensure_ascii=False).encode("utf-8"), capture_output=True,
+                       env={**os.environ, **(env or {})})
+    return r.returncode, r.stdout.decode("utf-8").strip(), r.stderr.decode("utf-8").strip()
 
 
 def denied(out: str) -> bool:
@@ -58,6 +61,15 @@ def main() -> int:
         job = json.loads(doc.with_suffix(".job.json").read_text(encoding="utf-8"))
         expect(job["inputs"].get("decider") == {"value": "The head of sales", "source": "user"} and "deadline" in job["inputs"],
                f"card-answer did not record the person's answers: {job['inputs']}")
+
+        # a Korean answer on a machine whose console is not UTF-8 (a real session lost the job file this way)
+        legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
+        q = [{"header": "constraints", "question": "조건은 무엇인가요?", "options": opts, "multiSelect": False}]
+        hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
+                             "tool_response": {"questions": q, "answers": {"조건은 무엇인가요?": "참석 10명 이하, 1박 2일"}}}, legacy)
+        job = json.loads(doc.with_suffix(".job.json").read_text(encoding="utf-8"))
+        expect(job["inputs"].get("constraints") == {"value": "참석 10명 이하, 1박 2일", "source": "user"},
+               f"card-answer did not record a Korean answer under a legacy console encoding: {job['inputs'].get('constraints')}")
 
         expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a job that waits for the person's answers")
 
