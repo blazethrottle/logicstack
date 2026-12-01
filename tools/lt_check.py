@@ -152,8 +152,9 @@ def has_amount(sentence: str) -> bool:
 
 def topic_label(title: str) -> bool:
     """L1: a trailing colon; a Korean title that ends in a topic word; an English title of up to three words that ends
-    in one with no verb; or a verbless single word, or Latin-script pair of words. No verb list covers real English
-    titles, so a longer English title is taken as a sentence ("Customers want a weekly update")."""
+    in one with no verb; or a verbless title of one or two words in any script ("Pricing", "가격 문제", "매출 감소").
+    No verb list covers real English titles, so a longer English title is taken as a sentence ("Customers want a
+    weekly update"), and so is a longer Korean one ("3월까지 가격 정책 검토")."""
     low = title.strip().lower()
     if not low or low.endswith(":"):
         return True
@@ -166,7 +167,7 @@ def topic_label(title: str) -> bool:
             return True
     if VERB.search(low):
         return False
-    return len(words) == 1 or (latin_only and len(words) < 3)
+    return len(words) < 3
 
 
 class BadInput(ValueError):

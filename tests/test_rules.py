@@ -280,10 +280,10 @@ def main():
         bad.append("L1-L3: a well-formed deck did not pass")
     topic = copy.deepcopy(deck); topic["slides"][1]["title"] = "Workload analysis"       # a topic label, the classic bad slide title
     labels = ["Workload analysis", "Market Size Overview", "Competitive landscape summary", "시장 현황", "Pricing", "Next steps:",
-              "시장 개요", "개요", "Delivery speed", "2026년 국내 전기자전거 시장 현황"]
+              "시장 개요", "개요", "Delivery speed", "2026년 국내 전기자전거 시장 현황", "가격 문제", "매출 감소"]
     sentences = ["가격이 문제다", "매출이 줄었다", "3분기 매출 20% 감소", "3월까지 가격 정책 검토", "Costs doubled", titles[1],
                  "Customers want a weekly update", "Two causes explain the weak results", "Most agents skip the weekly review",
-                 "Legal owns the next steps"]
+                 "Legal owns the next steps", "가격 인상이 이탈을 키웠다", "3월까지 가격 정책 검토"]
     l1 = lambda title: "L1" in {r for r, _ in lt.check_slides(sk(lambda s: s.update(slides=[dict(deck["slides"][1], title=title)])))}
     if "L1" in {r for r, _ in lt.check_slides(topic)} and all(l1(t) for t in labels):
         extra.add("L1")
