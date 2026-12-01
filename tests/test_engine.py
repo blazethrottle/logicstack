@@ -450,6 +450,8 @@ def malformed_input_is_refused(c: Case) -> None:
                         ("an array", "[]"), ("a BOM", "﻿" + json.dumps(SK)),
                         ("a conclusion as text", json.dumps({**SK, "conclusion": "Every two weeks."})),
                         ("a list as the form", json.dumps({**SK, "form": ["explain"]})),
+                        ("a number as the questions", json.dumps({**SK, "questions": 5})),
+                        ("true as the questions", json.dumps({**SK, "questions": True})),
                         ("a null group title", json.dumps({**SK, "groups": [{**g, "title": None} for g in SK["groups"]]}))):
         d = t / f"skeleton-{len(cases)}.md"
         call("start", "decision", d)
@@ -458,7 +460,8 @@ def malformed_input_is_refused(c: Case) -> None:
         d.with_suffix(".logic.json").write_text(body, encoding="utf-8")
         cases.append((f"check with a skeleton that is {label}", d.with_suffix(".logic.json").name, ("check", d)))
     for label, mutate in (("in an unknown stage", lambda j: {**j, "stage": "Review"}), ("an array", lambda j: []),
-                          ("inputs as a list", lambda j: {**j, "inputs": []}), ("a BOM", None)):
+                          ("inputs as a list", lambda j: {**j, "inputs": []}), ("a list as the task", lambda j: {**j, "task": ["decision"]}),
+                          ("a BOM", None)):
         d = t / f"job-{len(cases)}.md"
         call("start", "decision", d)
         job_path = d.with_suffix(".job.json")

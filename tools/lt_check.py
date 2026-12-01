@@ -157,7 +157,9 @@ def skeleton_shape(sk) -> str | None:
         if row is not None and not isinstance(row, dict):
             return bad(f"matrix.{o}", row, "an object {criterion id: evaluation}")
     questions = sk.get("questions")
-    for i, q in enumerate(questions if isinstance(questions, list) else []):
+    if questions is not None and not isinstance(questions, list):
+        return bad("questions", questions, "a list [...]")
+    for i, q in enumerate(questions or []):
         problem = isinstance(q, dict) and text(q, ("text", "type"), f"questions[{i}]")
         if problem:
             return problem

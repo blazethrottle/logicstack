@@ -144,7 +144,7 @@ def job_shape(job) -> str | None:
     if not isinstance(job, dict):
         return "the job file must be a JSON object {...}"
     tasks = specs()
-    if job.get("task") not in tasks:
+    if not isinstance(job.get("task"), str) or job["task"] not in tasks:
         return f"task must be one of {', '.join(tasks)}, not {job.get('task')!r}"
     if job.get("stage") not in STAGES + ["dropped"]:
         return f"stage must be one of {', '.join(STAGES + ['dropped'])}, not {job.get('stage')!r}"
@@ -391,7 +391,8 @@ def guidance(doc: Path, job: dict) -> str:
                       "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is."]
             if rounds < MAX_REVIEWS:
                 lines += ["Do not start another review on your own. One more round is accepted (two in total) only when the person asked",
-                          "for a review of the final text. For it, spawn the reviewer again and " + task[0], *task[1:]]
+                          f"for a review of the final text. For it, first run {ME} next {d} so that the engine hands out the current text,",
+                          "then spawn the reviewer again and " + task[0], *task[1:]]
             else:
                 lines += [f"No further review round is accepted ({MAX_REVIEWS} in total)."]
         return "\n".join(lines)
@@ -703,8 +704,8 @@ def cmd_log(a) -> int:
             state[key] = "dropped"
     failed: dict[str, int] = {}
     for _, r in rows:
-        if r["event"] == "check" and not r.get("ok"):
-            for rule in r.get("rules") or []:
+        if r["event"] == "check" and not r.get("ok") and isinstance(r.get("rules"), list):
+            for rule in map(str, r["rules"]):
                 failed[rule] = failed.get(rule, 0) + 1
     answers = [r for _, r in rows if r["event"] == "answer"]
     by_source = {s: len([r for r in answers if r.get("source") == s]) for s in sorted(lt.SOURCES)}
