@@ -273,6 +273,16 @@ def findings_live_in_the_job(c: Case) -> None:
             findings(d, *[{**finding, **x} for x in after])
         code, out = call("stamp", d)
         c.expect(code == 1 and "F1" in out, f"F1: a kept finding was closed by the findings file being {variant}: stamp exit {code}")
+    # An invisible format character (zero-width space or joiner) inside the quoted words leaves the visible text unchanged,
+    # so it closes nothing.
+    for name, mark in (("zwsp", chr(0x200B)), ("zwj", chr(0x200D)), ("word-joiner", chr(0x2060))):
+        d = t / f"invisible-{name}.md"
+        to_review(d)
+        findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count is stale"})
+        call("review", d)
+        d.write_text(DOC.replace(QUOTE, QUOTE[:10] + mark + QUOTE[10:]), encoding="utf-8")
+        code, out = call("stamp", d)
+        c.expect(code == 1 and "F1" in out, f"F1: a {name} character inside the quoted words closed the finding: stamp exit {code}")
     # A reason in words closes a finding, and survives a second round that overwrites the findings file.
     d = t / "reason.md"
     to_review(d)

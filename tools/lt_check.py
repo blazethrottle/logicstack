@@ -25,6 +25,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 RESPONSES = {"understand", "feedback", "decide", "act"}
@@ -305,6 +306,9 @@ def doc_bytes(path: Path) -> bytes:
 
 
 def norm(text: str) -> str:
+    """The text as a quote is matched: no whitespace, markup or punctuation, and no invisible format characters (Unicode
+    category Cf, such as a zero-width space or joiner), so that one inserted into a quoted sentence does not hide it."""
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
     return re.sub(r"[\s`*_~\"'“”‘’.,!?·:;()\[\]]+", "", text).lower()
 
 

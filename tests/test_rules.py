@@ -166,6 +166,11 @@ def main():
         {"rule": "gap", "quote": "One person writes every issue", "why": ""}], DOC)
     if len(kept) != 1 or len(dropped) != 2:
         bad.append("F1: a finding without proof survived")
+    # a zero-width character inside the quoted sentence does not hide it from the quote check
+    ko = "2월 15일까지 가입이 80건 미만이면 200건에 못 미칠 수 있습니다."
+    hidden = ko[:12] + chr(0x200B) + ko[12:]
+    if not lt.check_findings([{"rule": "gap", "quote": ko, "why": "the threshold has no source"}], DOC + NL + hidden + NL)[0]:
+        bad.append("F1: a zero-width space inside the quoted words hid the quote from the check")
     # G1: no stamp fails, a stamp passes, any later edit invalidates it
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
