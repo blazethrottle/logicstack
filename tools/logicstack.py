@@ -842,8 +842,10 @@ def cmd_purpose(a) -> int:
                      "intake was built for the old purpose." + (" The stamp is removed." if was == "stamped" else ""))
         if has_text(doc) and not job.get("adopted"):
             notes.append(f"{doc.name} has text written for the old purpose, so the skeleton stage will ask you (O1) to move the file "
-                         f"away before the skeleton for the new purpose passes. To keep working on the text instead, drop this job and "
-                         f"start again with --adopt: {ME} drop {sh(doc)}")
+                         f"away before the skeleton for the new purpose passes: move it, pass the skeleton, then bring the text back. "
+                         f"Stay in this job. Reviews made before the new purpose do not count against its two rounds here, but a "
+                         f"dropped job loses that: a job started again (also with --adopt) counts every earlier review of {doc.name}, "
+                         f"and a document that already had two rounds could then never be stamped.")
         job["stage"] = "intake"
         job.pop("review_target", None)
         sk_path = paths(doc)[1]
