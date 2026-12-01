@@ -92,7 +92,7 @@
       "c3": "Fits: roastery stays at 70 percent"
     },
     "e": {
-      "c1": "+$22.1k: +$16.5k from subscriptions, +$7.0k from existing cafes, less $1.4k retail drift. Reaches $102.7k, $1.9k above the target",
+      "c1": "+$22.1k: +$16.5k from subscriptions, +$7.0k from existing cafes, less $1.4k retail drift. Reaches $102.7k, $1.9k above the target; a 4 percent wholesale price rise held in reserve adds about $5.4k if one assumption fails",
       "c2": "Fits: about $120k including $20k working capital; lowest reserve about $80k in month 4, above the $30k floor",
       "c3": "Fits: roastery at about 92 percent, under the 95 percent ceiling, one extra packer"
     }
@@ -201,6 +201,16 @@
           "criterion": "c1, c3"
         },
         {
+          "text": "Keep a 4 percent wholesale price rise in reserve, to apply from May only if the April review shows one assumption failing: on month-12 wholesale revenue of about $135k it adds about $5.4k if no cafe leaves, enough to cover any one failed assumption.",
+          "kind": "judgment",
+          "criterion": "c1; applied from January it would land on the same cafes asked to add bags and a second blend, putting the $25k at risk"
+        },
+        {
+          "text": "Do not raise subscription or shop prices in the next 12 months: a subscription rise pushes churn up when the plan needs it to fall from 4 to 2.5 percent, and shop sales are already down 4 percent since the second competitor opened.",
+          "kind": "judgment",
+          "criterion": "c1"
+        },
+        {
           "text": "Shelve the second shop for 12 months.",
           "kind": "judgment",
           "criterion": "c2"
@@ -240,7 +250,7 @@
     }
   ],
   "risks": [
-    "The plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April.",
+    "The plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. If one of these fails, the 4 percent wholesale rise from May brings the total back to about $24.3k, $20.6k and $23.5k, each above the target, if no cafe leaves; if two fail, it does not.",
     "At about 92 percent the roastery has little room for a large unplanned wholesale order."
   ],
   "if_not": "Monthly gross profit drifts from $80.6k to about $79k as shop sales slip, about $22k a month short of the target.",
@@ -249,5 +259,18 @@
     "The 60 percent shop margin comes from unaudited management accounts.",
     "The effect of skip, pause and roast choice on churn is untested; the plan assumes 5 percent of subscribers skip or pause in a month and pay nothing that month.",
     "The $35 acquisition cost comes from a six-week test at small spend, and the cafe pilot covered only 6 cafes."
-  ]
+  ],
+  "stamp": {
+    "sha256": "d57a29fe4fc18cf05afd74e29edc0ee0edaaa2a2bf2e6dade038eb802fca51f9",
+    "format": 2,
+    "engine": true,
+    "task": "strategy",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:39"
+  }
 }

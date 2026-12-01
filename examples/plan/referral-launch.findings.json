@@ -1,33 +1,21 @@
 [
   {
     "rule": "gap",
-    "quote": "the one dependency that can move the date is the contractor's billing change due 24 April",
-    "why": "The quote is three weeks of work and the order is signed on 7 April, which puts delivery on 28 April. The 24 April due date only holds if the contractor works faster than they quoted, and the document never says so.",
-    "fix": "Change the due date to 28 April, or get a written commitment to 24 April, then check that the test on 5 May still has enough room after delivery."
-  },
-  {
-    "rule": "gap",
-    "quote": "The developer has 12 working days in the six weeks. The referral link in the student account and its tracking need about 7, which leaves 5 days of slack.",
-    "why": "The developer works 2 days a week and the link is due 28 April. From approval on 3 April or the order on 7 April that is about 3 to 3.5 weeks, so roughly 6 to 7 days, not 12, and the claimed 5 days of slack goes away.",
-    "fix": "Count the developer's days only from the real start date to 28 April and state the slack that is actually left, or move the 28 April date."
-  },
-  {
-    "rule": "gap",
-    "quote": "Takeaway: the referral launch and the enrolment campaign reach different people and share no changes in the campaign week.",
-    "why": "Only the email goes to current students. The people the link brings in are newcomers, which is the same group of new prospects the 19 May campaign targets, so 'different people' is not shown, and the plan never says whether a referral reward can stack with a campaign offer.",
-    "fix": "Say how a newcomer who sees both the referral and the campaign is handled (whether offers stack, and how the sign-up is attributed), or drop the claim that the two reach different people."
+    "quote": "rewards beyond the 40th pair need your approval, so cost cannot pass the cap unnoticed",
+    "why": "Billing pays both free lessons automatically with no manual step and the only count of referred pairs is the 30 June billing export, so nothing in the plan stops or flags the 41st reward before it is paid.",
+    "fix": "Add a step that counts referred pairs during the programme (for example a weekly billing check by the marketing lead) and a rule that switches off the automatic reward at 40 pairs until the director approves more."
   },
   {
     "rule": "missing",
-    "quote": "No change to billing or the referral link between 13 and 26 May keeps the campaign week free of new faults.",
-    "why": "The referral runs live from 12 May, but the freeze bans every fix from 13 to 26 May. The plan has no step for a fault found after launch, such as the reward not being paid, even though it says an unpaid reward costs trust.",
-    "fix": "Add what happens if a referral fault appears during the freeze: pause the link, or allow an emergency fix with a named person who approves it.",
-    "resolved": "Fixed by adding the step the finding asked for: the next line says the support lead adds the free lesson by hand if a reward is not paid during the freeze, and only the director can approve an emergency billing fix. The quoted sentence itself stays because the freeze is still the plan."
+    "quote": "deliver the coupon-code change in test billing",
+    "why": "Every build and test task ends in test billing, but no task, owner or date moves the coupon-code change and the referral link into live billing before the 12 May launch, so the launch date rests on an unplanned step.",
+    "fix": "Add a go-live task between the 5 May go decision and 12 May, naming who releases the billing change and the link to live and by which date.",
+    "resolved": "Added two go-live tasks on 8 May after the go: the billing contractor releases the coupon-code change to live billing and the developer releases the link and page; the quoted test-billing task stays because it is still a correct step."
   },
   {
-    "rule": "gap",
-    "quote": "Ready-made replies keep referral questions from adding to that load.",
-    "why": "Reply templates make each answer faster, but they do not reduce how many questions arrive. The plan gives no estimate of how many referral questions will come during the campaign week, on top of 14 billing questions a day.",
-    "fix": "Estimate how many referral questions to expect and show that support can handle them alongside the campaign, or reword the claim to say the templates cut handling time."
+    "rule": "beyond",
+    "quote": "the one dependency that can move the date is the contractor's billing change due 28 April",
+    "why": "The plan itself shows a second dependency that can move the date: the developer's link work has only 1 day of slack on an estimate that has not been checked against the account code.",
+    "fix": "Name the developer's work as a second dependency and say what happens to the date if it overruns the 1 day of slack."
   }
 ]

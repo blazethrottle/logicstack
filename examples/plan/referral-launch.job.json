@@ -1,6 +1,6 @@
 {
   "task": "plan",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "outcome": {
@@ -20,7 +20,34 @@
       "source": "document"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "a57930f88e5e4c887fc8066edf7353b69ecda1399f28ba30db274e29a40fd9d7",
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "rewards beyond the 40th pair need your approval, so cost cannot pass the cap unnoticed",
+          "why": "Billing pays both free lessons automatically with no manual step and the only count of referred pairs is the 30 June billing export, so nothing in the plan stops or flags the 41st reward before it is paid.",
+          "fix": "Add a step that counts referred pairs during the programme (for example a weekly billing check by the marketing lead) and a rule that switches off the automatic reward at 40 pairs until the director approves more."
+        },
+        {
+          "rule": "missing",
+          "quote": "deliver the coupon-code change in test billing",
+          "why": "Every build and test task ends in test billing, but no task, owner or date moves the coupon-code change and the referral link into live billing before the 12 May launch, so the launch date rests on an unplanned step.",
+          "fix": "Add a go-live task between the 5 May go decision and 12 May, naming who releases the billing change and the link to live and by which date.",
+          "resolved": "Added two go-live tasks on 8 May after the go: the billing contractor releases the coupon-code change to live billing and the developer releases the link and page; the quoted test-billing task stays because it is still a correct step."
+        },
+        {
+          "rule": "beyond",
+          "quote": "the one dependency that can move the date is the contractor's billing change due 28 April",
+          "why": "The plan itself shows a second dependency that can move the date: the developer's link work has only 1 day of slack on an estimate that has not been checked against the account code.",
+          "fix": "Name the developer's work as a second dependency and say what happens to the date if it overruns the 1 day of slack."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

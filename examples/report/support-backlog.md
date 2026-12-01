@@ -8,7 +8,7 @@
 
 **Question:** Where does the open-ticket backlog stand now, at the end of the six-week project?
 
-**Conclusion:** The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but without temporary help the permanent team has no margin at a January-level peak.
+**Conclusion:** The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but with booked holiday leave the permanent team alone would let it grow to about 1,020 by the end of January.
 
 **I need:** your view, by 12 December when their contracts end, on whether to keep one of the two temporary agents.
 
@@ -43,7 +43,7 @@ The 310 remaining tickets split by what they wait on.
 
 ## Capacity after the temporary contracts end
 
-Takeaway: with the FAQ effect counted, the permanent team alone holds December and January volume, but its spare capacity falls to zero in January.
+Takeaway: with the FAQ effect counted, the permanent team alone keeps up with December and January volume only at full strength, and booked holiday leave takes it below that.
 
 | Weekly tickets | Today | December (estimate) | January (estimate) |
 |---|---|---|---|
@@ -57,11 +57,13 @@ Sources: helpdesk ticket export, weeks 5 and 6, December 2025 and January 2026.
 
 - **How the estimates are built (judgment).** Last December's 640 and last January's 690 incoming tickets a week came before the FAQ and included 160 and 210 returns-policy questions. The estimates assume the FAQ keeps those questions at the share it keeps them now, 70 of 190 (about 37%). Spare capacity is weekly closing minus weekly incoming, at 80 closures a week per temporary agent.
 - **What zero margin means (judgment).** One permanent agent closes about 110 tickets a week, so each lost agent-week in January adds about 110 to the backlog, with no spare capacity to win it back. At the end of week 4 the backlog stood at about 720 and median first response was 11 hours, against the 8-hour target set at project start (fact). Source: weekly backlog snapshots; project brief.
+- **Booked leave (fact).** The permanent agents have booked 5 agent-weeks of holiday leave in the 3 weeks from 15 December to 4 January and 2 agent-weeks in the 4 weeks from 5 January to 1 February. Source: team leave calendar, 28 November.
+- **Backlog with leave counted (judgment).** Each agent-week on leave removes about 110 closures, and spare capacity wins some back. By the end of January the backlog would be about 1,020 with no temporary agent (+490 in December, +220 in January), about 460 with one (+250, then -100), and at or below today's 310 with two (+10, then -420). The estimate is lost closures (110 per agent-week on leave) minus weekly spare capacity from the table, week by week.
 - **Cost (fact).** Both temporary contracts end on 12 December. Keeping one agent costs about $3,600 a month, keeping both about $7,200. Source: staffing agency contract and November invoice.
 
 ## If nothing is done
 
-Both temporary agents leave on 12 December. On the estimates above, the backlog holds roughly at today's level through January as long as all five permanent agents are working. Every lost agent-week adds about 110 tickets that January's volume leaves no room to clear.
+Both temporary agents leave on 12 December. On the estimates above, the 7 agent-weeks of booked leave grow the backlog from 310 to about 1,020 by the end of January, close to the 1,240 the project started from. Sick leave or a resignation would add about 110 tickets per lost agent-week on top.
 
 ## Risks
 
@@ -73,3 +75,4 @@ Both temporary agents leave on 12 December. On the estimates above, the backlog 
 - Whether December and January volume will match last year. This year's sales calendar has not been checked against last year's.
 - Whether the FAQ cuts returns-policy questions by the same share in the post-holiday returns season as it did in weeks 3 to 6.
 - Whether the temporary agents' closed tickets stayed closed. Reopen rates were not checked.
+- Whether booked leave stays as booked. The leave calendar of 28 November does not include sick leave, and agents can still add or move holidays.

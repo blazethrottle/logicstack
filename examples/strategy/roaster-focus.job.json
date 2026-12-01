@@ -1,6 +1,6 @@
 {
   "task": "strategy",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "goal": {
@@ -20,7 +20,21 @@
       "source": "document"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "e0a1c0028d4629b28321e01101a85e8886c62ac21a61caee4fa8360d40465199",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "only the combined direction reaches the target; new cafes overrun the roastery, a second shop overruns the cash, and price rises alone fall short",
+          "why": "The recommended combination clears the target by only $1.9k a month and misses it if any one assumption fails, yet price rises (up to +$6.8k, no cash or roastery cost) are evaluated only alone and never as a buffer on top of the recommended direction.",
+          "fix": "Evaluate the recommended direction with some or all of the price rises added, including their likely effect on subscription churn, and say whether to include them."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

@@ -14,7 +14,7 @@
   "expected_response": "decide",
   "form": "parallel",
   "conclusion": {
-    "text": "Yes: demand we already see is large and unserved, so we should add e-bike servicing next year, starting at the two central shops that turn away most of the jobs, once we confirm we can buy motor parts and software.",
+    "text": "Yes: demand is large and unserved, so add e-bike servicing next year at the two central shops that turn away most jobs, once we confirm parts and software can be bought with payback under two years.",
     "stance": "yes"
   },
   "groups": [
@@ -92,7 +92,7 @@
         {
           "text": "Start with the two central shops and add the other three once parts access and early results are known, because the smaller step risks 15,600 instead of 39,000 while serving 19 of the 30 turned-away jobs.",
           "kind": "judgment",
-          "criterion": "How much we risk before the open supply question is answered"
+          "criterion": "How much we put at stake on figures a positive parts check still leaves unmeasured: the price riders pay, the share of turned-away jobs we win back and our e-bike margin"
         }
       ]
     },
@@ -104,6 +104,11 @@
           "text": "Not found: whether the motor makers whose systems we see most will sell parts and diagnostic software licences to an independent shop. Could be found by asking the regional distributors of the three most common motor systems in our repair log, about one week of calls.",
           "kind": "fact",
           "source": "Not found; no supplier has been asked yet"
+        },
+        {
+          "text": "The parts check passes when distributors for at least two of the three motor systems will sell us parts and diagnostic software and two-shop payback, recalculated with their licence and parts-stock quotes, stays under two years; if either fails, the answer becomes no-go for next year.",
+          "kind": "judgment",
+          "criterion": "A shop that can repair only one motor system would still turn most e-bike jobs away; two years leaves room above the one-year estimate for the unquoted licence and parts costs"
         },
         {
           "text": "Without parts and software access we could diagnose faults but not repair many of them, which would cut the value of each job.",
@@ -127,5 +132,18 @@
   ],
   "shared_context": [
     "Amounts are in our local currency, as in all our internal reports."
-  ]
+  ],
+  "stamp": {
+    "sha256": "b258b12a308d3a2d97dbde76b2c5a3265bd13858cef9136aca171f6e67526770",
+    "format": 2,
+    "engine": true,
+    "task": "market-analysis",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:29"
+  }
 }

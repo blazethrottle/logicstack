@@ -1,6 +1,6 @@
 {
   "task": "slides",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "audience": {
@@ -20,7 +20,21 @@
       "source": "document"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "972e09d76c9bd2589e4aa334ab9571fe80b912c45e9403b52c3331e6e1b97a0b",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "Responses stay slow during the 6 weeks of training, until 1 March",
+          "why": "By the plan's own dates (job posted 5 December, agent alone by 1 March) responses stay slow for about three months, not six weeks, and no option is compared on how soon it takes effect, although the certainty criterion is justified by months of lost customers.",
+          "fix": "State the full period until the hire takes effect and compare each option on time to effect, including any interim measure for December to February."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

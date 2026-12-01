@@ -162,5 +162,18 @@
   "unverified": [
     "Client acceptance of the deposit rests on three informal conversations, not on signed terms.",
     "The $117,000 figure assumes all six contracts sign at their current value and all accept the deposit."
-  ]
+  ],
+  "stamp": {
+    "sha256": "9b4f41f456e37f5ac46cbbee0b279670b9419a6e0c2b21edda85447541d31337",
+    "format": 2,
+    "engine": true,
+    "task": "decision",
+    "reviewed": "current",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:07"
+  }
 }

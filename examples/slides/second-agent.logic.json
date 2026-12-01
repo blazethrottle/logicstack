@@ -54,28 +54,37 @@
       "id": "certainty",
       "name": "How sure we are of the effect",
       "why": "A fix that does not work costs months while customers keep leaving"
+    },
+    {
+      "id": "time",
+      "name": "How soon it takes effect",
+      "why": "Every month at the current wait keeps removing customers"
     }
   ],
   "matrix": {
     "hire": {
       "load": "210 tickets each, below the 300 that gave 3-hour responses; back at 300 only by about August 2027",
       "cost": "3,400 a month, about the 3,500 a month of revenue that slow support removes every six months",
-      "certainty": "Medium to high: rests on the load-to-wait link seen in six months of our data, and the new agent is slower until 1 March"
+      "certainty": "Medium to high: rests on the load-to-wait link seen in six months of our data, and the new agent is slower until 1 March",
+      "time": "About 3 months: the job is posted 5 December and the new agent handles tickets alone by 1 March; the wait stays near 11 hours until then"
     },
     "parttime": {
       "load": "280 per full-time equivalent at today's 420 tickets, but back at 300 by January as tickets grow",
       "cost": "1,800 a month, and the loss returns once the load passes 300 again",
-      "certainty": "Medium: same load-to-wait link, with almost no room for growth"
+      "certainty": "Medium: same load-to-wait link, with almost no room for growth",
+      "time": "About 3 months on the same hiring plan, assumed; by 1 March the load is already back above 300"
     },
     "chatbot": {
       "load": "336 tickets for one agent even at the vendor's full 20 percent; June (320 tickets, 4 hours) and July (340 tickets, 5 hours) put the wait at about 5 hours at that load, above the 4-hour target",
       "cost": "900 a month, but with the wait above target most of the loss likely continues",
-      "certainty": "Low: rests on the same load-to-wait link plus the vendor's untested 20 percent"
+      "certainty": "Low: rests on the same load-to-wait link plus the vendor's untested 20 percent",
+      "time": "About 4 weeks from order by the vendor's quote, but only down to about a 5-hour wait"
     },
     "nothing": {
       "load": "420 tickets for one agent and rising about 20 a month",
       "cost": "No new cost, and the loss continues",
-      "certainty": "High that the wait stays at 11 hours or grows"
+      "certainty": "High that the wait stays at 11 hours or grows",
+      "time": "Never: nothing changes"
     }
   },
   "groups": [
@@ -215,7 +224,7 @@
     {
       "title": "The chatbot leaves a 5-hour wait even at its full 20 percent, and a part-time agent's margin is gone by January",
       "proves": "Only a full second agent brings the load down and keeps it down",
-      "evidence": "table: the options on load, cost and certainty",
+      "evidence": "table: the options on load, cost, certainty and time to effect",
       "source": "helpdesk export, 28 November; finance estimate, 20 November; chatbot vendor quote, 14 November"
     },
     {
@@ -226,7 +235,7 @@
     }
   ],
   "risks": [
-    "Responses stay slow during the 6 weeks of training, until 1 March",
+    "Responses stay slow for about three months, from today until 1 March: hiring runs to the 18 January start, then 6 weeks of training; no stopgap is proposed for December to February, because the chatbot is quoted only on a 12-month contract",
     "If tickets keep growing by about 20 a month, two agents reach 300 each by about August 2027 and the question returns"
   ],
   "if_not": "One agent keeps carrying 420 or more tickets a month, the 11-hour wait stays or grows, and slow support keeps removing about 3,500 a month of revenue every six months",
@@ -234,6 +243,20 @@
     "The vendor's 20 percent deflection has not been tested on our tickets",
     "The exit survey reason is self-reported, so some of the 7 customers may have left for other reasons too",
     "Whether ticket volume keeps growing at the same pace",
+    "Whether a part-time agent would be hired and trained on the same timeline as a full-time one; it is assumed, not planned",
     "Whether the load-to-wait link of the last six months holds at loads we have not seen, such as 210 tickets"
-  ]
+  ],
+  "stamp": {
+    "sha256": "e01a42eb914af7d502fd84c567d5ef73a1ff3ef55ea281675a413b11848edfbf",
+    "format": 2,
+    "engine": true,
+    "task": "slides",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:37"
+  }
 }

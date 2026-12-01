@@ -1,6 +1,6 @@
 {
   "task": "market-analysis",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "decision": {
@@ -20,7 +20,27 @@
       "source": "document"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "795391ddba412041f9c89bb15e2a6b6268b6d0b2821067426197da5336960f00",
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "The criterion is how much we risk before the supply question is answered",
+          "why": "The go is already conditional on the parts check coming back positive, so by the time any shop starts the supply question is answered and this criterion no longer separates two shops from five, which the table shows earn more gross profit a year.",
+          "fix": "Justify the two-shop start with a criterion that still applies after a positive parts check (for example unquoted licence and parts-stock costs, or untested demand capture), or state what result would justify all five shops at once."
+        },
+        {
+          "rule": "criterion",
+          "quote": "on the condition that the parts check below comes back positive",
+          "why": "The owner is asked to approve a conditional go, but no line says what counts as positive (which makers, what licence cost, what recalculated payback) or what result turns the go into a no-go.",
+          "fix": "State the threshold for the condition, for example parts and software available from at least two of the three main motor systems and recalculated two-shop payback under a stated number of years."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

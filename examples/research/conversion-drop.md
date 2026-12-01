@@ -6,7 +6,7 @@
 
 **Answer:** Conversion fell because far fewer trials imported their own data (52 to 28 percent), and for new trials the 2 May importer release costs about 5 points against 3 for the shorter trial, so fix the importer first. Over the quarter as a whole the two cost about the same, 3.4 and 2.9 points.
 
-**I need:** a decision to put the importer fix first, ahead of any change to trial length or the card requirement.
+**I need:** your pick now of the importer fix to go first, ahead of any change to trial length or the card requirement. The pick holds unless engineering's estimate, asked for this week, puts delivery after 30 September; only then does restoring the 30-day trial go first instead.
 
 Sources: billing export (3 July), support ticket log (30 June), eight customer interview notes (8 to 24 June), release log, pricing-page history (1 July). Each part below follows a trial from start to purchase.
 
@@ -77,7 +77,7 @@ Takeaway: the importer fix leads on every criterion.
 ## Risks and the cost of waiting
 
 - Fixing the importer alone may lift import completion only to the early-April level of about 41 percent. That gives conversion of about 14 percent, not 18, while the trial stays at 14 days.
-- The effort and delivery date of the importer fix are not in these sources. Engineering needs to give them before the order is final; a trial-length change may be only a setting.
+- The effort and delivery date of the importer fix are not in these sources. They decide only the condition in the ask: the importer leads on points won back whatever its effort, but a fix that cannot ship by 30 September wins nothing back for this quarter's trials, while a trial-length change may be only a setting.
 - If nothing is done, conversion for trials started from May stays near 9 percent: at 2,100 trials a quarter that is about 187 fewer paying customers each quarter than at 18 percent.
 
 ## Unverified / what would change the answer

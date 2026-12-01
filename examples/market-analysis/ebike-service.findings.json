@@ -1,5 +1,14 @@
 [
-  {"rule": "missing", "quote": "One trained technician and one tool set cost about 7,800 per shop.", "why": "The supply section says repair needs maker software licences and replacement parts, but the 7,800 set-up cost and the payback table leave out licence fees, which may recur, and any parts stock, so both payback figures are too low.", "fix": "Add an estimated line for diagnostic software licences and an opening parts stock to the set-up cost, or state that payback will be recalculated once the distributors quote, and add the licence cost to Not verified."},
-  {"rule": "criterion", "quote": "the two central shops are where the set-up cost is covered fastest", "why": "Choosing two shops over five rests on the fastest payback alone, but the document gives no reason why payback speed beats total gross profit (about 23,800 a year against about 15,000), and it sets no payback limit that would show 1.6 years is too long or that 1.0 year is enough to count as justified.", "fix": "State the decision criterion and its reason, for example 'payback within 12 months because of cash limits', then judge both options against it and say whether the three other shops follow later."},
-  {"rule": "gap", "quote": "a walk-in shop with a wait under one week would win jobs without cutting price", "why": "The rival data shows only wait times, plus the price of one rival (the mobile mechanic); the dealer centres' prices are not shown, so 'without cutting price' and the 110 job value behind the revenue estimate depend on an unstated assumption that riders accept that price in exchange for a shorter wait.", "fix": "Add the dealer centres' prices for a battery or motor job from the same phone check, or mark 'without cutting price' as an assumption and show payback at a lower job value."}
+  {
+    "rule": "gap",
+    "quote": "The criterion is how much we risk before the supply question is answered",
+    "why": "The go is already conditional on the parts check coming back positive, so by the time any shop starts the supply question is answered and this criterion no longer separates two shops from five, which the table shows earn more gross profit a year.",
+    "fix": "Justify the two-shop start with a criterion that still applies after a positive parts check (for example unquoted licence and parts-stock costs, or untested demand capture), or state what result would justify all five shops at once."
+  },
+  {
+    "rule": "criterion",
+    "quote": "on the condition that the parts check below comes back positive",
+    "why": "The owner is asked to approve a conditional go, but no line says what counts as positive (which makers, what licence cost, what recalculated payback) or what result turns the go into a no-go.",
+    "fix": "State the threshold for the condition, for example parts and software available from at least two of the three main motor systems and recalculated two-shop payback under a stated number of years."
+  }
 ]

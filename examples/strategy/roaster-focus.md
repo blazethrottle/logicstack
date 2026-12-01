@@ -3,7 +3,7 @@
 > Example. The company and every figure are invented.
 
 **Question**: Which direction should we focus on next year to raise gross profit by 25 percent within 12 months without new outside funding?
-**Recommendation**: Lead with subscriptions and grow wholesale only through our existing cafes: it is the only direction that can reach the target within our cash and roasting capacity, if three assumptions hold. The assumptions: churn falls to 2.5 percent, new subscribers reach 150 a month, and existing cafes add $25k a month. The margin of safety is $1.9k a month.
+**Recommendation**: Lead with subscriptions and grow wholesale only through our existing cafes: it is the only direction that can reach the target within our cash and roasting capacity, if three assumptions hold. The assumptions: churn falls to 2.5 percent, new subscribers reach 150 a month, and existing cafes add $25k a month. The margin of safety is $1.9k a month, with a 4 percent wholesale price rise held in reserve.
 **I need**: your decision by the December owner meeting, so the first moves can start in January.
 
 Goal as measured here: monthly gross profit in month 12 is 25 percent above this year's monthly average, from $80.6k to $100.8k (+$20.2k).
@@ -43,7 +43,7 @@ Three criteria. Cash needed and fit with roastery and team are hard limits: a di
 
 Gross profit figures include the $1.4k a month the shop is losing to the new competitors. Subscription figures assume 5 percent of subscribers skip or pause in a month and pay nothing that month.
 
-Takeaway: only the combined direction reaches the target; new cafes overrun the roastery, a second shop overruns the cash, and price rises alone fall short.
+Takeaway: only the combined direction reaches the target; new cafes overrun the roastery, a second shop overruns the cash, and price rises fall short alone but serve as its buffer.
 
 | Direction | Gross profit added by month 12 | Cash needed | Fit with roastery and team |
 |---|---|---|---|
@@ -56,16 +56,23 @@ Takeaway: only the combined direction reaches the target; new cafes overrun the 
 
 The existing-cafe figure: bags for 30 of the 35 cafes without them at $600 a month ($18k), and a second blend for 14 of the 22 single-blend cafes at $500 ($7k), at the 28 percent wholesale margin.
 
+Price rises on top of the combined direction, judged one by one (judgment, from the figures above):
+- **Wholesale, 4 percent:** keep in reserve. On month-12 wholesale revenue of about $135k it adds about $5.4k a month if no cafe leaves, enough to cover any one failed assumption (see the risk below). Applied from January, it would land on the same cafes we ask to add bags and a second blend, which puts the $25k at risk, so it waits for the April review.
+- **Subscriptions, $2:** leave out. The plan needs churn to fall from 4 to 2.5 percent, and a price rise pushes churn the other way.
+- **Shop, 3 percent:** leave out. Shop sales are already down 4 percent since the second competitor opened.
+
 ## What we will do and what we will not
 
 We will:
 - Cut subscription churn from 4 to 2.5 percent with skip, pause and roast choice, and lift new subscribers from 45 to 150 a month.
 - Sell bags and a second blend to the existing cafes named above, about $25k a month.
+- Keep a 4 percent wholesale price rise ready, to apply from May only if the April review shows one assumption failing.
 
 We will not:
 - Open a second shop in the next 12 months.
 - Chase new cafe accounts or cut wholesale prices to win volume.
 - Price-match the two new shops.
+- Raise subscription or shop prices in the next 12 months.
 
 ## First moves
 
@@ -74,6 +81,6 @@ We will not:
 3. Online lead launches skip, pause and roast choice by 28 February.
 4. Wholesale manager offers bags and the second blend to the target cafes by 31 March.
 
-**Risk**: the plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. At about 92 percent the roastery also has little room for a large unplanned wholesale order.
+**Risk**: the plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. If one of these fails, the 4 percent wholesale rise from May brings the total back to about $24.3k, $20.6k and $23.5k, each above the target, if no cafe leaves; if two fail, it does not. At about 92 percent the roastery also has little room for a large unplanned wholesale order.
 **If we do nothing**: monthly gross profit drifts from $80.6k to about $79k as shop sales slip, about $22k a month short of the target.
 **Unverified**: the measure above is my reading of "within 12 months", please confirm it; the 60 percent shop margin comes from unaudited management accounts; the effect of skip, pause and roast choice on churn is untested; the $35 acquisition cost comes from a six-week test at small spend, and the cafe pilot covered only 6 cafes.

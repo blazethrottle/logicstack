@@ -1,6 +1,6 @@
 {
   "task": "decision",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "decider": {
@@ -20,7 +20,14 @@
       "source": "document"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "e5f98ed1d3e05e8b8ba21df8eb17edf131bfc2e25177708f455cc8ce66ba72b1",
+      "findings": [],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

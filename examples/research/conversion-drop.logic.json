@@ -98,11 +98,26 @@
   ],
   "risks": [
     "Fixing the importer alone may lift import completion only to the early-April level of about 41 percent, which gives conversion of about 14 percent, not 18, while the trial stays at 14 days.",
-    "The effort and delivery date of the importer fix are not in these sources; engineering would need to give them before the order is final."
+    "The effort and delivery date of the importer fix are not in these sources; they decide only the condition on the pick: if engineering puts delivery after 30 September, the fix wins nothing back for this quarter's trials and restoring the 30-day trial, which may be only a setting, goes first instead."
   ],
   "if_not": "Conversion for trials started from May stays near 9 percent: at 2,100 trials a quarter that is about 187 fewer paying customers each quarter than at 18 percent.",
   "unverified": [
     "Whether the card requirement changed the mix of visitors who start a trial (web analytics sign-up funnel, owned by marketing).",
     "Eight interviews show reasons, not sizes."
-  ]
+  ],
+  "stamp": {
+    "sha256": "1f6d30296aa03e78d82c62b16439d5619bcb3f929812d8e7eb2ddb49cc2294e8",
+    "format": 2,
+    "engine": true,
+    "task": "research",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [
+      "depth"
+    ],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:35"
+  }
 }

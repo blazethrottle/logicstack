@@ -4,9 +4,9 @@
 
 **Question.** Does the local market for e-bike servicing justify adding e-bike servicing at our shops next year?
 
-**Answer: yes.** Demand we already see is large and unserved, so we should add e-bike servicing next year, starting at the two central shops that turn away most of the jobs, once we confirm we can buy motor parts and software.
+**Answer: yes.** Demand is large and unserved, so add e-bike servicing next year at the two central shops that turn away most jobs, once we confirm parts and software can be bought with payback under two years.
 
-**What I need from you:** a decision to go ahead at the two central shops, on the condition that the parts check below comes back positive.
+**What I need from you:** a decision to go ahead at the two central shops if the parts check below passes the test set in the supply box, and to drop e-bike servicing for next year if it fails.
 
 How this was built: the market is split into four boxes (riders, rival servicers, our own position, parts and software supply). Three boxes are filled from our records and phone checks. The fourth could not be filled and is marked as such. Amounts are in our local currency.
 
@@ -50,12 +50,13 @@ Takeaway: starting at two shops pays back in about a year; all five shops take a
 
 These are estimates. The 110 average job comes from the mobile mechanic's published rates, and the 60 percent margin is our usual repair margin, not measured on e-bike work. Both columns assume we win every job we now turn away and nothing more. If riders only pay 90 a job, two-shop payback stretches to about 1.3 years. The set-up cost leaves out maker software licences, which may recur yearly, and an opening stock of parts: neither has been quoted (see the supply box), so payback will be recalculated once distributors quote.
 
-Judgment: start with the two central shops. The criterion is how much we risk before the supply question is answered: the smaller first step costs 15,600 instead of 39,000 and still serves 19 of the 30 turned-away jobs. All five shops would earn more gross profit a year (about 23,800 against 15,000), so the other three should follow once parts access and the first months of two-shop results are known.
+Judgment: start with the two central shops. The criterion is how much we put at stake on figures that a positive parts check still leaves unmeasured: the price riders pay, the share of turned-away jobs we win back and our margin on e-bike work are estimates until the first shops have run for some months. The smaller first step costs 15,600 instead of 39,000 and still serves 19 of the 30 turned-away jobs. All five shops would earn more gross profit a year (about 23,800 against 15,000), so the other three should follow once parts access and the first months of two-shop results are known.
 
 ## Parts and software supply: not found
 
 - **Not found:** whether the motor makers whose systems we see most will sell parts and diagnostic software licences to an independent shop. No supplier has been asked yet.
 - **How to find it:** ask the regional distributors of the three most common motor systems in our repair log. About one week of calls.
+- **What counts as a pass:** distributors for at least two of the three motor systems will sell us parts and diagnostic software, and two-shop payback, recalculated with their licence and parts-stock quotes, stays under two years. If either part fails, the answer becomes no-go for next year.
 
 Judgment: without parts and software access we could diagnose faults but not repair many of them, which would cut the value of each job. A diagnostic tool set reads faults; repair needs replacement parts and maker software. This is why the recommendation is conditional on this check.
 

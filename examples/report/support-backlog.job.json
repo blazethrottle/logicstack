@@ -1,6 +1,6 @@
 {
   "task": "report",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "reader": {
@@ -20,7 +20,21 @@
       "source": "assumed"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "cae1d977d0c63e025e8fd4969020bbcd90a252a269104508b8c5bb480730d259",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "the backlog holds roughly at today's level through January as long as all five permanent agents are working",
+          "why": "The decision on keeping a temporary agent turns on how many permanent agent-weeks are lost in December and January, yet planned holiday leave for that period, which is known in advance, is not counted.",
+          "fix": "Add the permanent team's booked leave for December and January and show the resulting backlog with no, one and two temporary agents."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {

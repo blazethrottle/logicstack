@@ -14,7 +14,7 @@
   "expected_response": "feedback",
   "form": "parallel",
   "conclusion": {
-    "text": "The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but without temporary help the permanent team has no margin at a January-level peak."
+    "text": "The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but with booked holiday leave the permanent team alone would let it grow to about 1,020 by the end of January."
   },
   "groups": [
     {
@@ -90,6 +90,16 @@
           "source": "Helpdesk ticket export, December 2025 and January 2026"
         },
         {
+          "text": "The permanent agents have booked 5 agent-weeks of holiday leave in the 3 weeks from 15 December to 4 January and 2 agent-weeks in the 4 weeks from 5 January to 1 February.",
+          "kind": "fact",
+          "source": "Team leave calendar, 28 November"
+        },
+        {
+          "text": "With booked leave counted, the backlog at the end of January would be about 1,020 with no temporary agent, about 460 with one, and at or below today's 310 with two.",
+          "kind": "judgment",
+          "criterion": "Lost closures of 110 per agent-week on leave minus weekly spare capacity from the capacity table, over 3 December weeks and 4 January weeks"
+        },
+        {
           "text": "Both temporary contracts end on 12 December; keeping one agent costs about $3,600 a month, keeping both about $7,200.",
           "kind": "fact",
           "source": "Staffing agency contract and November invoice"
@@ -111,13 +121,29 @@
     "If the carrier's median reply time rises from 11 days to over 14 days in the holiday peak, the 230 carrier claims will not fall, whatever our staffing.",
     "The 80 closures a week per temporary agent is the average over weeks 2 to 6; a new temporary agent would close fewer at first, as the current two closed about 50 each in week 2."
   ],
-  "if_not": "Both temporary agents leave on 12 December; the backlog holds roughly at today's level through January while all five permanent agents work, and every lost agent-week adds about 110 tickets that January's volume leaves no room to clear.",
+  "if_not": "Both temporary agents leave on 12 December; the 7 agent-weeks of booked leave grow the backlog from 310 to about 1,020 by the end of January, close to the 1,240 the project started from, and sick leave or a resignation adds about 110 tickets per lost agent-week on top.",
   "unverified": [
     "Whether December and January volume will match last year; this year's sales calendar has not been checked against last year's.",
     "Whether the FAQ cuts returns-policy questions by the same share in the post-holiday returns season as it did in weeks 3 to 6.",
-    "Whether the temporary agents' closed tickets stayed closed; reopen rates were not checked."
+    "Whether the temporary agents' closed tickets stayed closed; reopen rates were not checked.",
+    "Whether booked leave stays as booked; the 28 November leave calendar does not include sick leave, and agents can still add or move holidays."
   ],
   "shared_context": [
     "An open ticket is any ticket not yet closed, including tickets waiting on a customer or the carrier."
-  ]
+  ],
+  "stamp": {
+    "sha256": "c0716c69c519413fdf86c54d7adc04250897bd1ca7ee1ed45cd2639765570383",
+    "format": 2,
+    "engine": true,
+    "task": "report",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [
+      "sources"
+    ],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:33"
+  }
 }

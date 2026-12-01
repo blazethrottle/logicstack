@@ -1,28 +1,8 @@
 [
   {
-    "rule": "gap",
-    "quote": "The two backlog-change rows are a judgment: weekly incoming minus weekly closing, using last January as the peak and 80 closures a week per temporary agent.",
-    "why": "Last January's 690 a week came before the returns-policy FAQ, which the document says permanently cut incoming by about 120 a week. Using 690 as the coming peak only works if the FAQ will not reduce January volume, and that premise is never stated. If the FAQ holds, the January figure is about 570, so the gap without a temporary agent is about 10 a week, not 130. That undercuts the conclusion's 'cannot keep up' and the 520-ticket do-nothing figure.",
-    "fix": "Recompute the January peak with the FAQ effect taken off, or state why returns-policy questions in January would come back to pre-FAQ levels, then update the conclusion and 'If nothing is done' to match."
-  },
-  {
     "rule": "missing",
-    "quote": "your view on whether to keep one of the two temporary agents after their contracts end on 12 December.",
-    "why": "Keeping both agents is never evaluated. By the document's own arithmetic it is the only staffing level that keeps up at the stated January peak: 690 incoming against 720 closed. Keeping one still lets the backlog grow by about 50 a week.",
-    "fix": "Add a 'two temporary agents' row to the capacity table with its cost, so the reader can weigh zero, one and two agents.",
-    "resolved": "Fixed by addition, quoted line kept: the capacity table now has a 'two temporary agents' row and the cost line gives about $7,200 a month for both. The ask stays on one agent because that is the lead's question."
-  },
-  {
-    "rule": "missing",
-    "quote": "over 14 days in the holiday peak",
-    "why": "The document says a holiday peak exists, but the capacity analysis covers only today's volume and January. December volume, from the 12 December contract end through the holidays, is never shown, even though that is the first period without the temporary agents.",
-    "fix": "Add last December's weekly incoming to the capacity table and show the backlog change for 12 December to 31 December with zero and one temporary agent.",
-    "resolved": "Fixed by addition, quoted line kept: the capacity table now has a December estimate column (about 540 incoming, spare capacity about 20 with no temporary agent), covering the period after 12 December."
-  },
-  {
-    "rule": "missing",
-    "quote": "the backlog grows by about 130 tickets a week, roughly 520 more after four weeks.",
-    "why": "The do-nothing case is stated only in ticket counts. The reader is asked to weigh it against about $3,600 a month but gets no effect on response time or customers, which are the measures the project was judged on.",
-    "fix": "Translate the projected backlog growth into an expected median first-response time, and say what level counts as unacceptable."
+    "quote": "the backlog holds roughly at today's level through January as long as all five permanent agents are working",
+    "why": "The decision on keeping a temporary agent turns on how many permanent agent-weeks are lost in December and January, yet planned holiday leave for that period, which is known in advance, is not counted.",
+    "fix": "Add the permanent team's booked leave for December and January and show the resulting backlog with no, one and two temporary agents."
   }
 ]

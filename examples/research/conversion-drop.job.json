@@ -1,6 +1,6 @@
 {
   "task": "research",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": true,
   "inputs": {
     "question": {
@@ -20,7 +20,21 @@
       "source": "assumed"
     }
   },
-  "reviews": [],
+  "reviews": [
+    {
+      "round": 1,
+      "target": "65c165840dc54203d91d6860b838ef3aa9d01e1ef7048a61b672f2e543b7a2c2",
+      "findings": [
+        {
+          "rule": "purpose",
+          "quote": "Engineering needs to give them before the order is final",
+          "why": "The document asks the head of product to put the importer fix first now, but by its own words the order is not final until engineering gives the effort and date, so acting on the ask does not reach the stated end state of one fix picked to go first (state).",
+          "fix": "Get engineering's effort and delivery date for the importer fix (and the trial-length setting) before asking for the decision, or ask for a decision that is explicitly conditional on that estimate with the condition stated."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
   "purpose": {
     "proposal": null,
     "confirmed": {
