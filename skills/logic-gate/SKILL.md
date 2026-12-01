@@ -22,7 +22,7 @@ Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forwar
 | review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | at least one review, no open finding, at most two rounds |
 | stamped | report the stamp line | any edit voids the stamp; `ENGINE check <doc>` reopens the job |
 
-`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job: the files stay and the hooks stop asking for a stamp.
+`ENGINE next <doc>` prints what the current stage needs, with a skeleton template shaped for the task. `ENGINE status` lists the jobs under a folder. `ENGINE log` counts what they did. `ENGINE drop <doc>` abandons a job and removes its stamp: the files stay, the hooks stop asking for a stamp, and writing the document again inside a deliverables folder needs a new job.
 
 ## The files beside the document
 
@@ -80,4 +80,4 @@ An exception goes on the offending line with its reason: `<!-- lt-allow: D4 quot
 
 ## Without hooks
 
-In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the document rules after every write, and block the end of the turn while a job has no stamp (a job that waits for the person's answers, or was dropped, does not block). A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.
+In Claude Code the plugin's hooks tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job or whose job was dropped, run the document rules after every write, and block the end of the turn once while a job, a skeleton or a markdown file in a deliverables folder has no engine stamp (a job that waits for the person's answers before its document has text, or was dropped, does not block). A project names its deliverables folders in `.logicstack.json`: `{"deliverables": ["reports"]}`. The write hooks see only Write, Edit and MultiEdit: write the deliverable as the local file with those tools, and send a connector or an artifact only text the engine has stamped. In a harness without hooks nothing runs by itself: the engine still refuses out-of-order steps, and you run `ENGINE verify <doc>` as the last step and paste its output into your reply.

@@ -13,7 +13,7 @@ Agents write fluent documents that bury the answer, recommend without criteria, 
 - The document is checked against the skeleton: conclusion first, one heading per group, numbers on every claimed change, no vague conditions, no work log.
 - An **independent agent** that did not write the document tries to break its reasoning. A finding survives only if it quotes the document exactly.
 - A **stamp** records that all of this passed for exactly this text, and whether the review read the final text. Edit the text and the stamp is void.
-- In Claude Code, **hooks** tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job has no stamp.
+- In Claude Code, **hooks** tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job, or a file in a deliverables folder, has no stamp.
 
 ## Install
 
@@ -28,7 +28,7 @@ Or try it without installing: `claude --plugin-dir /path/to/logicstack`.
 
 Cursor and other harnesses: copy or link `skills/` and `agents/` into the folder your harness reads, and see [docs/harness.md](docs/harness.md). There are no hooks outside Claude Code. The engine still refuses out-of-order steps there, because the order lives in the engine and not in a hook.
 
-Requires Python 3.9 or later on the PATH as `python`. No packages.
+Requires Python 3.9 or later on the PATH as `python3`, `python` or `py -3`. No packages. On Windows the Claude Code hooks run under Git Bash, so install Git for Windows.
 
 ## Use
 
@@ -68,7 +68,7 @@ python tools/logicstack.py log .                               # how many jobs s
 
 The rules are listed in [RULES.md](RULES.md), which is generated from the code. The process is in [docs/PROCESS.md](docs/PROCESS.md). One worked example per task is in [examples/](examples/).
 
-To make the hooks guard a folder, name it in `.logicstack.json` at the root of your project: `{"deliverables": ["reports"]}`.
+To make the hooks guard a folder, name it in `.logicstack.json` at the root of your project: `{"deliverables": ["reports"]}`. Every markdown file in that folder then needs an engine stamp before the agent can end its turn without being stopped once.
 
 ## What is enforced, and what is not
 
@@ -86,6 +86,7 @@ Takeaway: the higher the row, the harder it is to skip.
 Known limits:
 
 - Whether the agent opens a job at all still rests on text: the session-start note and the skill descriptions. A document written outside a deliverables folder with no job is not seen by anything.
+- The write hooks see only `Write`, `Edit` and `MultiEdit`. A file written by a shell command or a connector is caught only at the end of the turn, and only inside a deliverables folder. A copy sent to a connector is not covered by the stamp.
 - The engine records that the skeleton passed before the document was registered. It cannot see prose drafted somewhere else first.
 - Overlap and leaps of logic need understanding, so they rest on the review agent. That layer is probabilistic, and its independence is not checked by code.
 - A review of a text that keeps changing does not converge. The engine takes at most two review rounds and records `reviewed: before-edit` when the text changed after the last one.

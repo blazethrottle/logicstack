@@ -12,7 +12,7 @@ Takeaway: the engine holds the order everywhere; only Claude Code also has hooks
 
 ## Paths
 
-Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tools/`. From any `SKILL.md` it is two levels up. The engine is `python <plugin>/tools/logicstack.py`; the rules it runs live in `tools/lt_check.py`. On systems where Python 3 is `python3`, use that.
+Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tools/`. From any `SKILL.md` it is two levels up. The engine is `python <plugin>/tools/logicstack.py`; the rules it runs live in `tools/lt_check.py`. On systems where Python 3 is `python3`, use that. The commands the engine and the hooks print name the interpreter that ran them, so they run as printed.
 
 ## The review agent without subagents
 
@@ -20,14 +20,16 @@ If the harness cannot spawn a subagent, open a fresh session that has not seen t
 
 ## Claude Code hooks
 
-`hooks/hooks.json` registers five hooks.
+`hooks/hooks.json` registers five hooks. Each runs `sh hooks/run.sh <mode>`, which starts `hooks/gate.py` with the first of `python3`, `python` and `py -3` that runs Python 3.9 or later. Claude Code runs hook commands with `sh` on macOS and Linux and with Git Bash on Windows. On Windows without Git for Windows, Claude Code runs hooks in PowerShell, where `sh` is usually missing: the hooks then fail, and Claude Code blocks a write when its `PreToolUse` hook fails that way. Install Git for Windows. When no Python is found, the session-start hook tells the person and the other hooks report an error without blocking.
 
-- `SessionStart`: adds a short note to the session: deliverables go through the engine, with the command to open a job and the list of tasks.
-- `PreToolUse` on `Write|Edit|MultiEdit`: when the target is a markdown file inside a deliverables folder, it denies the write unless a job exists for the file and its skeleton has passed. Deliverables folders are named in `.logicstack.json` at the project root: `{"deliverables": ["reports"]}`. In a project without that file this hook denies nothing.
-- `PostToolUse` on `Write|Edit|MultiEdit`: when the written file is `<name>.md` or `<name>.logic.json` and both files exist, it runs `lt_check doc`. Failures are returned to the agent with exit code 2.
-- `PostToolUse` on `AskUserQuestion`: when a question's header is the id of an open intake input of exactly one job, it records the person's answer with the source `user`.
-- `Stop`: looks under the working directory for jobs that are not stamped and for `*.logic.json` files whose document has no valid stamp. If it finds any, it blocks the stop once with exit code 2. On the next stop it prints the failure and exits 0.
+- `SessionStart`: adds a short note to the session: deliverables go through the engine, with the command to open a job and the list of tasks, and what the hooks cannot see (below).
+- `PreToolUse` on `Write|Edit|MultiEdit`: when the target is a markdown file (`.md` in any case) inside a deliverables folder, it denies the write unless a job exists for the file, the job was not dropped, and its skeleton has passed. A dropped job does not reopen the gate: writing that document again needs a new job. Deliverables folders are named in `.logicstack.json`: `{"deliverables": ["reports"]}`. Every `.logicstack.json` in a folder above the file counts, and links and junctions are resolved first. A config that cannot be read (not UTF-8, a byte order mark, not an object, `deliverables` not a list of folder names) refuses markdown writes below it with exit code 2 and a message that names the file and the fault. In a project without a config this hook denies nothing.
+- `PostToolUse` on `Write|Edit|MultiEdit`: when the written file is `<name>.md` or `<name>.logic.json` and both files exist, it runs `lt_check doc`. Failures, and files the checker cannot read, are returned to the agent with exit code 2.
+- `PostToolUse` on `AskUserQuestion`: when a question's header is the id of an input that exactly one open job still waits for (no value, or only an assumed one), it records the person's answer with the source `user` and names the document. When several jobs wait for it, it records nothing and says which documents they are.
+- `Stop`: looks through the project that holds the working directory (the repository, else the folder with `.logicstack.json`), so a `cd` into a subfolder hides nothing. A document is reported when its job is not stamped, when a skeleton sits beside it without a valid engine stamp, or when it is a markdown file in a deliverables folder without one, whatever wrote it. A job that waits in intake while its document has no text, or was dropped, is not reported. A `*.job.json` that is not an object holding a task and a stage belongs to another tool and is skipped. If anything is reported, the hook blocks the stop once with exit code 2. On the next stop it shows the list to the person as a message and exits 0. While a subagent runs in the background (the reviewer, often), the session is paused and nothing blocks.
 
-Folders named `.git`, `node_modules`, `.venv`, `venv`, `dist` and `build` are skipped. A draft you want to keep unstamped should not sit beside a `.logic.json` or a `.job.json`, or should live in one of those folders.
+Only `Write`, `Edit` and `MultiEdit` reach the write hooks. A file written by a shell command, a connector (a docs or drive tool) or an artifact skips them, and the `Stop` hook catches it only as a markdown file inside a deliverables folder, or beside a job or a skeleton. A copy sent to a connector is not covered by the stamp: send only text the engine has stamped.
+
+Folders named `.git`, `node_modules`, `.venv`, `venv`, `dist` and `build` are skipped. A draft you want to keep unstamped should not sit beside a `.logic.json` or a `.job.json` or inside a deliverables folder, or should live in one of those folders.
 
 The engine itself needs no hook. In any harness, `logicstack.py` refuses a command that the job's stage does not accept.

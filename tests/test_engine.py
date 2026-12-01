@@ -516,8 +516,17 @@ def printed_commands_survive_a_space(c: Case) -> None:
     d = c.new() / "my docs" / "plan.md"
     line = next((l for l in call("start", "decision", d)[1].splitlines() if l.startswith("Then: ")), "Then: ")[len("Then: "):]
     argv = shlex.split(line)
-    c.expect(len(argv) == 4 and argv[:1] == ["python"] and Path(argv[1]).name == "logicstack.py" and argv[2] == "check"
+    c.expect(len(argv) == 4 and runs_this_python(argv[0]) and Path(argv[1]).name == "logicstack.py" and argv[2] == "check"
              and Path(argv[3]) == d and call(*argv[2:])[0] == 1, f"the printed next command does not survive a space in the path: {argv}")
+
+
+def runs_this_python(word: str) -> bool:
+    """A printed command names the interpreter that runs the engine: a fixed 'python' is missing where only python3 exists."""
+    found = shutil.which(word) or word
+    try:
+        return os.path.samefile(found, sys.executable)
+    except OSError:
+        return False
 
 
 def old_stamps_migrate_once(c: Case) -> None:

@@ -24,9 +24,11 @@ Standard library only. The rules themselves live in lt_check.py.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import shlex
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -54,14 +56,29 @@ def sh(path) -> str:
     return shlex.quote(str(path).replace("\\", "/"))
 
 
-ME = "python " + sh(Path(__file__).resolve())
+def interpreter() -> str:
+    """The Python that runs this file, as a command word: its short name when PATH finds the same program under it,
+    else its full path. A fixed name fails where only python3 exists (macOS) or only python (Windows)."""
+    for name in ("python3", "python"):
+        found = shutil.which(name)
+        try:
+            if found and os.path.samefile(found, sys.executable):
+                return name
+        except OSError:
+            continue
+    return sh(sys.executable)
+
+
+ME = interpreter() + " " + sh(Path(__file__).resolve())
 
 
 class Refused(Exception):
     """The stage or a gate said no. The message tells the agent what to do next."""
 
 
+@functools.lru_cache(maxsize=None)
 def specs() -> dict[str, dict]:
+    # Read once per process: the Stop hook checks every job of a project in one process, and each check asks for them.
     out = {}
     for f in sorted((ROOT / "specs").glob("*/spec.json")):
         spec = json.loads(f.read_text(encoding="utf-8"))
@@ -470,8 +487,11 @@ def refuse_unless(job: dict, cmd: str, doc: Path) -> None:
 
 def stamp_problem(doc: Path) -> tuple[str, str]:
     """The kind of stamp the document carries (lt_check.stamp_kind), and what to do when it is not a valid engine stamp."""
-    sk_path = paths(doc)[1]
+    job_path, sk_path, _ = paths(doc)
     if not sk_path.is_file():
+        if not job_path.is_file():
+            return "none", (f"No job and no stamp. Bring it under the engine: {ME} start <task> {sh(doc)}"
+                            + (" --adopt" if has_text(doc) else "") + f"  (tasks: {', '.join(specs())})")
         return "none", f"No skeleton file: {sk_path.name}, so there is no stamp. Continue the job: {ME} next {sh(doc)}"
     kind = lt.stamp_kind(doc, lt.load_skeleton(sk_path))
     return kind, {
@@ -650,15 +670,21 @@ def cmd_drop(a) -> int:
     return 0
 
 
-def cmd_verify(a) -> int:
-    doc = Path(a.doc)
+def unverified(doc: Path) -> str:
+    """Why the document is not done, or "" when an engine stamp matches it and its job, if any, is stamped.
+    verify and the Stop hook both ask this, so the two cannot disagree."""
     kind, why = stamp_problem(doc)
     job_path = paths(doc)[0]
     if kind == "engine" and job_path.is_file():
         stage = read_job(job_path)["stage"]
         if stage != "stamped":
-            kind, why = stage, f"The stamp matches, but the job for {doc.name} is in stage {stage}, not stamped. See: {ME} next {sh(doc)}"
-    if kind != "engine":
+            return f"The stamp matches, but the job for {doc.name} is in stage {stage}, not stamped. See: {ME} next {sh(doc)}"
+    return "" if kind == "engine" else why
+
+
+def cmd_verify(a) -> int:
+    why = unverified(Path(a.doc))
+    if why:
         return lt.report([("G1", why)])
     print("PASS (stamped)")
     return 0

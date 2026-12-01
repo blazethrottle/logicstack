@@ -3,6 +3,10 @@
 
 Run: python tests/test_hooks.py
 """
+from __future__ import annotations
+
+import contextlib
+import io
 import json
 import os
 import shlex
@@ -16,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GATE = [sys.executable, str(ROOT / "hooks" / "gate.py")]
 ENGINE = [sys.executable, str(ROOT / "tools" / "logicstack.py")]
 CHECK = [sys.executable, str(ROOT / "tools" / "lt_check.py")]
+OPTS = [{"label": "A", "description": "a"}, {"label": "B", "description": "b"}]
 
 
 def hook(mode: str, payload: dict, env: dict | None = None) -> tuple[int, str, str]:
@@ -25,17 +30,55 @@ def hook(mode: str, payload: dict, env: dict | None = None) -> tuple[int, str, s
     return r.returncode, r.stdout.decode("utf-8").strip(), r.stderr.decode("utf-8").strip()
 
 
+def engine(*args) -> int:
+    return subprocess.run(ENGINE + [str(a) for a in args], capture_output=True).returncode
+
+
 def denied(out: str) -> bool:
     return bool(out) and json.loads(out)["hookSpecificOutput"].get("permissionDecision") == "deny"
 
 
-def main() -> int:
-    bad = []
+def reason(out: str) -> str:
+    return json.loads(out)["hookSpecificOutput"].get("permissionDecisionReason", "") if out.startswith("{") else ""
 
-    def expect(cond, msg):
-        if not cond:
-            bad.append(msg)
 
+def write(t: Path, p: Path) -> dict:
+    return {"cwd": str(t), "tool_name": "Write", "tool_input": {"file_path": str(p), "content": "x"}}
+
+
+def project(t: Path, folders=("reports",)) -> Path:
+    """A repository whose .logicstack.json names deliverables folders."""
+    (t / ".git").mkdir(parents=True)
+    (t / ".logicstack.json").write_text(json.dumps({"deliverables": list(folders)}), encoding="utf-8")
+    for f in folders:
+        (t / f).mkdir(parents=True, exist_ok=True)
+    return t
+
+
+def job_of(doc: Path) -> dict:
+    return json.loads(doc.with_suffix(".job.json").read_text(encoding="utf-8"))
+
+
+def set_stage(doc: Path, stage: str) -> None:
+    job = job_of(doc)
+    job["stage"] = stage
+    doc.with_suffix(".job.json").write_text(json.dumps(job), encoding="utf-8")
+
+
+def stamped_copy(folder: Path, name: str) -> Path:
+    """A copy of a shipped example: the stamp covers the text, not the file name, so it stays valid."""
+    for f in (ROOT / "examples" / "decision").glob("billing-model.*"):
+        shutil.copy(f, folder / (name + f.name[len("billing-model"):]))
+    return folder / f"{name}.md"
+
+
+def card(t: Path, header: str, question: str, answer: str) -> tuple[int, str, str]:
+    qs = [{"header": header, "question": question, "options": OPTS, "multiSelect": False}]
+    return hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": qs},
+                                "tool_response": {"questions": qs, "answers": {question: answer}}})
+
+
+def main_flow(expect) -> None:
     code, out, _ = hook("session-start", {})
     ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
     expect(code == 0 and "start <task>" in ctx and "decision" in ctx, "session-start does not name the engine and the tasks")
@@ -45,32 +88,30 @@ def main() -> int:
         (t / ".logicstack.json").write_text(json.dumps({"deliverables": ["reports"]}), encoding="utf-8")
         (t / "reports").mkdir()
         doc = t / "reports" / "q3.md"
-        write = lambda p: {"cwd": str(t), "tool_name": "Write", "tool_input": {"file_path": str(p), "content": "x"}}
 
-        expect(denied(hook("pre-write", write(doc))[1]), "pre-write let a deliverable be written with no job")
-        expect(not hook("pre-write", write(t / "notes" / "scratch.md"))[1], "pre-write refused a file outside the deliverables folders")
-        expect(not hook("pre-write", write(t / "reports" / "data.csv"))[1], "pre-write refused a non-markdown file")
+        expect(denied(hook("pre-write", write(t, doc))[1]), "pre-write let a deliverable be written with no job")
+        expect(not hook("pre-write", write(t, t / "notes" / "scratch.md"))[1], "pre-write refused a file outside the deliverables folders")
+        expect(not hook("pre-write", write(t, t / "reports" / "data.csv"))[1], "pre-write refused a non-markdown file")
 
-        subprocess.run(ENGINE + ["start", "decision", str(doc)], capture_output=True)
-        expect(denied(hook("pre-write", write(doc))[1]), "pre-write let prose be written before the skeleton passed")
+        engine("start", "decision", doc)
+        expect(denied(hook("pre-write", write(t, doc))[1]), "pre-write let prose be written before the skeleton passed")
 
         # the person answers two cards. The payload has the shape Claude Code records for AskUserQuestion.
-        opts = [{"label": "A", "description": "a"}, {"label": "B", "description": "b"}]
-        questions = [{"header": "decider", "question": "Who decides?", "options": opts, "multiSelect": False},
-                     {"header": "deadline", "question": "By when?", "options": opts, "multiSelect": False}]
+        questions = [{"header": "decider", "question": "Who decides?", "options": OPTS, "multiSelect": False},
+                     {"header": "deadline", "question": "By when?", "options": OPTS, "multiSelect": False}]
         answers = {"Who decides?": "The head of sales", "By when?": "Friday"}
         code, out, _ = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": questions},
                                             "tool_response": {"questions": questions, "answers": answers}})
-        job = json.loads(doc.with_suffix(".job.json").read_text(encoding="utf-8"))
+        job = job_of(doc)
         expect(job["inputs"].get("decider") == {"value": "The head of sales", "source": "user"} and "deadline" in job["inputs"],
                f"card-answer did not record the person's answers: {job['inputs']}")
 
         # a Korean answer on a machine whose console is not UTF-8 (a real session lost the job file this way)
         legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
-        q = [{"header": "constraints", "question": "조건은 무엇인가요?", "options": opts, "multiSelect": False}]
+        q = [{"header": "constraints", "question": "조건은 무엇인가요?", "options": OPTS, "multiSelect": False}]
         hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
                              "tool_response": {"questions": q, "answers": {"조건은 무엇인가요?": "참석 10명 이하, 1박 2일"}}}, legacy)
-        job = json.loads(doc.with_suffix(".job.json").read_text(encoding="utf-8"))
+        job = job_of(doc)
         expect(job["inputs"].get("constraints") == {"value": "참석 10명 이하, 1박 2일", "source": "user"},
                f"card-answer did not record a Korean answer under a legacy console encoding: {job['inputs'].get('constraints')}")
 
@@ -81,10 +122,10 @@ def main() -> int:
         code, _, err = hook("stop", {"cwd": str(t)})
         expect(code == 2 and "reports/q3.md" in err, "stop let the turn end with an unstamped job")
         expect(hook("stop", {"cwd": str(t), "stop_hook_active": True})[0] == 0, "stop blocked twice")
-        subprocess.run(ENGINE + ["drop", str(doc)], capture_output=True)
+        engine("drop", doc)
         expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a dropped job")
         doc.with_suffix(".job.json").write_text(json.dumps(job), encoding="utf-8")
-        expect(not hook("pre-write", write(doc))[1], "pre-write refused the draft after the skeleton passed")
+        expect(not hook("pre-write", write(t, doc))[1], "pre-write refused the draft after the skeleton passed")
 
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -95,8 +136,7 @@ def main() -> int:
     # only an engine stamp counts as done at the end of a turn
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        for f in (ROOT / "examples" / "decision").glob("billing-model.*"):
-            shutil.copy(f, t / f.name)
+        stamped_copy(t, "billing-model")
         expect(hook("stop", {"cwd": str(t)})[0] == 0, "stop blocked a document with an engine stamp")
         sk = json.loads((ROOT / "tests" / "fixtures" / "newsletter.logic.json").read_text(encoding="utf-8"))
         sk.pop("stamp")
@@ -111,12 +151,273 @@ def main() -> int:
         t = Path(t)
         (t / ".logicstack.json").write_text(json.dumps({"deliverables": ["my reports"]}), encoding="utf-8")
         doc = t / "my reports" / "q3.md"
-        subprocess.run(ENGINE + ["start", "decision", str(doc)], capture_output=True)
-        _, out, _ = hook("pre-write", {"cwd": str(t), "tool_name": "Write", "tool_input": {"file_path": str(doc), "content": "x"}})
-        reason = json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"] if out else ""
-        argv = shlex.split(reason.split("Run: ", 1)[-1]) if "Run: " in reason else []
+        engine("start", "decision", doc)
+        why = reason(hook("pre-write", write(t, doc))[1])
+        argv = shlex.split(why.split("Run: ", 1)[-1]) if "Run: " in why else []
         expect(argv[-2:-1] == ["next"] and Path(argv[-1]) == doc, f"pre-write printed a command that breaks on a space: {argv}")
 
+
+def writes_outside_the_write_tools(expect) -> None:
+    """A shell command or a connector skips the write hooks, so the end of the turn checks every deliverables folder."""
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t))
+        (t / "reports" / "q3.md").write_text("# Q3 decision\nWe pick B.\n", encoding="utf-8")  # what `cat > reports/q3.md` leaves
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/q3.md" in err and "--adopt" in err,
+               f"stop let a deliverable written by a shell command end the turn with no job and no stamp: {code} {err[-300:]}")
+        (t / "reports" / "q3.md").unlink()
+        engine("start", "decision", t / "reports" / "q4.md")
+        dropped = t / "reports" / "q5.md"
+        engine("start", "decision", dropped)
+        engine("drop", dropped)
+        dropped.write_text("# an abandoned draft\n", encoding="utf-8")
+        stamped_copy(t / "reports", "billing-model")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 0, f"stop blocked a deliverable that is stamped, waits in intake with no text, or was dropped: {err[-300:]}")
+        (t / "reports" / "sub").mkdir()
+        (t / "reports" / "sub" / "Notes.MD").write_text("notes\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/sub/Notes.MD" in err, f"stop missed an unstamped markdown file deeper in a deliverables folder: {err[-300:]}")
+    _, out, _ = hook("session-start", {})
+    ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
+    expect("connector" in ctx and "deliverables folder" in ctx and "stamped" in ctx,
+           "session-start does not say that a write outside Write and Edit skips the write gate, and that only stamped text leaves")
+
+
+def hook_commands() -> dict[str, dict]:
+    """Each hook of hooks.json, keyed by the gate mode it runs."""
+    out = {}
+    for groups in json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"].values():
+        for group in groups:
+            for h in group["hooks"]:
+                out[h["command"].rsplit(" ", 1)[-1]] = h
+    return out
+
+
+def launcher_finds_python(expect) -> None:
+    """macOS has only python3, Windows often only python, and a name on PATH can be a stub that runs nothing.
+    Each case runs the command from hooks.json through sh, with only the listed programs on PATH."""
+    commands = hook_commands()
+    expect(set(commands) == {"session-start", "pre-write", "post-edit", "card-answer", "stop"},
+           f"hooks.json does not register the five hooks: {sorted(commands)}")
+    expect(all(not h["command"].startswith("python") for h in commands.values()),
+           "a hook command starts python by one fixed name, which is missing on some systems")
+    real_sh = shutil.which("sh")
+    if not real_sh:
+        print("note: launcher cases not run, because no sh is on PATH")
+        return
+    posix = lambda p: str(p).replace("\\", "/")
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        plugin = t / "my plugin"
+        for part in ("hooks", "tools", "specs", "agents"):
+            shutil.copytree(ROOT / part, plugin / part, ignore=shutil.ignore_patterns("__pycache__"))
+        proj = project(t / "proj")
+        payload = json.dumps(write(proj, proj / "reports" / "q3.md")).encode("utf-8")
+        run_py = f"exec '{posix(sys.executable)}' \"$@\""
+
+        def shell(command: str, folder: Path, data: bytes, root: str | None = str(plugin)) -> subprocess.CompletedProcess:
+            env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+            env["PATH"] = str(folder)
+            if root is not None:
+                env["CLAUDE_PLUGIN_ROOT"] = root
+            return subprocess.run([real_sh, "-c", command], input=data, capture_output=True, env=env)
+
+        cases = {"only python3": {"python3": run_py}, "only python": {"python": run_py},
+                 "a python3 that runs nothing, and python": {"python3": "exit 49", "python": run_py}, "no python": {}}
+        for n, (label, programs) in enumerate(cases.items()):
+            folder = t / f"bin{n}"
+            folder.mkdir()
+            for name, body in {"sh": f"exec '{posix(real_sh)}' \"$@\"", **programs}.items():
+                (folder / name).write_bytes(("#!/bin/sh\n" + body + "\n").encode("utf-8"))
+                (folder / name).chmod(0o755)
+            r = shell(commands["pre-write"]["command"], folder, payload)
+            out, err = r.stdout.decode("utf-8", "replace").strip(), r.stderr.decode("utf-8", "replace").strip()
+            if not programs:
+                expect(r.returncode not in (0, 2) and "Python" in err,
+                       f"with no Python the pre-write hook did not say so: exit {r.returncode} {err[-200:]}")
+                r = shell(commands["session-start"]["command"], folder, b"{}")
+                msg = json.loads(r.stdout or b"{}").get("systemMessage", "")
+                expect(r.returncode == 0 and "Python" in msg, f"with no Python the session start did not tell the user: {r.stdout[-200:]}")
+                continue
+            expect(r.returncode == 0 and denied(out), f"the pre-write hook did not run with {label} on PATH: exit {r.returncode} {err[-300:]}")
+            argv = shlex.split(reason(out).split("Open one before writing: ", 1)[-1]) if denied(out) else ["''"]
+            runs = shell(shlex.quote(argv[0]) + " -c 'import sys'", folder, b"").returncode == 0
+            expect(runs, f"with {label} on PATH, the printed command starts with {argv[0]!r}, which does not run there")
+        # Claude Code may put the plugin path into the command itself instead of the environment.
+        command = commands["pre-write"]["command"].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin))
+        r = shell(command, t / "bin1", payload, root=None)
+        expect(r.returncode == 0 and denied(r.stdout.decode("utf-8").strip()),
+               f"the pre-write hook did not run with the plugin path written into the command: {r.stderr.decode('utf-8', 'replace')[-300:]}")
+
+
+def adopt_and_drop_keep_the_write_gate(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t))
+        doc = t / "reports" / "q3.md"
+        expect(engine("start", "decision", doc, "--adopt") == 1, "start --adopt accepted a document that has no text")
+        expect(denied(hook("pre-write", write(t, doc))[1]), "pre-write let a deliverable be written after start --adopt on a missing document")
+        engine("start", "decision", doc)
+        doc.write_text("# Q3 decision\nWe pick B.\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/q3.md" in err, "stop let the turn end on a job still in intake whose document has text")
+        # an adopted document has text from the start, so its job in intake is not parked either
+        adopted = t / "reports" / "q6.md"
+        adopted.write_text("# an older draft\n", encoding="utf-8")
+        engine("start", "decision", adopted, "--adopt")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/q6.md" in err, "stop let the turn end on an adopted document whose job is still in intake")
+        other = t / "reports" / "q4.md"
+        engine("start", "decision", other)
+        engine("drop", other)
+        why = reason(hook("pre-write", write(t, other))[1])
+        expect("dropped" in why and "start" in why, f"pre-write let a dropped job's document be written again without a new job: {why!r}")
+
+
+def config_and_path_variants(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ("reports", "sub/reports"))
+        cfg = t / ".logicstack.json"
+        good = cfg.read_bytes()
+        for label, raw in (("a UTF-8 BOM", b"\xef\xbb\xbf" + good), ("UTF-16", good.decode("utf-8").encode("utf-16")),
+                           ("deliverables as text", b'{"deliverables": "reports"}'), ("a top-level list", b'["reports"]'),
+                           ("a number as a folder", b'{"deliverables": [1]}')):
+            cfg.write_bytes(raw)
+            code, out, err = hook("pre-write", write(t, t / "reports" / "q3.md"))
+            expect(code == 2 and ".logicstack.json" in err and "Traceback" not in err,
+                   f"pre-write did not refuse a config with {label}, naming the file: exit {code} {err[-200:]}")
+            code, _, err = hook("stop", {"cwd": str(t)})
+            expect(code == 2 and ".logicstack.json" in err and "Traceback" not in err,
+                   f"stop did not report a config with {label}: exit {code} {err[-200:]}")
+            code, out, _ = hook("pre-write", write(t, cfg))
+            expect(code == 0 and not out, f"pre-write refused the write that would fix a config with {label}")
+        cfg.write_bytes(good)
+        expect(denied(hook("pre-write", write(t, t / "reports" / "Q3.MD"))[1]), "pre-write let a .MD deliverable through")
+        (t / "sub" / ".logicstack.json").write_text("{}", encoding="utf-8")
+        expect(denied(hook("pre-write", write(t, t / "sub" / "reports" / "a.md"))[1]),
+               "a config with no deliverables in a subfolder hid the folders named above it")
+        link = t / "out"
+        try:
+            os.symlink(t / "reports", link, target_is_directory=True)
+        except OSError:
+            if os.name == "nt":
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(t / "reports")], capture_output=True)
+        if link.exists():
+            expect(denied(hook("pre-write", write(t, link / "q3.md"))[1]), "pre-write let a deliverable be written through a link to the folder")
+        else:
+            print("note: link case not run, because no symlink or junction could be made here")
+
+
+def stop_reads_only_job_files(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t))
+        (t / "src").mkdir()
+        doc = t / "reports" / "q3.md"
+        engine("start", "decision", doc)
+        set_stage(doc, "draft")
+        doc.write_text("# draft\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t / "src")})
+        expect(code == 2 and "reports/q3.md" in err, "stop missed a draft after the agent ran cd into a subfolder")
+        (t / "ci").mkdir()
+        (t / "ci" / "nightly.job.json").write_text('{"name": "nightly"}', encoding="utf-8")
+        (t / "ci" / "other.job.json").write_text("[]", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/q3.md" in err and "nightly" not in err and "Traceback" not in err,
+               f"stop did not skip files that are not job files: exit {code} {err[-300:]}")
+        code, _, err = card(t, "decider", "Who decides?", "The lead")
+        expect(code == 0 and "Traceback" not in err, f"card-answer crashed on a file that is not a job file: {err[-200:]}")
+        (t / "ci" / "broken.job.json").write_text('{"task": "decision", "stage": "draft", "inputs": []}', encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "broken.job.json" in err and "Traceback" not in err,
+               f"stop did not name a job file it cannot read: exit {code} {err[-300:]}")
+
+
+def stop_waits_for_a_background_reviewer(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        doc = t / "q3.md"
+        engine("start", "decision", doc)
+        set_stage(doc, "review")
+        doc.write_text("# text\n", encoding="utf-8")
+        reviewer = {"id": "a1", "type": "subagent", "status": "running", "description": "review of q3.md",
+                    "agent_type": "logicstack:logic-adversary"}
+        expect(hook("stop", {"cwd": str(t), "stop_hook_active": False, "background_tasks": [reviewer]})[0] == 0,
+               "stop blocked while the review subagent was still running")
+        shell_task = {"id": "s1", "type": "shell", "status": "running", "description": "tail logs", "command": "tail -f x"}
+        expect(hook("stop", {"cwd": str(t), "background_tasks": [shell_task]})[0] == 2, "stop let the turn end because a shell task was running")
+        code, out, _ = hook("stop", {"cwd": str(t), "stop_hook_active": True})
+        shown = json.loads(out).get("systemMessage", "") if out.startswith("{") else ""
+        expect(code == 0 and "q3.md" in shown, f"the second stop did not show the unstamped list to the user: {out[-200:]!r}")
+
+
+def card_answer_finds_the_job_that_asked(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        old, new = t / "old" / "research.md", t / "new" / "report.md"
+        engine("start", "research", old)
+        engine("start", "report", new)
+        engine("answer", new, "scope", "--source", "assumed", "--value", "EU only")
+        _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")
+        expect(job_of(old)["inputs"].get("scope") is None and job_of(new)["inputs"]["scope"]["source"] == "assumed"
+               and "old/research.md" in out and "new/report.md" in out,
+               f"card-answer recorded an answer into a job that did not ask, or did not name the documents: {out[-300:]}")
+        shutil.rmtree(t / "old")
+        _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")
+        expect(job_of(new)["inputs"]["scope"] == {"value": "EU and UK", "source": "user"} and "new/report.md" in out,
+               f"card-answer kept a guess the person corrected: {job_of(new)['inputs']['scope']} {out[-200:]}")
+        _, out, _ = card(t, "reader", "Who reads it?", "-CFO")
+        expect(job_of(new)["inputs"].get("reader") == {"value": "-CFO", "source": "user"}, f"card-answer lost an answer that starts with '-': {out[-200:]}")
+
+
+def stop_verifies_in_process(expect) -> None:
+    """A turn end must not start one process per stamped document."""
+    sys.path.insert(0, str(ROOT / "hooks"))
+    import gate
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        for i in range(5):
+            stamped_copy(t, f"r{i}")
+        calls = []
+        real = subprocess.run
+
+        def counting(*a, **k):
+            calls.append(a)
+            return real(*a, **k)
+
+        subprocess.run = counting
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                code = gate.stop({"cwd": str(t)})
+        finally:
+            subprocess.run = real
+        expect(code == 0 and not calls, f"stop started {len(calls)} processes to check 5 stamped documents (exit {code})")
+
+
+def post_edit_reports_an_unreadable_skeleton(expect) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        doc = t / "memo.md"
+        shutil.copy(ROOT / "tests" / "fixtures" / "newsletter.md", doc)
+        sk = (ROOT / "tests" / "fixtures" / "newsletter.logic.json").read_bytes()
+        doc.with_suffix(".logic.json").write_bytes(b"\xef\xbb\xbf" + sk)
+        code, _, err = hook("post-edit", {"cwd": str(t), "tool_name": "Write", "tool_input": {"file_path": str(doc)}})
+        expect(code == 2 and "memo.logic.json" in err, f"post-edit passed silently when the checker could not read the skeleton: {code} {err[-200:]}")
+
+
+def main() -> int:
+    bad = []
+
+    def expect(cond, msg):
+        if not cond:
+            bad.append(msg)
+
+    for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
+                    config_and_path_variants, stop_reads_only_job_files, stop_waits_for_a_background_reviewer,
+                    card_answer_finds_the_job_that_asked, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton):
+        try:
+            section(expect)
+        except Exception as e:
+            bad.append(f"{section.__name__} crashed: {type(e).__name__}: {e}")
     print(f"hook cases failures={len(bad)}")
     for b in bad:
         print(" -", b)

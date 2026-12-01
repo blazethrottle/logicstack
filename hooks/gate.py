@@ -1,41 +1,44 @@
 #!/usr/bin/env python3
-"""Claude Code hook entry for logicstack.
+"""Claude Code hook entry for logicstack. hooks/run.sh starts it with the Python it finds.
 
-session-start : tell the agent that deliverables go through the engine, and list the tasks.
-pre-write     : before Write/Edit of a markdown file inside a deliverables folder, refuse it unless a job exists
-                and its skeleton has passed. Deliverables folders are listed in <project>/.logicstack.json:
-                {"deliverables": ["reports", "docs/decisions"]}. Without that file this hook refuses nothing.
-post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules.
-                On failure exit 2, so the failures go back to the agent.
-card-answer   : after AskUserQuestion, record the answer whose header is the id of an open intake input.
-stop          : before the agent ends its turn, every job must be stamped and every skeleton must carry a valid engine stamp
-                (logicstack.py verify: a stamp written by lt_check alone does not count).
-                A job that waits for the person's answers (stage intake) or was dropped does not block.
-                Exit 2 blocks the stop once. When the harness reports a stop hook is already active the hook
-                lets the turn end, so a failing gate can never trap a session.
+session-start : tell the agent that deliverables go through the engine and what the hooks cannot see, and list the tasks.
+pre-write     : before Write/Edit/MultiEdit of a markdown file inside a deliverables folder, refuse it unless a job exists,
+                was not dropped, and its skeleton has passed. Deliverables folders are listed in a .logicstack.json in a
+                folder above the file: {"deliverables": ["reports", "docs/decisions"]}. Every such config counts. A config
+                that cannot be read refuses markdown writes below it with exit 2 and says what is wrong.
+post-edit     : after Write/Edit of a document that has a skeleton beside it, run the document rules. On failure, or when
+                the checker cannot read the files, exit 2, so the message goes back to the agent.
+card-answer   : after AskUserQuestion, record each answer whose header is the id of an input that exactly one open job
+                still waits for (no value yet, or only an assumed one).
+stop          : before the agent ends its turn, check the project that holds the working directory: every job must be
+                stamped, and every document beside a skeleton or inside a deliverables folder must carry a valid engine stamp
+                (logicstack.py verify). A job that waits in intake while its document has no text, or was dropped, does not
+                count. Exit 2 blocks the stop once. When the harness reports a stop hook is already active, the list goes to
+                the user as a message and the turn ends, so a failing gate can never trap a session. While a subagent runs
+                in the background (often the reviewer) the session is paused, not done, so nothing blocks.
 
-A document outside a deliverables folder with no job and no skeleton is not seen here. See docs/PROCESS.md.
+Only Write, Edit and MultiEdit reach pre-write and post-edit. A file written by a shell command or a connector is seen only
+at the end of the turn, and only inside a deliverables folder or beside a job or a skeleton. See docs/PROCESS.md.
 """
+from __future__ import annotations
+
 import json
-import shlex
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parent / "tools"
+sys.path.insert(0, str(TOOLS))
+import logicstack as ls  # noqa: E402
+import lt_check as lt  # noqa: E402
+
 CHECK = [sys.executable, str(TOOLS / "lt_check.py")]
 ENGINE = [sys.executable, str(TOOLS / "logicstack.py")]
-
-
-def sh(path) -> str:
-    """One shell word, so that a printed command still runs when the path holds a space."""
-    return shlex.quote(str(path).replace("\\", "/"))
-
-
-ENGINE_TEXT = "python " + sh(TOOLS / "logicstack.py")
-SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build"}
-SIDE = (".logic.json", ".job.json", ".findings.json")
+ENGINE_TEXT = ls.ME
+CONFIG = ".logicstack.json"
+sh = ls.sh
 
 
 def run(cmd, *args):
@@ -43,48 +46,121 @@ def run(cmd, *args):
     return r.returncode, (r.stderr or r.stdout).strip()
 
 
-def read_json(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+def key(path: Path) -> str:
+    """One spelling per file: links, junctions and short names resolved, and case folded where the file system folds it."""
+    return os.path.normcase(os.path.realpath(path))
+
+
+def inside(path: Path, folder: Path) -> bool:
+    p, f = key(path), key(folder)
+    return p == f or p.startswith(f.rstrip(os.sep) + os.sep)
+
+
+def is_md(path: Path) -> bool:
+    return path.suffix.lower() == ".md"
 
 
 def sibling(path: Path, old: str, new: str) -> Path:
     return path.with_name(path.name[: -len(old)] + new)
 
 
-def under(root: Path, pattern: str):
-    for f in root.rglob(pattern):
-        if not SKIP & set(f.relative_to(root).parts):
-            yield f
+def name(root: Path, path: Path) -> str:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def walk(root: Path):
+    """Every file under the root. The folders the engine skips are not entered at all, so a large node_modules costs nothing."""
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in ls.SKIP]
+        for f in files:
+            yield Path(d) / f
+
+
+def has_text(doc: Path) -> bool:
+    try:
+        return ls.has_text(doc)
+    except (lt.BadInput, OSError):
+        return True  # text that cannot be read is still text, and it carries no stamp
+
+
+def deliverables(cfg: Path) -> list[Path]:
+    """The deliverables folders a config names. A config that cannot be read raises lt.BadInput naming it and the fault."""
+    data = lt.read_json(cfg, "logicstack config")
+    where = cfg.as_posix()
+    if not isinstance(data, dict):
+        raise lt.BadInput(f'{where}: the config must be a JSON object such as {{"deliverables": ["reports"]}}, not {lt._kind(data)}.')
+    folders = data.get("deliverables", [])
+    if not isinstance(folders, list):
+        raise lt.BadInput(f'{where}: deliverables must be a list of folder names such as ["reports"], not {lt._kind(folders)}.')
+    for i, f in enumerate(folders):
+        if not isinstance(f, str) or not f.strip():
+            raise lt.BadInput(f"{where}: deliverables[{i}] must be a folder name, not {lt._kind(f) if not isinstance(f, str) else 'empty text'}.")
+    return [cfg.parent / f for f in folders]
+
+
+def configs_above(path: Path) -> list[Path]:
+    """Every config in a folder above the path, both as the path is written and with its links resolved."""
+    out, seen = [], set()
+    for start in (Path(os.path.abspath(path)), Path(os.path.realpath(path))):
+        for d in start.parents:
+            if key(d) not in seen and (d / CONFIG).is_file():
+                out.append(d / CONFIG)
+            seen.add(key(d))
+    return out
 
 
 def in_deliverables(path: Path) -> bool:
-    """True when the nearest .logicstack.json above the path lists a deliverables folder that holds it."""
-    for d in path.parents:
-        cfg = d / ".logicstack.json"
-        if cfg.is_file():
-            for folder in read_json(cfg).get("deliverables") or []:
-                try:
-                    path.relative_to(d / folder)
-                    return True
-                except ValueError:
-                    continue
-            return False
-    return False
+    """True when a config above the path names a folder that holds it. Every config counts, so a config in a subfolder
+    does not hide the folders that a config above it names."""
+    return any(inside(path, folder) for cfg in configs_above(path) for folder in deliverables(cfg))
+
+
+def project_of(cwd: Path) -> Path:
+    """The folder the hooks look through: the repository that holds the working directory (the agent may have run cd
+    into a subfolder), else the nearest folder with a config, else the working directory itself."""
+    chain = [cwd, *cwd.parents]
+    for marker in (".git", CONFIG):
+        for d in chain:
+            if (d / marker).exists():
+                return d
+    return cwd
+
+
+def root_of(data: dict) -> Path:
+    return project_of(Path(os.path.realpath(data.get("cwd") or ".")))
+
+
+def read_jobs(files) -> list[tuple[Path, dict | None, str]]:
+    """Each job file with its job, or with what keeps it from being read. A JSON file that is not an object holding a
+    task and a stage belongs to another tool that uses the same suffix, and is left out."""
+    out = []
+    for f in files:
+        try:
+            raw = lt.read_json(f, "job file")
+        except (lt.BadInput, OSError) as e:
+            out.append((f, None, str(e)))
+            continue
+        if not (isinstance(raw, dict) and "task" in raw and "stage" in raw):
+            continue
+        problem = ls.job_shape(raw)
+        out.append((f, None, f"{f.as_posix()}: {problem}.") if problem else (f, raw, ""))
+    return out
 
 
 def session_start() -> int:
-    tasks = []
-    for f in sorted((HERE.parent / "specs").glob("*/spec.json")):
-        spec = read_json(f)
-        tasks.append(f"{spec.get('task')} ({spec.get('title')})")
+    tasks = [f"{task} ({spec.get('title')})" for task, spec in ls.specs().items()]
     text = (
         "logicstack is installed. When the person asks for something they will read and act on "
         "(a report, a decision request, an analysis, a strategy, a plan, research notes, a deck), do not start writing. "
         f"Open a job first: `{ENGINE_TEXT} start <task> <path/to/document.md>`, then do what `next` says and run `check` "
         "until the engine stamps the document. The engine refuses a step whose earlier step has not passed. "
+        "Write the deliverable as a local markdown file with Write or Edit, because the hooks see only those tools: a file "
+        "written by a shell command, a connector or an artifact skips the write gate, and the end of the turn catches it only "
+        "inside a deliverables folder named in .logicstack.json. When the work must also go to a connector (a docs or drive "
+        "tool) or an artifact, send only the text the engine stamped, after it is stamped. The stamp covers the local file, not a copy. "
         f"Tasks: {', '.join(tasks)}. "
         "A one-line answer, a typo fix, a lookup or a reply that stays in the chat needs no job. "
         "The person can also start a task by name with /logicstack:<skill>."
@@ -93,95 +169,175 @@ def session_start() -> int:
     return 0
 
 
-def pre_write(data: dict) -> int:
-    raw = str((data.get("tool_input") or {}).get("file_path", ""))
+def target(data: dict) -> Path | None:
+    raw = str((data.get("tool_input") or {}).get("file_path") or "")
     if not raw:
-        return 0
+        return None
     path = Path(raw)
-    if not path.is_absolute():
-        path = Path(data.get("cwd") or ".") / path
-    if path.suffix != ".md" or not in_deliverables(path):
-        return 0
-    job = read_json(path.with_suffix(".job.json"))
-    if not job:
-        reason = (f"logicstack: {path.name} is in a deliverables folder and has no job. Open one before writing: "
-                  f"{ENGINE_TEXT} start <task> {sh(path)}  (list the tasks: {ENGINE_TEXT} tasks)")
-    elif job.get("stage") in ("intake", "skeleton") and not job.get("adopted"):
-        reason = (f"logicstack: the job for {path.name} is in stage {job.get('stage')}. The skeleton must pass before the prose. "
-                  f"Run: {ENGINE_TEXT} next {sh(path)}")
-    else:
-        return 0
+    return path if path.is_absolute() else Path(data.get("cwd") or ".") / path
+
+
+def deny(reason: str) -> int:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}))
     return 0
 
 
-def post_edit(data: dict) -> int:
-    path = Path(str((data.get("tool_input") or {}).get("file_path", "")))
-    doc = sibling(path, ".logic.json", ".md") if path.name.endswith(".logic.json") else path
-    if doc.suffix != ".md" or not doc.is_file() or not doc.with_suffix(".logic.json").is_file():
+def pre_write(data: dict) -> int:
+    path = target(data)
+    if path is None or not is_md(path):
         return 0
-    if not doc.read_text(encoding="utf-8").strip():
+    try:
+        if not in_deliverables(path):
+            return 0
+    except (lt.BadInput, OSError) as e:
+        print(f"logicstack: {e} Markdown writes below that config are refused until it is fixed.", file=sys.stderr)
+        return 2
+    job_path = path.with_suffix(".job.json")
+    try:
+        job = ls.read_job(job_path) if job_path.is_file() else None
+    except (lt.BadInput, OSError) as e:
+        print(f"logicstack: {e} Writes to {path.name} are refused until that job file is fixed.", file=sys.stderr)
+        return 2
+    if job is None:
+        return deny(f"logicstack: {path.name} is in a deliverables folder and has no job. Open one before writing: "
+                    f"{ENGINE_TEXT} start <task> {sh(path)}  (list the tasks: {ENGINE_TEXT} tasks)")
+    if job["stage"] == "dropped":
+        return deny(f"logicstack: the job for {path.name} was dropped, and a dropped job does not reopen the write gate. "
+                    f"To write it again, open a new job: delete {sh(job_path)}, then run {ENGINE_TEXT} start <task> {sh(path)}"
+                    + (" --adopt" if has_text(path) else ""))
+    if job["stage"] in ("intake", "skeleton") and not job.get("adopted"):
+        return deny(f"logicstack: the job for {path.name} is in stage {job['stage']}. The skeleton must pass before the prose. "
+                    f"Run: {ENGINE_TEXT} next {sh(path)}")
+    return 0
+
+
+def post_edit(data: dict) -> int:
+    path = target(data)
+    if path is None:
+        return 0
+    doc = sibling(path, ".logic.json", ".md") if path.name.endswith(".logic.json") else path
+    if not is_md(doc) or not doc.is_file() or not doc.with_suffix(".logic.json").is_file() or not has_text(doc):
         return 0
     code, out = run(CHECK, "doc", str(doc))
     if code == 1:
         print(f"logicstack: {doc.name} and its skeleton do not pass the gate together. If you are part-way through changing both, "
               f"finish the other file. Otherwise fix these before you continue.\n{out}", file=sys.stderr)
         return 2
+    if code != 0:
+        print(f"logicstack: the checker could not read {doc.name} or its skeleton, so the document rules did not run. "
+              f"Fix this first.\n{out}", file=sys.stderr)
+        return 2
     return 0
 
 
 def card_answer(data: dict) -> int:
-    """Answers arrive keyed by the question text. The header of each question carries the input id."""
+    """Answers arrive keyed by the question text. The header of each question carries the input id. An answer goes to the
+    one open job that still waits for that input; when several wait, the hook cannot know which job asked, so it records
+    nothing and says so."""
     response = data.get("tool_response") if isinstance(data.get("tool_response"), dict) else {}
     questions = response.get("questions") or (data.get("tool_input") or {}).get("questions") or []
     answers = response.get("answers") or {}
-    root = Path(data.get("cwd") or ".")
-    open_jobs = [(f, read_json(f)) for f in under(root, "*.job.json")]
-    open_jobs = [(f, job) for f, job in open_jobs if job.get("stage") in ("intake", "skeleton", "draft", "review")]
+    if not isinstance(questions, list) or not isinstance(answers, dict):
+        return 0
+    root = root_of(data)
+    specs = ls.specs()
+    jobs = [(f, job) for f, job, _ in read_jobs(f for f in walk(root) if f.name.endswith(".job.json"))
+            if job and job["stage"] in ls.ACCEPTS["answer"]]
+    record = f"{ENGINE_TEXT} answer <doc> {{}} --source user --value=<the answer>"
     notes = []
     for q in questions:
+        if not isinstance(q, dict):
+            continue
         header, value = str(q.get("header", "")), answers.get(q.get("question"))
         if not header or not isinstance(value, str) or not value.strip():
             continue
-        hits = []
-        for f, job in open_jobs:
-            spec = read_json(HERE.parent / "specs" / str(job.get("task")) / "spec.json")
-            if header in [i["id"] for i in spec.get("inputs", [])] and header not in job.get("inputs", {}):
-                hits.append(f)
-        if len(hits) == 1:
-            code, out = run(ENGINE, "answer", str(sibling(hits[0], ".job.json", ".md")), header, "--source", "user", "--value", value)
-            notes.append(out if code == 0 else f"could not record {header}: {out}")
-        elif len(hits) > 1:
-            notes.append(f"{header}: {len(hits)} open jobs wait for this input. Record it yourself with `answer`.")
+        waiting, holding = [], []
+        for f, job in jobs:
+            if header in [i["id"] for i in specs[job["task"]]["inputs"]]:
+                got = job["inputs"].get(header)
+                (holding if got and got["source"] != "assumed" else waiting).append(sibling(f, ".job.json", ".md"))
+        names = lambda docs: ", ".join(name(root, d) for d in docs)
+        if len(waiting) == 1:
+            # one argument, so that an answer starting with '-' is not read as an option
+            code, out = run(ENGINE, "answer", str(waiting[0]), header, "--source", "user", "--value=" + value)
+            notes.append(f"{names(waiting)}: {out}" if code == 0 else f"could not record {header} for {names(waiting)}: {out}")
+        elif waiting:
+            notes.append(f"{header}: nothing recorded, because {len(waiting)} open jobs wait for this input ({names(waiting)}). "
+                         f"Record it for the job that asked: {record.format(header)}")
+        elif holding:
+            notes.append(f"{header}: nothing recorded, because each open job with this input already holds an answer from the person "
+                         f"or a document ({names(holding)}). If this answer changes one, record it: {record.format(header)}")
     if notes:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                                 "additionalContext": "logicstack recorded the person's answers: " + " | ".join(notes)}}))
+                                                 "additionalContext": "logicstack, the person's answers: " + " | ".join(notes)}},
+                         ensure_ascii=False))
     return 0
+
+
+def verdict(doc: Path) -> str:
+    """What keeps the document from being done, or "": the engine's own verify, run in this process."""
+    try:
+        return ls.unverified(doc)
+    except (lt.BadInput, OSError) as e:
+        return str(e)
+
+
+def unstamped(root: Path) -> dict[str, str]:
+    """Every deliverable under the root that is not done, with what to do about it."""
+    files = list(walk(root))
+    bad: dict[str, tuple[Path, str]] = {}
+    parked: set[str] = set()
+    docs: dict[str, Path] = {}
+    for f, job, problem in read_jobs(f for f in files if f.name.endswith(".job.json")):
+        doc = sibling(f, ".job.json", ".md")
+        if problem:
+            bad[key(doc)] = (f, f"{problem} Fix that file, or delete it if it is not a logicstack job.")
+        elif job["stage"] == "dropped" or (job["stage"] == "intake" and not has_text(doc)):
+            parked.add(key(doc))
+        elif job["stage"] != "stamped":
+            bad[key(doc)] = (doc, f"its job is in stage {job['stage']}. Continue it: {ENGINE_TEXT} next {sh(doc)}")
+        else:
+            docs[key(doc)] = doc
+    for f in files:
+        if f.name.endswith(".logic.json") and sibling(f, ".logic.json", ".md").is_file():
+            docs.setdefault(key(sibling(f, ".logic.json", ".md")), sibling(f, ".logic.json", ".md"))
+    configs = [f for f in files if f.name == CONFIG] + [d / CONFIG for d in root.parents if (d / CONFIG).is_file()]
+    for cfg in configs:
+        try:
+            folders = deliverables(cfg)
+        except (lt.BadInput, OSError) as e:
+            bad[key(cfg)] = (cfg, f"{e} Until it is fixed, the hooks cannot tell which folders hold deliverables.")
+            continue
+        for folder in folders:
+            for f in (walk(folder) if folder.is_dir() else ()):
+                if is_md(f):
+                    docs.setdefault(key(f), f)
+    for k, doc in docs.items():
+        if k not in parked and k not in bad:
+            why = verdict(doc)
+            if why:
+                bad[k] = (doc, why)
+    return {name(root, path): why for path, why in bad.values()}
 
 
 def stop(data: dict) -> int:
-    root = Path(data.get("cwd") or ".")
-    bad, parked = set(), set()
-    for f in under(root, "*.job.json"):
-        stage = read_json(f).get("stage")
-        name = sibling(f, ".job.json", ".md").relative_to(root).as_posix()
-        if stage in ("intake", "dropped"):
-            parked.add(name)
-        elif stage != "stamped":
-            bad.add(name)
-    for sk in under(root, "*.logic.json"):
-        doc = sibling(sk, ".logic.json", ".md")
-        if doc.relative_to(root).as_posix() in parked:
-            continue
-        if doc.is_file() and run(ENGINE, "verify", str(doc))[0] != 0:  # only an engine stamp counts as done
-            bad.add(doc.relative_to(root).as_posix())
-    if bad:
-        print("logicstack: these deliverables have no valid stamp: " + ", ".join(sorted(bad))
-              + f"\nContinue each with `{ENGINE_TEXT} next <doc>`, or tell the user which gate did not pass and why."
-              + " Do not report them as done.", file=sys.stderr)
-        return 0 if data.get("stop_hook_active") else 2
-    return 0
+    tasks = data.get("background_tasks")
+    if isinstance(tasks, list) and any(isinstance(t, dict) and t.get("type") == "subagent" for t in tasks):
+        return 0
+    bad = unstamped(root_of(data))
+    if not bad:
+        return 0
+    text = ("logicstack: these deliverables have no valid engine stamp, so they are drafts:\n"
+            + "\n".join(f"- {n}: {why}" for n, why in sorted(bad.items()))
+            + "\nDo not report them as done. Deal with each as its line says, or tell the user which gate did not pass and why. "
+              "If another session is working on one of them, leave it and say so.")
+    if data.get("stop_hook_active"):
+        # exit 0 with JSON on stdout: stderr of a hook that exits 0 reaches no one
+        print(json.dumps({"systemMessage": text}, ensure_ascii=False))
+        return 0
+    print(text, file=sys.stderr)
+    return 2
 
 
 def main():
@@ -196,6 +352,8 @@ def main():
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8"))  # the harness sends UTF-8 whatever the console code page is
     except Exception:
+        data = {}
+    if not isinstance(data, dict):
         data = {}
     modes = {"pre-write": pre_write, "post-edit": post_edit, "card-answer": card_answer, "stop": stop}
     return modes[mode](data) if mode in modes else 0

@@ -1,0 +1,2 @@
+# The hook launcher is run by sh, which reads a carriage return as part of each command.
+*.sh text eol=lf
