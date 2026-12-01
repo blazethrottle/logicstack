@@ -997,6 +997,48 @@ def purpose_comes_first(c: Case) -> None:
              f"log does not count the person's corrections: {log_line(t, 'purpose corrections')!r}")
 
 
+def a_new_purpose_needs_a_new_review(c: Case) -> None:
+    """A review checked the text against the purpose confirmed when it ran. After the person confirms a new purpose, the
+    reviews before it do not back a stamp, and the two-round limit counts only the reviews since that confirmation."""
+    d = c.new() / "reset.md"
+    to_review(d)
+    findings(d)
+    call("review", d)
+    call("next", d)
+    findings(d)
+    c.expect(call("review", d)[0] == 0, "the second review round before the purpose change was refused")
+    new = {**PURPOSE, "state": "the publisher signed off one rhythm and the first issue date is on the calendar"}
+    register(d, new)
+    ask_purpose(d)
+    c.expect(call("check", d)[0] == 0, "intake did not pass after the new purpose was confirmed")
+    d.write_text("", encoding="utf-8")
+    write_skeleton(d, {**SK, "purpose": new})
+    c.expect(call("check", d)[0] == 0, "the skeleton for the new purpose did not pass")
+    d.write_text(DOC, encoding="utf-8")
+    c.expect(call("check", d)[0] == 0 and job_of(d)["stage"] == "review", "the draft for the new purpose did not reach review")
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "F1" in out and "purpose changed after the last review" in out,
+             f"stamp passed on reviews of an earlier purpose, or did not say why: exit {code} {out.strip()[-300:]}")
+    out = call("next", d)[1]
+    c.expect("purpose changed after the last review" in out and "Do not start another review" not in out and "Then stamp" not in out
+             and "logic-adversary" in out,
+             f"next at review does not ask for a new review after the purpose changed: {out[-700:]!r}")
+    findings(d)
+    code, out = call("review", d)
+    c.expect(code == 0 and "F3" not in out, f"the two-round limit blocked the review of the new purpose: exit {code} {out.strip()[-200:]}")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and call("verify", d)[0] == 0 and stamp_of(d).get("review_rounds") == 3,
+             f"the review of the new purpose did not back a stamp, or the stamp under-reports the rounds: {out.strip()[-200:]} {stamp_of(d)}")
+    c.expect(len(job_of(d)["reviews"]) == 3 and len(events(d, "review")) == 3, "review records or review events were deleted")
+    # verify asks the same: a stamped job whose every review came before the confirmed purpose does not count
+    job = job_of(d)
+    job["purpose"]["confirmed"]["reviews_before"] = 3
+    ls.save_job(d, job)
+    code, out = call("verify", d)
+    c.expect(code == 1 and "G1" in out and "purpose changed after the last review" in out,
+             f"verify passed a stamped job whose every review came before the confirmed purpose: {out.strip()[-200:]}")
+
+
 def stamp_without_a_job_needs_the_card(c: Case) -> None:
     """With no job file beside it, an engine stamp counts only when its hashed claims record the card (or a migration)."""
     t = c.new()
@@ -1072,7 +1114,8 @@ def truth() -> list[str]:
     bad: list[str] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
-                    old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, stamp_without_a_job_needs_the_card,
+                    old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
+                    stamp_without_a_job_needs_the_card,
                     examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
