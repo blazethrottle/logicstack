@@ -107,16 +107,17 @@ def count_pattern() -> re.Pattern:
 COUNT = count_pattern()
 WAIVER = re.compile(r"<!--\s*lt-allow:\s*([A-Z]\d+)\s*(.*?)\s*-->")
 ITEM = re.compile(r"^(\s*)([-*]|\d+[.)])\s+\S")
-# A slide title that ends in one of these, with no verb, names a topic instead of stating a point.
+# A slide title that ends in one of these names a topic instead of stating a point. Korean action nouns that end a
+# terse sentence (검토, 정리) are left out.
 TOPIC = {"overview", "summary", "analysis", "update", "updates", "review", "landscape", "background", "introduction",
          "agenda", "results", "findings", "status", "recap", "outlook", "highlights", "details", "next steps", "risks",
-         "개요", "현황", "분석", "요약", "배경", "소개", "결과", "검토", "동향", "정리", "안건", "목차"}
+         "개요", "현황", "분석", "요약", "배경", "소개", "결과", "동향", "안건", "목차"}
 # A predicate: an auxiliary or a common verb after the first word, a word in -ed after the first word, an auxiliary that
 # opens a question, or a Korean sentence ending. The first word is skipped because "Needs analysis" is a noun phrase.
 VERB = re.compile(r"^(?:is|are|was|were|does|do|did|can|should|will|must|has|have)\s"
                   r"|\s(?:is|are|was|were|be|been|has|have|had|will|would|can|cannot|could|should|must|may|might|does|do|did|"
                   r"needs|makes|shows|drives|explains|requires|means|matters|depends|leads|beats|wins|loses|costs|takes|keeps|"
-                  r"grows|falls|rises)\b|\s\w+ed\b|(?:다|요|음|함|됨|임)$")
+                  r"grows|falls|rises)\b|\s(?!(?:need|speed|feed|seed|deed|greed|breed)\b)\w+ed\b|(?:다|요|음|함|됨|임)$")
 
 
 def as_word(term: str) -> str:
@@ -141,18 +142,22 @@ def has_amount(sentence: str) -> bool:
 
 
 def topic_label(title: str) -> bool:
-    """L1: a single word, a trailing colon, a verbless phrase that ends in a topic word, or a verbless Latin-script
-    phrase of one or two words. A title with a predicate is a sentence, whatever its length."""
+    """L1: a trailing colon; a Korean title that ends in a topic word; an English title of up to three words that ends
+    in one with no verb; or a verbless single word, or Latin-script pair of words. No verb list covers real English
+    titles, so a longer English title is taken as a sentence ("Customers want a weekly update")."""
     low = title.strip().lower()
     if not low or low.endswith(":"):
         return True
     low = low.rstrip(".!? ")
+    words = low.split()
+    latin_only = not re.search(r"[가-힣]", low)
+    if any(low == t or low.endswith(" " + t) for t in TOPIC):
+        # Korean puts the verb last, so a title that ends in 현황 has none, and 개요 must not read as the ending 요.
+        if not latin_only or (len(words) <= 3 and not VERB.search(low)):
+            return True
     if VERB.search(low):
         return False
-    words = low.split()
-    ends_in_topic = any(low == t or low.endswith(" " + t) for t in TOPIC)
-    latin_only = not re.search(r"[가-힣]", low)
-    return len(words) == 1 or ends_in_topic or (latin_only and len(words) < 3)
+    return len(words) == 1 or (latin_only and len(words) < 3)
 
 
 class BadInput(ValueError):
