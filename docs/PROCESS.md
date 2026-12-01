@@ -1,10 +1,43 @@
 # The quality process
 
-A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped and agrees with the event log. Section 1 ends with what the stamp does not prove. Until then it is a draft and is called a draft.
+A deliverable is done when `logicstack.py verify` passes: the document carries an engine stamp that matches the current document, skeleton and claims, and its job, when the job file is there, is in stage stamped and agrees with the event log. Section 2 ends with what the stamp does not prove. Until then it is a draft and is called a draft.
 
 `ENGINE` below means `python tools/logicstack.py`.
 
-## 1. The path of one deliverable
+## 1. The purpose comes first
+
+Takeaway: every job is driven by its purpose, the person confirms it on a card before anything else, and the gates check whether the document serves it.
+
+An agent that takes "finish the document" as its goal treats the gates as obstacles. So no job passes intake until the person has confirmed its purpose, in four parts:
+
+| part | what it says |
+|---|---|
+| `why` | why this work is being done |
+| `for` | what it is done for: whom or what it serves |
+| `achieve` | what the person wants to achieve through it |
+| `state` | the state that must be reached, observable: someone could look and say yes or no |
+
+The purpose is never left blank and never guessed. The agent drafts the four parts from the conversation and registers them as a proposal with `ENGINE purpose <doc> --why="..." --for="..." --achieve="..." --state="..."`. Each part needs real text (at least two words or 10 letters), and `state` may not use a vague term the D3 rule knows. A proposal is not a confirmation. `ENGINE next <doc>` then prints the card to ask: the header `purpose`, a question that shows the four parts word for word and asks whether this is the purpose of the request, and two options, `맞다` / `다르다` when the proposal is in Korean and `Correct` / `Not quite` otherwise.
+
+Only the person confirms, by answering that card in Claude Code (`AskUserQuestion`), and only the card-answer hook records it. No command line confirms. The hook compares the question with the registered proposal after collapsing whitespace:
+
+- the confirm label (either language), on a card that shows the registered proposal: the proposal becomes the confirmed purpose, stored with the time and `by: "card"`;
+- a card that does not show the registered proposal: nothing is recorded, and the hook says the card must show it;
+- any other answer (the not-quite label, or text the person typed): stored as a correction, the proposal is cleared, and the agent registers a new proposal that takes the correction in and asks again;
+- more than one open job with an unconfirmed proposal: nothing is recorded; ask about one job at a time.
+
+Until the purpose is confirmed, `next` shows only this step, `answer` is refused, the card-answer hook records no other input for the job, and the write hook refuses the document. Registering a proposal on a job that is past intake, or whose purpose is confirmed, clears the confirmation and moves the job back to intake: everything after intake was built for the old purpose. A document that already has text then meets O1 again at the skeleton stage: move the text away, pass the skeleton for the new purpose, and write again.
+
+### Where the purpose is kept
+
+- The job file holds a `purpose` object: `proposal` (the four parts and the time it was registered, or null), `confirmed` (the four parts, the time and `by: "card"`, or null), and `corrections` (each `{text, at}`). A job file without it, written by an earlier engine, has no purpose.
+- The skeleton holds a top-level `purpose` object with the four parts, equal to the confirmed purpose (whitespace collapsed). The template `next` prints has it filled in. The writer and the reviewer receive only the skeleton and the document, so this puts the purpose in front of both, and inside the stamp's hash.
+- The stamp holds `purpose: "card"` and `purpose_confirmed: <time>`. `migrate` marks a stamp it carries over from the older format `purpose: "none (migrated)"`.
+- The event log holds `purpose-proposed` (with `reset: true` when it moved the job back to intake), `purpose-confirmed` (with a short hash of the four parts) and `purpose-corrected`. `stamp` and `verify` refuse a confirmed purpose that does not match the last `purpose-confirmed` event since the job started.
+
+Without Claude Code hooks there is no card answer to record, so a purpose cannot be confirmed and a job cannot pass intake: other harnesses cannot run a job through the engine. There is no fallback.
+
+## 2. The path of one deliverable
 
 Takeaway: a job moves one stage at a time, and only `ENGINE check` moves it.
 
@@ -43,7 +76,7 @@ A document stamped by the previous engine version needs `ENGINE migrate <doc>` o
 
 `python tools/lt_check.py stamp <doc>` writes a standalone stamp (`engine: false`) for a harness that cannot run the engine. It records only that the S and D rules passed. `lt_check.py verify` accepts it and says it is not an engine stamp; `logicstack.py verify`, the `Stop` hook and the CI recipe below refuse it. To bring such a document under the engine: `ENGINE start <task> <doc> --adopt`.
 
-## 2. Where it is enforced
+## 3. Where it is enforced
 
 Takeaway: the further down the table, the harder to skip.
 
@@ -65,13 +98,13 @@ To require the gate in your own repository, add a CI step:
 for f in reports/*.md; do python path/to/logicstack/tools/logicstack.py verify "$f" || exit 1; done
 ```
 
-## 3. Measuring
+## 4. Measuring
 
 `ENGINE log <folder>` reads the event log the engine keeps in `<project>/.logicstack/log.jsonl` and prints, each with its denominator: jobs started (one per document; a restarted job counts once), jobs stamped, dropped and still open, intake answers by source, reviews, and gate failures by rule. The engine also counts each document's review rounds from this log, so keep it.
 
 The log holds only jobs. A request that never opened a job is not in it. To know how often the agent opens a job when it should, count the requests from the conversation history and compare.
 
-## 4. Changing a rule
+## 5. Changing a rule
 
 1. A correction given twice for the same kind of mistake becomes a rule candidate. Once is a fix.
 2. Try the highest level first: can the engine's stages or the skeleton make the mistake impossible? Can a lint rule find it in the text? Does it need the reviewer's understanding? Only if none of these work does it become a line in a guide.
@@ -80,11 +113,11 @@ The log holds only jobs. A request that never opened a job is not in it. To know
 5. A rule that blocks correct writing twice for the same cause gets fixed, not waived a third time. Both cases go into the tests as text that must pass.
 6. A rule whose mistake can no longer occur is deleted with its test.
 
-## 5. Changing or adding a task
+## 6. Changing or adding a task
 
 A task is `specs/<task>/spec.json` (the inputs, the question types, the form) and `specs/<task>/guide.md` (the prose). Edit them, run `python tools/gen_skills.py`, and add one stamped example under `examples/<task>/`. CI fails when a generated skill differs from its spec.
 
-## 6. What a report says about the gates
+## 7. What a report says about the gates
 
 - The stamp line as the engine printed it: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs.
 - How many waivers the document carries, and their reasons.
