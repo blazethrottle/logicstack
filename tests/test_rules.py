@@ -53,7 +53,9 @@ TAKEAWAY_LINE = "Takeaway: weekly wins on one criterion only, staying in touch."
 KO_CHANGE = ["매출이 증가합니다.", "비용이 감소합니다.", "증가한 매출이 이어진다.", "매출이 증가하고 있다.",
              "응답 시간이 개선되어 만족도가 올랐다.", "응답 시간이 개선되어 만족도가 높다.", "이익이 증가함.", "비용이 감소해 여유가 생겼다.", "처리 속도가 향상됩니다.",
              "매출 증가세가 이어진다.", "개선된 흐름이 보인다.", "시장이 확대됐다.", "오픈율이 떨어졌다.", "가격이 올랐다.",
-             "참석 가능한 날이 줄고 있다.", "비용을 절감했다.", "처리 시간이 단축되었다.", "응답 시간이 개선됩니다."]
+             "참석 가능한 날이 줄고 있다.", "비용을 절감했다.", "처리 시간이 단축되었다.", "응답 시간이 개선됩니다.",
+             # the passive nominal ending of a report line
+             "운영 비용 절감됨.", "처리 시간 단축됨.", "응답 품질 개선됨.", "처리 속도 향상됨.", "신규 가입 증가됨."]
 DOC_MUTATIONS = {
     "D1": [lambda d: d.replace(CONCLUSION_LINE, "") + NL + "Conclusion: Start with a newsletter every two weeks." + NL],
     "D2": [lambda d: d.replace("## How to run it", "## Next")],

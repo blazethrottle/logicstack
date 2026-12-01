@@ -82,11 +82,11 @@ CHANGE = [r"\b(?:improved|increased|decreased|reduced|grew)\b",
           r"\b(?:faster|slower)\b(?=\s*(?:than\b|[.,;:!?)]|$))",
           r"\b(?:is|are|was|were|got|gets|became|becomes|now)\s+(?:\w+\s+)?(?:faster|slower)\b",
           # Korean: a change noun followed by an ending that says it happened or is happening. Past, passive,
-          # adnominal (증가한, 개선된), nominal (증가함) and trend (증가세) forms count for every noun; a one-syllable
-          # ending must touch the noun and end the word, so 절감 한계 and 개선안 do not fire. Goals and conditions
-          # (개선해야, 개선하기, 절감하고자, 증가하면, 개선될) do not count.
+          # adnominal (증가한, 개선된), nominal (증가함, 절감됨) and trend (증가세) forms count for every noun; a
+          # one-syllable ending must touch the noun and end the word, so 절감 한계 and 개선안 do not fire. Goals and
+          # conditions (개선해야, 개선하기, 절감하고자, 증가하면, 개선될) do not count.
           r"(?:개선|향상|증가|감소|단축|절감|상승|하락|확대|축소|감축|급증|급감|악화)"
-          r"(?:\s?(?:했|하였|됐|되었|됩니다|시켰)|(?:되어|돼)(?!야)|되고|되며|세|(?:된|함|시킨|한)(?![가-힣])|된다)",
+          r"(?:\s?(?:했|하였|됐|되었|됩니다|시켰)|(?:되어|돼)(?!야)|되고|되며|세|(?:된|됨|함|시킨|한)(?![가-힣])|된다)",
           # The nouns that are changes in themselves also claim one in the present: 증가합니다, 감소하고, 감소해. A noun
           # that names an action (개선, 절감) in the present is a plan ("배송 시간을 단축합니다"), not a claim.
           r"(?:향상|증가|감소|상승|하락|급증|급감|악화)(?:합니다|한다|하고(?!자)|하며|하여|해(?:서)?(?![가-힣]))",
