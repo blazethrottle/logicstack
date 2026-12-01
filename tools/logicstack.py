@@ -673,10 +673,26 @@ def purpose_step(doc: Path, job: dict) -> str:
         f"After the answer: {ME} next {d}"])
 
 
+def migrated_step(doc: Path, job: dict) -> str | None:
+    """What `next` shows for a stamped job whose valid stamp was migrated from the earlier format, which recorded no
+    purpose, or None for any other job. Registering a purpose removes the stamp, so it is the step before an edit only."""
+    sk_path = paths(doc)[1]
+    if job["stage"] != "stamped" or not sk_path.is_file() or not (lt.load_skeleton(sk_path).get("stamp") or {}).get("migrated"):
+        return None
+    if unverified(doc):
+        return None
+    return NL.join([f"STAGE stamped ({len(STAGES)} of {len(STAGES)}) - task {spec_of(job)['task']} - {doc.name}", "",
+                    "Stamped. The stamp was migrated from the earlier format, which recorded no purpose for this document. verify passes:",
+                    "report it as stamped (migrated, no purpose recorded), and leave it as it is while nothing needs to change.",
+                    "Any edit voids the stamp. A purpose must be confirmed only before the next edit: then register one and ask the card",
+                    f"that next prints: {register_line(doc)}",
+                    "Registering removes the stamp and moves the job back to intake, so do it only when the document is about to change."])
+
+
 def guidance(doc: Path, job: dict) -> str:
     conf = confirmed(job)
     if not conf:
-        return purpose_step(doc, job)
+        return migrated_step(doc, job) or purpose_step(doc, job)
     purpose = [f"{label:<9}{conf[k]}" for label, k in zip(("Why:", "For:", "Achieve:", "State:"), PARTS)]
     return NL.join(purpose + [GATES_ARE_NOT_THE_GOAL, "", stage_guidance(doc, job, conf)])
 

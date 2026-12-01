@@ -734,6 +734,11 @@ def old_stamps_migrate_once(c: Case) -> None:
     c.expect(code == 0 and call("verify", d)[0] == 0 and s.get("migrated") is True and s.get("reviewed") == "current"
              and s.get("purpose") == "none (migrated)",
              f"migrate did not produce a current engine stamp marked as having no purpose: {out.strip()[-160:]} {s}")
+    # next on a migrated stamp says it is stamped, and does not lead the agent to a step that removes the stamp
+    out = call("next", d)[1]
+    c.expect("PURPOSE FIRST" not in out and "migrated" in out and "before the next edit" in out and call("verify", d)[0] == 0
+             and job_of(d)["stage"] == "stamped",
+             f"next on a migrated stamp does not say it is stamped, or changed it: {out[:400]!r}")
     log = t / ".logicstack" / "log.jsonl"
     c.expect(log.is_file() and any(json.loads(l).get("event") == "migrate" for l in log.read_text(encoding="utf-8").splitlines()),
              "migrate did not log a migrate event")
