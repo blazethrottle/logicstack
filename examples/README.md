@@ -2,9 +2,9 @@
 
 One worked example per task. Each folder holds four files for one document: the document (`.md`), its reasoning skeleton (`.logic.json`), its job (`.job.json`) and the reviewer's findings (`.findings.json`). The company and every figure in them are invented.
 
-Every example starts the way a real job starts: a purpose in four parts (why, for, to achieve, end state) that the requester confirms on a card before any work. The skeleton carries that purpose word for word, and the gates check the document against it.
+Each job holds a purpose in four parts (why, for, to achieve, end state) confirmed on a card. The skeleton carries that purpose word for word, and the gates check the document against it. These documents were written before the purpose card existed, so each was brought under a new job with `start --adopt`, and its stamp records `skeleton_first: false`.
 
-No real person answered these purpose cards: each confirmation was produced by sending the card-answer payload that Claude Code sends after a person picks "Correct" to `hooks/gate.py card-answer`, with the card exactly as `next` printed it.
+No real person answered these purpose cards: for each one, `hooks/gate.py card-answer` received the payload that Claude Code sends after a person picks "Correct", with the card exactly as `next` printed it.
 
 | Task | Example | What it shows |
 |---|---|---|
