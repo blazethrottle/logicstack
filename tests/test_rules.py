@@ -12,7 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
 import lt_check as lt  # noqa: E402
+import test_engine  # noqa: E402
 
 SK = json.loads((ROOT / "examples/newsletter.logic.json").read_text(encoding="utf-8"))
 SK.pop("stamp", None)
@@ -98,7 +100,9 @@ def main():
         (t / "n.md").write_text(DOC + NL + "One more sentence." + NL, encoding="utf-8")
         if lt.main(["verify", str(t / "n.md")]) != 1:
             bad.append("G1: the stamp survived an edit")
-    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"}
+    engine_proven, engine_bad = test_engine.run()   # S13, T1, O1, F2 fire only through the engine's stages
+    bad += engine_bad
+    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | engine_proven
     for rule in lt.RULES:
         if rule not in proven:
             bad.append(f"{rule}: no test proves it fires")

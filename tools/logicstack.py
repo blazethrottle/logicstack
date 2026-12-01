@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""logicstack engine: keeps the stage of each deliverable in a file and refuses a step whose earlier step has not passed.
+
+A job is one document. Beside `report.md` live `report.job.json` (stage, intake answers, reviews),
+`report.logic.json` (the reasoning skeleton) and `report.findings.json` (the last review).
+
+  tasks                                          list the task specs
+  start <task> <doc.md> [--adopt]                open a job. The document must not exist yet (--adopt records that it did)
+  next <doc.md>                                  say what the current stage needs
+  answer <doc.md> <id> --source S --value V      record one intake answer (S: user, document or assumed)
+  check <doc.md>                                 run the current stage's gate. On pass, move to the next stage
+  review <doc.md> [findings.json]                record an independent review of the text as it is now
+  stamp <doc.md>                                 stamp a reviewed document
+  verify <doc.md>                                fail unless the stamp matches the current text
+  status [dir]                                   list the jobs under a folder and their stage
+  log [dir]                                      count what the jobs under a folder did
+
+Exit code 0 = pass, 1 = the gate or the stage refused, 2 = usage error or unreadable input.
+Standard library only. The rules themselves live in lt_check.py.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import lt_check as lt  # noqa: E402
+
+ROOT = HERE.parent
+STAGES = ["intake", "skeleton", "draft", "review", "stamped"]
+# command -> the stages that accept it. Every other pair is refused (tests/test_engine.py walks the whole table).
+ACCEPTS = {
+    "answer": {"intake", "skeleton", "draft", "review"},
+    "check": set(STAGES),
+    "review": {"review"},
+    "stamp": {"review"},
+}
+ME = "python " + str(Path(__file__).resolve()).replace("\\", "/")
+
+
+class Refused(Exception):
+    """The stage or a gate said no. The message tells the agent what to do next."""
+
+
+def specs() -> dict[str, dict]:
+    out = {}
+    for f in sorted((ROOT / "specs").glob("*/spec.json")):
+        spec = json.loads(f.read_text(encoding="utf-8"))
+        spec["guide"] = (f.parent / "guide.md").as_posix()
+        out[spec["task"]] = spec
+    return out
+
+
+def paths(doc: Path) -> tuple[Path, Path, Path]:
+    return doc.with_suffix(".job.json"), doc.with_suffix(".logic.json"), doc.with_suffix(".findings.json")
+
+
+def project_root(start: Path) -> Path:
+    for d in [start, *start.parents]:
+        if (d / ".logicstack.json").is_file() or (d / ".git").exists():
+            return d
+    return start
+
+
+def record(doc: Path, event: str, **fields) -> None:
+    root = project_root(doc.resolve().parent)
+    log = root / ".logicstack" / "log.jsonl"
+    log.parent.mkdir(exist_ok=True)
+    try:
+        name = doc.resolve().relative_to(root).as_posix()
+    except ValueError:
+        name = doc.name
+    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "job": name, "event": event, **fields}
+    with log.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def load_job(doc: Path) -> dict:
+    job_path = paths(doc)[0]
+    if not job_path.is_file():
+        raise Refused(f"No job for {doc.name}. Open one first: {ME} start <task> {doc.as_posix()}  (tasks: {', '.join(specs())})")
+    return json.loads(job_path.read_text(encoding="utf-8"))
+
+
+def save_job(doc: Path, job: dict) -> None:
+    paths(doc)[0].write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def spec_of(job: dict) -> dict:
+    return specs()[job["task"]]
+
+
+def has_text(doc: Path) -> bool:
+    return doc.is_file() and bool(doc.read_text(encoding="utf-8").strip())
+
+
+def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
+    """The failures that keep the job in its current stage."""
+    spec, stage = spec_of(job), job["stage"]
+    _, sk_path, _ = paths(doc)
+    if stage == "intake":
+        return lt.check_inputs(spec, job["inputs"])
+    if not sk_path.is_file():
+        return [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
+    sk = json.loads(sk_path.read_text(encoding="utf-8"))
+    fails = lt.check_inputs(spec, job["inputs"]) + lt.check_skeleton(sk) + lt.check_task(sk, spec)
+    if stage == "skeleton":
+        if has_text(doc) and not job.get("adopted"):
+            fails.append(("O1", f"{doc.name} already has text, but the skeleton has not passed. Move the text away, pass the skeleton, then write from it."))
+        return fails
+    if not has_text(doc):
+        return fails + [("G1", f"{doc.name} is empty. Write it from the skeleton.")]
+    return fails + lt.check_doc(doc.read_text(encoding="utf-8"), sk)
+
+
+def open_findings(doc: Path) -> int:
+    findings_path = paths(doc)[2]
+    if not findings_path.is_file():
+        return 0
+    kept, _ = lt.check_findings(json.loads(findings_path.read_text(encoding="utf-8")), doc.read_text(encoding="utf-8"))
+    return len([f for f in kept if not f.get("resolved")])
+
+
+def guidance(doc: Path, job: dict) -> str:
+    spec, stage = spec_of(job), job["stage"]
+    d = doc.as_posix()
+    job_path, sk_path, findings_path = paths(doc)
+    head = f"STAGE {stage} ({STAGES.index(stage) + 1} of {len(STAGES)}) - task {spec['task']} - {doc.name}\n"
+    thinking = ", ".join((ROOT / "skills" / s / "SKILL.md").as_posix() for s in spec.get("thinking", []))
+    if stage == "intake":
+        lines = [head, "Fill each input from the conversation and the documents first. Ask the person only for what is left,",
+                 "in their language, in one message. In Claude Code use AskUserQuestion with each question's header set to the id.",
+                 "An answer you had to guess is recorded as assumed and is reported as unverified.", ""]
+        for item in spec["inputs"]:
+            got = job["inputs"].get(item["id"])
+            mark = f"answered ({got['source']})" if got else "OPEN"
+            lines.append(f"  [{item['id']}] {mark}: {item['ask']}  Why: {item['why']}")
+        lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value \"...\"", f"Then: {ME} check {d}"]
+        return "\n".join(lines)
+    if stage == "skeleton":
+        return "\n".join([head, f"Write the reasoning skeleton to {sk_path.as_posix()}. Write no prose yet: {doc.name} must stay empty until this passes.",
+                          f"The skeleton format is in {(ROOT / 'skills/logic-gate/SKILL.md').as_posix()}.",
+                          f"This task: question types {spec['question_types']}, response {spec['responses']}, form {spec['form']}.",
+                          f"How to think it through: {spec['guide']}" + (f" and {thinking}" if thinking else ""),
+                          f"Then: {ME} check {d}"])
+    if stage == "draft":
+        return "\n".join([head, f"Write {d} from the skeleton: the conclusion sentence in the first lines, one heading per group,",
+                          "a takeaway line above each table.", f"Shape and common failures: {spec['guide']}", f"Then: {ME} check {d}"])
+    if stage == "review":
+        reviews = job["reviews"]
+        lines = [head]
+        if not reviews:
+            lines += ["Get an independent review. Spawn the logic-adversary agent (" + (ROOT / "agents/logic-adversary.md").as_posix() + ")",
+                      f"and give it two paths only: {d} and {sk_path.as_posix()}. Do not review your own text.",
+                      f"Save its JSON array as {findings_path.as_posix()}", f"Then: {ME} review {d}"]
+        else:
+            n = open_findings(doc)
+            current = reviews[-1]["doc"] == lt.fingerprint(doc)
+            lines += [f"Reviews so far: {len(reviews)}. Open findings: {n}. The last review read " + ("this text." if current else "an earlier text."),
+                      "For each open finding: fix the document, or add \"resolved\": \"<reason>\" to the finding when you can show it is wrong.",
+                      f"Stamp: {ME} stamp {d}",
+                      "The stamp records reviewed: current only if nothing was edited after the last review. After edits it records",
+                      f"reviewed: before-edit. For reviewed: current, get one more review of the new text and run: {ME} review {d}"]
+        return "\n".join(lines)
+    return "\n".join([head, "Stamped. Report which gates ran, the stamp's reviewed value, and the assumed inputs.",
+                      f"Any edit voids the stamp. After an edit run: {ME} check {d}"])
+
+
+def cmd_start(a) -> int:
+    doc = Path(a.doc)
+    all_specs = specs()
+    if a.task not in all_specs:
+        raise Refused(f"Unknown task {a.task!r}. Tasks: {', '.join(all_specs)}")
+    job_path = paths(doc)[0]
+    if job_path.is_file():
+        raise Refused(f"{job_path.name} already exists. Continue it: {ME} next {doc.as_posix()}")
+    if has_text(doc) and not a.adopt:
+        raise Refused(f"{doc.name} already has text. A job starts before the prose. To bring an existing document under the gate, "
+                      f"add --adopt; the stamp will then record skeleton_first: false.")
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    job = {"task": a.task, "stage": "intake", "adopted": bool(a.adopt), "inputs": {}, "reviews": []}
+    save_job(doc, job)
+    record(doc, "start", task=a.task, adopted=bool(a.adopt))
+    print(guidance(doc, job))
+    return 0
+
+
+def cmd_next(a) -> int:
+    doc = Path(a.doc)
+    print(guidance(doc, load_job(doc)))
+    return 0
+
+
+def cmd_answer(a) -> int:
+    doc = Path(a.doc)
+    job = load_job(doc)
+    refuse_unless(job, "answer", doc)
+    ids = [i["id"] for i in spec_of(job)["inputs"]]
+    if a.id not in ids:
+        raise Refused(f"Task {job['task']!r} has no input {a.id!r}. Inputs: {', '.join(ids)}")
+    if a.source not in lt.SOURCES or not a.value.strip():
+        raise Refused(f"An answer needs a value and a source, one of {sorted(lt.SOURCES)}.")
+    job["inputs"][a.id] = {"value": a.value.strip(), "source": a.source}
+    save_job(doc, job)
+    record(doc, "answer", id=a.id, source=a.source)
+    left = [i for i in ids if i not in job["inputs"]]
+    print(f"Recorded {a.id} ({a.source}). " + (f"Still open: {', '.join(left)}" if left else f"All inputs answered. Run: {ME} check {doc.as_posix()}"))
+    return 0
+
+
+def refuse_unless(job: dict, cmd: str, doc: Path) -> None:
+    if job["stage"] not in ACCEPTS[cmd]:
+        raise Refused(f"`{cmd}` is not accepted in stage {job['stage']} (accepted in: {', '.join(s for s in STAGES if s in ACCEPTS[cmd])}). "
+                      f"See what this stage needs: {ME} next {doc.as_posix()}")
+
+
+def cmd_check(a) -> int:
+    doc = Path(a.doc)
+    job = load_job(doc)
+    _, sk_path, _ = paths(doc)
+    if job["stage"] == "stamped":
+        if lt.main(["verify", str(doc)]) == 0:
+            return 0
+        job["stage"] = "review"
+        save_job(doc, job)
+        record(doc, "reopen")
+        print(f"The text changed after the stamp. The job is back in stage review. Run: {ME} next {doc.as_posix()}")
+        return 1
+    fails = gate(doc, job)
+    record(doc, "check", stage=job["stage"], ok=not fails, rules=sorted({r for r, _ in fails}))
+    if fails:
+        return lt.report(fails)
+    if job["stage"] != "review":
+        job["stage"] = STAGES[STAGES.index(job["stage"]) + 1]
+        save_job(doc, job)
+    print("PASS\n" + guidance(doc, job))
+    return 0
+
+
+def cmd_review(a) -> int:
+    doc = Path(a.doc)
+    job = load_job(doc)
+    refuse_unless(job, "review", doc)
+    findings_path = Path(a.findings) if a.findings else paths(doc)[2]
+    if not findings_path.is_file():
+        raise Refused(f"No findings file: {findings_path.as_posix()}. Save the reviewer's JSON array there (an empty array is a valid review).")
+    findings = json.loads(findings_path.read_text(encoding="utf-8"))
+    if findings_path != paths(doc)[2]:
+        paths(doc)[2].write_text(json.dumps(findings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    kept, dropped = lt.check_findings(findings, doc.read_text(encoding="utf-8"))
+    job["reviews"].append({"doc": lt.fingerprint(doc), "kept": len(kept), "dropped": len(dropped)})
+    save_job(doc, job)
+    record(doc, "review", round=len(job["reviews"]), kept=len(kept), dropped=len(dropped))
+    print(json.dumps({"round": len(job["reviews"]), "kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
+    print(guidance(doc, job))
+    return 0
+
+
+def cmd_stamp(a) -> int:
+    doc = Path(a.doc)
+    job = load_job(doc)
+    refuse_unless(job, "stamp", doc)
+    _, sk_path, _ = paths(doc)
+    fails = gate(doc, job)
+    if not job["reviews"]:
+        fails.append(("F1", f"No independent review is recorded. Run: {ME} next {doc.as_posix()}"))
+    elif open_findings(doc):
+        fails.append(("F1", f"{open_findings(doc)} review finding(s) are open. Fix them, or set resolved with a reason."))
+    if fails:
+        record(doc, "stamp", ok=False, rules=sorted({r for r, _ in fails}))
+        return lt.report(fails)
+    reviewed = "current" if job["reviews"][-1]["doc"] == lt.fingerprint(doc) else "before-edit"
+    assumed = sorted(k for k, v in job["inputs"].items() if v["source"] == "assumed")
+    sk = json.loads(sk_path.read_text(encoding="utf-8"))
+    sk["stamp"] = {"sha256": lt.digest(doc, sk_path), "task": job["task"], "reviewed": reviewed, "review_rounds": len(job["reviews"]),
+                   "skeleton_first": not job.get("adopted"), "assumed_inputs": assumed, "rules": len(lt.RULES)}
+    sk_path.write_text(json.dumps(sk, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    job["stage"] = "stamped"
+    save_job(doc, job)
+    record(doc, "stamp", ok=True, reviewed=reviewed, rounds=len(job["reviews"]), assumed=len(assumed))
+    print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={len(job['reviews'])} "
+          f"skeleton_first={not job.get('adopted')} assumed_inputs={assumed or 'none'}")
+    return 0
+
+
+def cmd_verify(a) -> int:
+    return lt.main(["verify", a.doc])
+
+
+def jobs_under(folder: Path) -> list[tuple[Path, dict]]:
+    skip = {".git", "node_modules", ".venv", "venv", "dist", "build"}
+    out = []
+    for f in sorted(folder.rglob("*.job.json")):
+        if not skip & set(f.relative_to(folder).parts):
+            out.append((f, json.loads(f.read_text(encoding="utf-8"))))
+    return out
+
+
+def cmd_status(a) -> int:
+    folder = Path(a.dir)
+    found = jobs_under(folder)
+    print(f"jobs={len(found)} under {folder.as_posix()}")
+    for f, job in found:
+        print(f"  {job['stage']:<9} {job['task']:<16} {f.relative_to(folder).as_posix()[:-len('.job.json')]}.md")
+    return 0
+
+
+def cmd_log(a) -> int:
+    root = project_root(Path(a.dir).resolve())
+    log = root / ".logicstack" / "log.jsonl"
+    rows = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines() if l.strip()] if log.is_file() else []
+    started = {r["job"] for r in rows if r["event"] == "start"}
+    stamped = {r["job"] for r in rows if r["event"] == "stamp" and r.get("ok")}
+    failed: dict[str, int] = {}
+    for r in rows:
+        if r["event"] == "check" and not r.get("ok"):
+            for rule in r.get("rules", []):
+                failed[rule] = failed.get(rule, 0) + 1
+    answers = [r for r in rows if r["event"] == "answer"]
+    by_source = {s: len([r for r in answers if r["source"] == s]) for s in sorted(lt.SOURCES)}
+    print(f"log: {log.as_posix()} ({len(rows)} events)")
+    print(f"jobs started: {len(started)}")
+    print(f"jobs stamped: {len(stamped & started)} of {len(started)} started")
+    print(f"jobs not stamped: {len(started - stamped)} of {len(started)} started")
+    print(f"intake answers: {len(answers)} (" + ", ".join(f"{k} {v}" for k, v in by_source.items()) + ")")
+    print(f"reviews: {len([r for r in rows if r['event'] == 'review'])}")
+    print("gate failures by rule: " + (", ".join(f"{k} {v}" for k, v in sorted(failed.items())) or "none"))
+    print("Not in this log: requests that never opened a job. Count those from the conversation history.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+    ap = argparse.ArgumentParser(prog="logicstack")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("tasks")
+    p = sub.add_parser("start"); p.add_argument("task"); p.add_argument("doc"); p.add_argument("--adopt", action="store_true")
+    for name in ("next", "check", "stamp", "verify"):
+        sub.add_parser(name).add_argument("doc")
+    p = sub.add_parser("answer"); p.add_argument("doc"); p.add_argument("id")
+    p.add_argument("--source", required=True); p.add_argument("--value", required=True)
+    p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")
+    for name in ("status", "log"):
+        sub.add_parser(name).add_argument("dir", nargs="?", default=".")
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "tasks":
+            for task, spec in specs().items():
+                print(f"{task:<16} {spec['description'].split('.')[0]}.")
+            return 0
+        return globals()["cmd_" + a.cmd](a)
+    except Refused as e:
+        print(f"REFUSED {e}", file=sys.stderr)
+        return 1
+    except (OSError, json.JSONDecodeError, KeyError) as e:
+        print(f"logicstack: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

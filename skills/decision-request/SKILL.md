@@ -2,8 +2,30 @@
 name: decision-request
 description: "Ask a person for a decision or an approval so that they can decide in one read: options, criteria with reasons, every option evaluated, a recommendation, the risk, and what happens if nothing is done. Use when you need a choice, a go/no-go, a sign-off or a prioritisation from someone."
 ---
+<!-- Generated from specs/decision/ by tools/gen_skills.py. Edit the spec or guide.md there, then regenerate. -->
 
 # Decision request
+
+`<plugin>` is the folder two levels above this file. `ENGINE` below means `python <plugin>/tools/logicstack.py`.
+
+## Start
+
+1. Before you write anything, open a job: `ENGINE start decision <path/to/document.md>`. The document must not exist yet.
+2. Do what `ENGINE next <doc>` says, then run `ENGINE check <doc>`. Repeat until the stamp. The engine refuses a step whose earlier step has not passed.
+3. Report the stamp line as the engine printed it, with the assumed inputs and anything unverified.
+
+## What the engine asks for first
+
+Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.
+
+| id | question | why it is needed |
+|---|---|---|
+| `decider` | Who makes this decision? | The criteria and the depth are set for that person. |
+| `deadline` | By when is the decision needed, and what happens at that point? | It sets the cost of not deciding. |
+| `constraints` | What is already fixed and cannot change (budget, people, dates, earlier decisions)? | An option that breaks a fixed constraint is not an option. |
+| `options` | Which options are already on the table, including doing nothing? | The person may already hold a view. Every option they have in mind must be evaluated. |
+
+This task answers a `whether` or `which` question, expects the response `decide`, and uses the `explain` form.
 
 The reader should be able to say yes, no, or "use a different criterion" after one read, without asking you anything.
 
@@ -23,14 +45,12 @@ I need:          your decision by <date or event>, and what I will do on each an
 Risk / If we do nothing / Unverified
 ```
 
-## Steps
+## What to do at each stage
 
-1. `frame-the-question`. The type is `whether` or `which`. The response is `decide`.
-2. Separate facts from judgments. Facts go first and must be ones the reader will not dispute. If they might, the document will stall there: add the source.
-3. `set-criteria`. Show every option in the table, including the ones you reject and doing nothing.
-4. Say what happens on each answer. "If yes, I start Monday and the first result is due on the 14th. If no, the current setup stays and the backlog grows by about 20 tickets a week."
-5. State the risk of your own recommendation and the condition under which you would change it.
-6. `logic-gate`.
+1. **Skeleton.** The question type is `whether` or `which`. The response is `decide`. Separate facts from judgments. Facts go first and must be ones the reader will not dispute. If they might, the document will stall there: add the source.
+2. **Skeleton.** Show every option in the matrix, including the ones you reject and doing nothing. The options the person named in the intake are all there.
+3. **Draft.** Say what happens on each answer. "If yes, I start Monday and the first result is due on the 14th. If no, the current setup stays and the backlog grows by about 20 tickets a week."
+4. **Draft.** State the risk of your own recommendation and the condition under which you would change it.
 
 ## What makes these fail
 

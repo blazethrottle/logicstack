@@ -42,6 +42,8 @@ RULES = {
     "S10": ("type", "An explain-form conclusion names the criteria it rests on"),
     "S11": ("type", "A document that asks for a decision or action states the risks and what happens if nothing is done"),
     "S12": ("type", "Unverified items are listed (an explicit empty list when there are none)"),
+    "S13": ("type", "Every required input of the task is answered and carries its source (user, document or assumed)"),
+    "T1": ("type", "The question type, the expected response and the form fit the task's spec"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
     "D2": ("lint", "Every group title appears as a heading"),
     "D3": ("lint", "No vague conditions (as needed, as appropriate, depending on the situation)"),
@@ -52,6 +54,8 @@ RULES = {
     "D8": ("lint", "A stated count ('three reasons') matches the table or list that follows it"),
     "W1": ("lint", "A waiver carries a reason"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
+    "F2": ("gate", "A stamp calls the review current only when no edit followed the last review"),
+    "O1": ("gate", "The skeleton passes before the document exists, unless the job records that it adopted an existing one"),
     "G1": ("gate", "The stamp hash matches the current document and skeleton"),
 }
 
@@ -163,6 +167,42 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
     if not isinstance(sk.get("unverified"), list):
         add("S12", "Keep unverified as a list. Use [] when everything was verified.")
     return out
+
+
+SOURCES = {"user", "document", "assumed"}
+
+
+def check_inputs(spec: dict, inputs: dict) -> list[tuple[str, str]]:
+    """S13: the task spec lists what the work needs from the person. Each required input is answered, with its source."""
+    out = []
+    for item in spec.get("inputs") or []:
+        got = inputs.get(item["id"]) or {}
+        if not item.get("required", True) and not got:
+            continue
+        if not str(got.get("value", "")).strip():
+            out.append(("S13", f"Input {item['id']!r} is empty: {item['ask']} Fill it from the conversation or a document, or ask the person."))
+        elif got.get("source") not in SOURCES:
+            out.append(("S13", f"Input {item['id']!r} needs a source: one of {sorted(SOURCES)}."))
+    return out
+
+
+def check_task(sk: dict, spec: dict) -> list[tuple[str, str]]:
+    """T1: a decision request that asks a status question, or a report that hides a choice, is the wrong task."""
+    out = []
+    types = spec.get("question_types") or sorted(QTYPES)
+    for q in sk.get("questions") or []:
+        if isinstance(q, dict) and q.get("type") in QTYPES and q.get("type") not in types:
+            out.append(("T1", f"Task {spec['task']!r} answers {types} questions, not {q.get('type')!r}. Reframe the question or start the task that fits."))
+    responses = spec.get("responses") or sorted(RESPONSES)
+    if sk.get("expected_response") in RESPONSES and sk.get("expected_response") not in responses:
+        out.append(("T1", f"Task {spec['task']!r} expects the response {responses}, not {sk.get('expected_response')!r}."))
+    if spec.get("form") in FORMS and sk.get("form") in FORMS and sk.get("form") != spec["form"]:
+        out.append(("T1", f"Task {spec['task']!r} uses form {spec['form']!r}, not {sk.get('form')!r}."))
+    return out
+
+
+def fingerprint(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def body_lines(text: str) -> list[tuple[int, str, bool]]:
