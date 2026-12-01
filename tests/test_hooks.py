@@ -363,6 +363,8 @@ def card_answer_finds_the_job_that_asked(expect) -> None:
         expect(job_of(old)["inputs"].get("scope") is None and job_of(new)["inputs"]["scope"]["source"] == "assumed"
                and "old/research.md" in out and "new/report.md" in out,
                f"card-answer recorded an answer into a job that did not ask, or did not name the documents: {out[-300:]}")
+        context = json.loads(out)["hookSpecificOutput"]["additionalContext"] if out.startswith("{") else ""
+        expect('--value="<the answer>"' in context, f"card-answer prints an answer template that breaks on a value with a space or a '-': {out[-300:]}")
         # the report's scope came from a document and the person confirms or corrects it: the research job did not ask
         engine("answer", new, "scope", "--source", "document", "--value", "EU only")
         _, out, _ = card(t, "scope", "Which regions does the report cover?", "EU and UK")

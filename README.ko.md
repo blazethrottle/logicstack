@@ -59,7 +59,7 @@ python tools/logicstack.py tasks                               # 업무 목록�
 python tools/logicstack.py start decision reports/pricing.md   # 작업 열기. 문서에는 아직 본문이 없어야 한다
 python tools/logicstack.py start report reports/q3.md --adopt  # 이미 본문이 있는 문서로 작업 열기
 python tools/logicstack.py next reports/pricing.md             # 지금 단계에 필요한 것
-python tools/logicstack.py answer reports/pricing.md decider --source user --value "영업 총괄"
+python tools/logicstack.py answer reports/pricing.md decider --source user --value="영업 총괄"
 python tools/logicstack.py check reports/pricing.md            # 이 단계의 관문. 통과하면 다음 단계로
 python tools/logicstack.py review reports/pricing.md           # 독립 검토 기록
 python tools/logicstack.py stamp reports/pricing.md            # 통과 기록

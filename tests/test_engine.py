@@ -531,6 +531,30 @@ def printed_commands_survive_a_space(c: Case) -> None:
     argv = shlex.split(line)
     c.expect(len(argv) == 4 and runs_this_python(argv[0]) and Path(argv[1]).name == "logicstack.py" and argv[2] == "check"
              and Path(argv[3]) == d and call(*argv[2:])[0] == 1, f"the printed next command does not survive a space in the path: {argv}")
+    # The printed answer template runs when pasted, also for a value that starts with '-'.
+    line = next((l for l in call("next", d)[1].splitlines() if l.startswith("Record each one: ")), "")
+    pasted = line[len("Record each one: "):].replace("<id>", "decider").replace("user|document|assumed", "user").replace('"..."', '"-5%"')
+    argv = shlex.split(pasted) if pasted else ["", "", ""]
+    code, out = call(*argv[2:])
+    c.expect(code == 0 and ls.read_job(d.with_suffix(".job.json"))["inputs"].get("decider", {}).get("value") == "-5%",
+             f"the printed answer template fails when pasted with a value that starts with '-': {line!r} -> exit {code} {out.strip()[-120:]}")
+    # Every path the guidance prints for the agent or the reviewer is one shell word, so a space cannot split it.
+    for i in INPUTS:
+        call("answer", d, i, "--source", "user", "--value", "x")
+    sk_path = d.with_suffix(".logic.json")
+    out = call("check", d)[1]
+    c.expect(ls.sh(sk_path) in out, f"the skeleton stage prints the skeleton path unquoted: {out[:200]!r}")
+    write_skeleton(d)
+    out = call("check", d)[1]
+    c.expect(f"Write {ls.sh(d)} from" in out, f"the draft stage prints the document path unquoted: {out[:200]!r}")
+    d.write_text(DOC, encoding="utf-8")
+    out = call("check", d)[1]
+    c.expect(f"{ls.sh(d.resolve())} and {ls.sh(sk_path.resolve())}" in out and ls.sh(d.with_suffix(".findings.json")) in out,
+             f"the review guidance prints the reviewer's paths unquoted: {out[-600:]!r}")
+    # A corrected answer for the same input is one answer in the log.
+    t = d.parent.parent
+    c.expect(log_line(t, "intake answers:").startswith(f"intake answers: {len(INPUTS)} "),
+             f"log counts a corrected answer twice: {log_line(t, 'intake answers:')!r} for {len(INPUTS)} inputs")
 
 
 def runs_this_python(word: str) -> bool:

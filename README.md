@@ -59,7 +59,7 @@ python tools/logicstack.py tasks                               # the tasks and w
 python tools/logicstack.py start decision reports/pricing.md   # open a job; the document must have no text yet
 python tools/logicstack.py start report reports/q3.md --adopt  # open a job for a document that already has text
 python tools/logicstack.py next reports/pricing.md             # what the current stage needs
-python tools/logicstack.py answer reports/pricing.md decider --source user --value "Head of sales"
+python tools/logicstack.py answer reports/pricing.md decider --source user --value="Head of sales"
 python tools/logicstack.py check reports/pricing.md            # run the stage's gate; on pass, move on
 python tools/logicstack.py review reports/pricing.md           # record the independent review
 python tools/logicstack.py stamp reports/pricing.md            # record the pass

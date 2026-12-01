@@ -245,7 +245,7 @@ def card_answer(data: dict) -> int:
     specs = ls.specs()
     jobs = [(f, job) for f, job, _ in read_jobs(f for f in walk(root) if f.name.endswith(".job.json"))
             if job and job["stage"] in ls.ACCEPTS["answer"]]
-    record = f"{ENGINE_TEXT} answer <doc> {{}} --source user --value=<the answer>"
+    record = f"{ENGINE_TEXT} answer <doc> {{}} --source user --value=\"<the answer>\""
     notes = []
     for q in questions:
         if not isinstance(q, dict):

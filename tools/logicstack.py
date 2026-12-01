@@ -351,7 +351,7 @@ def guidance(doc: Path, job: dict) -> str:
     d = sh(doc)
     job_path, sk_path, findings_path = paths(doc)
     head = f"STAGE {stage} ({STAGES.index(stage) + 1} of {len(STAGES)}) - task {spec['task']} - {doc.name}\n"
-    thinking = ", ".join((ROOT / "skills" / s / "SKILL.md").as_posix() for s in spec.get("thinking", []))
+    thinking = ", ".join(sh(ROOT / "skills" / s / "SKILL.md") for s in spec.get("thinking", []))
     if stage == "intake":
         lines = [head, "Fill each input from the conversation and the documents first. Ask the person only for what is left,",
                  "in their language, in one message.",
@@ -363,10 +363,10 @@ def guidance(doc: Path, job: dict) -> str:
             got = job["inputs"].get(item["id"])
             mark = f"answered ({got['source']})" if got else "OPEN"
             lines.append(f"  [{item['id']}] {mark}: {item['ask']}  Why: {item['why']}")
-        lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value \"...\"", f"Then: {ME} check {d}"]
+        lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value=\"...\"", f"Then: {ME} check {d}"]
         return "\n".join(lines)
     if stage == "skeleton":
-        return "\n".join([head, f"Write the reasoning skeleton to {sk_path.as_posix()}. Write no prose yet: {doc.name} must stay empty until this passes.",
+        return "\n".join([head, f"Write the reasoning skeleton to {sh(sk_path)}. Write no prose yet: {doc.name} must stay empty until this passes.",
                           "Fill this in. Where a value shows choices (a|b), pick one. Leave out the keys marked 'only for' a case that is not yours.",
                           ("This task uses the explain form: options, criteria and matrix are required." if spec["form"] == "explain" else
                            "This task uses the parallel form: there are no options, criteria or matrix." if spec["form"] == "parallel" else
@@ -374,30 +374,30 @@ def guidance(doc: Path, job: dict) -> str:
                            "and leave out options, criteria, matrix, choice and because."),
                           "An item is a fact with a source, a judgment with a criterion, or an unknown with find (how it could be found out).",
                           template(spec),
-                          f"Read the task guide: {spec['guide']}",
+                          f"Read the task guide: {sh(spec['guide'])}",
                           (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
     if stage == "draft":
-        return "\n".join([head, f"Write {doc.as_posix()} from the skeleton.",
+        return "\n".join([head, f"Write {d} from the skeleton.",
                           "- Copy conclusion.text word for word into the first 12 non-empty lines.",
                           "- Every group title appears in a heading. Other headings from the guide's shape are allowed around them.",
                           "- A takeaway line ('Takeaway: ...') sits within three lines above each table or code block.",
                           "- A sentence that claims a change carries a number. No flat list has more than 5 items.",
                           "If you later change the conclusion or a group title, change the skeleton and the document together.",
                           "In Claude Code a hook reruns these rules after every write. While you are mid-edit, finish the edit, then run check.",
-                          f"Shape and common failures: {spec['guide']}", f"Then: {ME} check {d}"])
+                          f"Shape and common failures: {sh(spec['guide'])}", f"Then: {ME} check {d}"])
     if stage == "review":
         reviews, rounds = job["reviews"], review_rounds(doc, job)
         lines = [head]
-        task = [f"give it two paths only: {doc.resolve().as_posix()} and {sk_path.resolve().as_posix()}. Do not review your own text.",
-                f"Save its JSON array as {findings_path.as_posix()}, then run: {ME} review {d}",
+        task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
+                f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
                 "The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
                 "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
         if not reviews and rounds >= MAX_REVIEWS:
             lines += [f"This document already had {rounds} review rounds in earlier jobs (the log counts them across jobs), and a third is refused.",
                       "This job has no review of its own, so it cannot be stamped. Report the document as a draft and say why."]
         elif not reviews:
-            lines += ["Get an independent review. Spawn the logic-adversary agent (" + (ROOT / "agents/logic-adversary.md").as_posix() + ")",
+            lines += ["Get an independent review. Spawn the logic-adversary agent (" + sh(ROOT / "agents/logic-adversary.md") + ")",
                       "(agent type logicstack:logic-adversary in Claude Code) and " + task[0], *task[1:]]
         else:
             found = open_findings(doc, job)
@@ -734,7 +734,8 @@ def cmd_log(a) -> int:
         if r["event"] == "check" and not r.get("ok") and isinstance(r.get("rules"), list):
             for rule in map(str, r["rules"]):
                 failed[rule] = failed.get(rule, 0) + 1
-    answers = [r for _, r in rows if r["event"] == "answer"]
+    # A corrected answer replaces the earlier one: count the latest answer per input per document.
+    answers = list({(log, r["job"], r.get("id")): r for log, r in rows if r["event"] == "answer"}.values())
     by_source = {s: len([r for r in answers if r.get("source") == s]) for s in sorted(lt.SOURCES)}
     started = len(state)
     count = lambda s: len([v for v in state.values() if v == s])
