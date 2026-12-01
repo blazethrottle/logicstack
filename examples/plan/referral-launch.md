@@ -42,7 +42,7 @@ Takeaway: we promise the free lesson only after one real test shows billing pays
 - One test referral, run from link to booking, must show both free lessons in billing. A reward we cannot pay costs more trust than a later launch.
 - Support answered 14 billing questions a day during the last enrolment campaign (support ticket log, January campaign).
 - Ready-made replies cut the time per referral question. With 40 referred pairs spread over seven weeks, we expect at most 3 referral questions a day in launch week.
-- Releasing to live on 8 May, after the go, leaves two working days before the 12 May email to confirm one live referral link opens. The developer is free of other referral work after 5 May.
+- Releasing to live on 8 May, after the go, leaves one working day, 11 May, before the 12 May email to confirm one live referral link opens. The developer is free of other referral work after 5 May.
 
 ## Launch on 12 May and stay clear of the campaign
 

@@ -6,7 +6,7 @@
 
 **Answer:** Conversion fell because far fewer trials imported their own data (52 to 28 percent), and for new trials the 2 May importer release costs about 5 points against 3 for the shorter trial, so fix the importer first. Over the quarter as a whole the two cost about the same, 3.4 and 2.9 points.
 
-**I need:** your pick now of the importer fix to go first, ahead of any change to trial length or the card requirement. The pick holds unless engineering's estimate, asked for this week, puts delivery after 30 September; only then does restoring the 30-day trial go first instead.
+**I need:** your pick now of the importer fix to go first, ahead of any change to trial length or the card requirement. The pick holds unless engineering's estimate, asked for this week, puts delivery after 30 September; only then does restoring the 30-day trial go first instead, although its gain with the current importer is not measured here.
 
 Sources: billing export (3 July), support ticket log (30 June), eight customer interview notes (8 to 24 June), release log, pricing-page history (1 July). Each part below follows a trial from start to purchase.
 

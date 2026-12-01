@@ -250,7 +250,7 @@
     }
   ],
   "risks": [
-    "The plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. If one of these fails, the 4 percent wholesale rise from May brings the total back to about $24.3k, $20.6k and $23.5k, each above the target, if no cafe leaves; if two fail, it does not.",
+    "The plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. If one of these fails, the 4 percent wholesale rise from May brings the total back to about $24.3k, $20.6k and $23.5k, each above the target, if no cafe leaves. If two fail, it reaches the target only for high churn plus half the cafe sales (about $20.3k); with fewer new subscribers plus either other, it falls short (about $17.4k and $16.6k).",
     "At about 92 percent the roastery has little room for a large unplanned wholesale order."
   ],
   "if_not": "Monthly gross profit drifts from $80.6k to about $79k as shop sales slip, about $22k a month short of the target.",
@@ -261,7 +261,7 @@
     "The $35 acquisition cost comes from a six-week test at small spend, and the cafe pilot covered only 6 cafes."
   ],
   "stamp": {
-    "sha256": "d57a29fe4fc18cf05afd74e29edc0ee0edaaa2a2bf2e6dade038eb802fca51f9",
+    "sha256": "50ecc3f71f94d246532d7de6b7004d750084433e8b55bc501891e9499d51b49a",
     "format": 2,
     "engine": true,
     "task": "strategy",

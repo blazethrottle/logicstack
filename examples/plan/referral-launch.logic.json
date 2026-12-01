@@ -53,7 +53,7 @@
           "criterion": "40 referred pairs spread over seven weeks"
         },
         {
-          "text": "The billing change and the referral link go to live on 8 May, after the go, leaving two working days before the 12 May email to confirm one live link opens",
+          "text": "The billing change and the referral link go to live on 8 May, after the go, leaving one working day, 11 May, before the 12 May email to confirm one live link opens",
           "kind": "judgment",
           "criterion": "every build and test task ends in test billing, and students can only use what is live"
         }
@@ -191,7 +191,7 @@
     "The estimate of at most 3 referral questions a day in launch week is an assumption, not based on past data"
   ],
   "stamp": {
-    "sha256": "f94ddafa0ddeff9cfdbb3b338af17d6ed3a130de29c7bad033b5ec9eac47d739",
+    "sha256": "add5460db0f60060961af262074638516d2588fadee6470fbaf7feff2a945eb9",
     "format": 2,
     "engine": true,
     "task": "plan",

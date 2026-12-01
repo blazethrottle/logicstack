@@ -98,7 +98,7 @@
   ],
   "risks": [
     "Fixing the importer alone may lift import completion only to the early-April level of about 41 percent, which gives conversion of about 14 percent, not 18, while the trial stays at 14 days.",
-    "The effort and delivery date of the importer fix are not in these sources; they decide only the condition on the pick: if engineering puts delivery after 30 September, the fix wins nothing back for this quarter's trials and restoring the 30-day trial, which may be only a setting, goes first instead."
+    "The effort and delivery date of the importer fix are not in these sources; they decide only the condition on the pick: if engineering puts delivery after 30 September, the fix wins nothing back for this quarter's trials and restoring the 30-day trial, which may be only a setting, goes first instead, although its gain with the current importer is not measured here."
   ],
   "if_not": "Conversion for trials started from May stays near 9 percent: at 2,100 trials a quarter that is about 187 fewer paying customers each quarter than at 18 percent.",
   "unverified": [
@@ -106,7 +106,7 @@
     "Eight interviews show reasons, not sizes."
   ],
   "stamp": {
-    "sha256": "1f6d30296aa03e78d82c62b16439d5619bcb3f929812d8e7eb2ddb49cc2294e8",
+    "sha256": "baa2f079e1e95970218a1e544930cdba189bf236cc35fe9e0402132a37254426",
     "format": 2,
     "engine": true,
     "task": "research",
