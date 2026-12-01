@@ -253,6 +253,12 @@ def job_files(data: dict) -> tuple[Path, list[Path]]:
     return cwd, sorted(f for f in cwd.glob("*.job.json") if f.is_file())
 
 
+def near_card_header(header: str) -> bool:
+    """A header that is not the purpose card's but is meant to be: it differs only by case or spaces, or is the Korean word."""
+    folded = "".join(header.split())
+    return header != ls.CARD_HEADER and (folded.lower() == ls.CARD_HEADER or folded == "목적")
+
+
 def card_answer(data: dict) -> int:
     """Answers arrive keyed by the question text. A question whose header is `purpose` is the purpose card: the engine
     records it (answer_purpose_card), and that is the only way a purpose is confirmed. The header of any other question
@@ -286,6 +292,14 @@ def card_answer(data: dict) -> int:
         header, value = str(q.get("header", "")), answers.get(q.get("question"))
         if not header or not isinstance(value, str) or not value.strip():
             continue
+        if near_card_header(header):
+            # A purpose card under another header confirms nothing; say so, or the agent takes the answer as recorded.
+            shown = [sibling(f, ".job.json", ".md") for f, job in found if job["stage"] != "dropped" and ls.proposal(job)
+                     and not ls.confirmed(job) and ls.shows(str(q.get("question") or ""), ls.proposal(job))]
+            if shown:
+                notes.append(f"purpose: nothing recorded for {names(shown)}, because the card's header was {header!r}. The purpose card's "
+                             f"header must be exactly `{ls.CARD_HEADER}`. Ask again with the card that {ENGINE_TEXT} next {sh(shown[0])} prints.")
+                continue
         waiting, holding, unconfirmed = [], [], []
         for f, job in jobs:
             if header in [i["id"] for i in specs[job["task"]]["inputs"]]:

@@ -966,6 +966,8 @@ def purpose_comes_first(c: Case) -> None:
              and call("verify", s)[0] == 1 and "stamp" not in json.loads(s.with_suffix(".logic.json").read_text(encoding="utf-8")),
              f"a new proposal on a stamped job did not move it back to intake: exit {code} {out.strip()[-200:]} stage {j['stage']}")
     c.expect(events(s, "purpose-proposed")[-1].get("reset") is True, "the log does not record that the proposal moved the job back")
+    code, out = call("verify", s)
+    c.expect(code == 1 and "purpose" in out and "card" in out, f"verify after a purpose reset does not name the purpose card: {out.strip()[-200:]}")
     ask_purpose(s)
     call("check", s)
     code, out = call("check", s)
@@ -1044,6 +1046,36 @@ def a_new_purpose_needs_a_new_review(c: Case) -> None:
              f"verify passed a stamped job whose every review came before the confirmed purpose: {out.strip()[-200:]}")
 
 
+def misnamed_purpose_card_is_named(c: Case) -> None:
+    """A purpose card under a header that is not exactly `purpose` confirms nothing, and the hook says why."""
+    t = c.new()
+    d = t / "m.md"
+    call("start", "decision", d)
+    register(d)
+    card = printed_card(d)
+    for header in ("Purpose", " purpose ", "PURPOSE", "목적"):
+        note = card_answer(t, [{**card, "header": header}], {card["question"]: "Correct"})
+        j = job_of(d)
+        c.expect("exactly `purpose`" in note and not ls.confirmed(j) and ls.proposal(j) and not j["purpose"]["corrections"]
+                 and not events(d, "purpose-confirmed") and not events(d, "purpose-corrected"),
+                 f"a purpose card under the header {header!r} was recorded, or the hook did not name the header: {note[-200:]!r}")
+    note = card_answer(t, [{"header": "Purpose", "question": "Who decides?", "options": card["options"], "multiSelect": False}],
+                       {"Who decides?": "Correct"})
+    c.expect("exactly `purpose`" not in note, f"a card that shows no registered proposal was taken for a purpose card: {note[-200:]!r}")
+
+
+def purpose_first_without_a_skeleton(c: Case) -> None:
+    """A job past intake with no confirmed purpose and no skeleton fails on the purpose (O2), not on the skeleton."""
+    t = c.new()
+    for stage in ("skeleton", "draft", "review"):
+        d = t / f"no-purpose-{stage}.md"
+        ls.save_job(d, {"task": "decision", "stage": stage, "adopted": False, "reviews": [],
+                        "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}})
+        code, out = call("check", d)
+        c.expect(code == 1 and "O2" in out and "G1" not in out,
+                 f"a job in stage {stage} with no confirmed purpose and no skeleton did not fail on the purpose first: {out.strip()[-200:]}")
+
+
 def stamp_without_a_job_needs_the_card(c: Case) -> None:
     """With no job file beside it, an engine stamp counts only when its hashed claims record the card (or a migration)."""
     t = c.new()
@@ -1120,7 +1152,7 @@ def truth() -> list[str]:
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
-                    stamp_without_a_job_needs_the_card,
+                    misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     examples_carry_engine_stamps,
                     docs_match_the_code):
         try:

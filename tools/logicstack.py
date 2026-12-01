@@ -528,7 +528,8 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     if stage == "intake":
         return [("O2", purpose)] if purpose else lt.check_inputs(spec, job["inputs"])
     if not sk_path.is_file():
-        return [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
+        # The skeleton carries the confirmed purpose, so it cannot be written before the person confirms one.
+        return [("O2", purpose)] if purpose else [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
     sk = lt.load_skeleton(sk_path)
     fails = ([("O2", purpose)] if purpose else []) + lt.check_inputs(spec, job["inputs"]) + lt.check_purpose(sk, confirmed(job))
     fails += lt.check_skeleton(sk) + lt.check_task(sk, spec)
@@ -1121,6 +1122,12 @@ def unverified(doc: Path) -> str:
         if stamp.get("purpose") != "card" and not stamp.get("migrated"):
             return (f"The engine stamp of {doc.name} records no purpose the person confirmed, so it does not count. "
                     f"Bring the document under the engine: {ME} start <task> {sh(doc)} --adopt")
+    elif job_path.is_file():
+        # A new purpose removed the stamp and moved the job back to intake: the next step is the purpose card, not check.
+        job = read_job(job_path)
+        purpose = purpose_gate(doc, job) if job["stage"] not in ("stamped", "dropped") else ""
+        if purpose:
+            return f"No valid stamp. {purpose}"
     return "" if kind == "engine" else why
 
 
