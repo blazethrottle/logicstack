@@ -1026,6 +1026,13 @@ def a_new_purpose_needs_a_new_review(c: Case) -> None:
     code, out = call("stamp", d)
     c.expect(code == 1 and "F1" in out and "purpose changed after the last review" in out,
              f"stamp passed on reviews of an earlier purpose, or did not say why: exit {code} {out.strip()[-300:]}")
+    # the log backs the job file: deleting the job's count of earlier reviews does not let them back the stamp
+    job = job_of(d)
+    job["purpose"]["confirmed"].pop("reviews_before", None)
+    ls.save_job(d, job)
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "purpose changed after the last review" in out,
+             f"stamp passed once the job file no longer said which reviews came before the purpose: exit {code} {out.strip()[-300:]}")
     out = call("next", d)[1]
     c.expect("purpose changed after the last review" in out and "Do not start another review" not in out and "Then stamp" not in out
              and "logic-adversary" in out,
@@ -1033,13 +1040,18 @@ def a_new_purpose_needs_a_new_review(c: Case) -> None:
     findings(d)
     code, out = call("review", d)
     c.expect(code == 0 and "F3" not in out, f"the two-round limit blocked the review of the new purpose: exit {code} {out.strip()[-200:]}")
+    call("next", d)
+    findings(d)
+    c.expect(call("review", d)[0] == 0, "the second review round of the new purpose was refused")
+    code, out = call("review", d)
+    c.expect(code == 1 and "F3" in out, f"F3: a third review round of the new purpose was accepted: exit {code}")
     code, out = call("stamp", d)
-    c.expect(code == 0 and call("verify", d)[0] == 0 and stamp_of(d).get("review_rounds") == 3,
+    c.expect(code == 0 and call("verify", d)[0] == 0 and stamp_of(d).get("review_rounds") == 4,
              f"the review of the new purpose did not back a stamp, or the stamp under-reports the rounds: {out.strip()[-200:]} {stamp_of(d)}")
-    c.expect(len(job_of(d)["reviews"]) == 3 and len(events(d, "review")) == 3, "review records or review events were deleted")
+    c.expect(len(job_of(d)["reviews"]) == 4 and len(events(d, "review")) == 4, "review records or review events were deleted")
     # verify asks the same: a stamped job whose every review came before the confirmed purpose does not count
     job = job_of(d)
-    job["purpose"]["confirmed"]["reviews_before"] = 3
+    job["purpose"]["confirmed"]["reviews_before"] = 4
     ls.save_job(d, job)
     code, out = call("verify", d)
     c.expect(code == 1 and "G1" in out and "purpose changed after the last review" in out,

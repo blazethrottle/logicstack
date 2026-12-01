@@ -335,22 +335,33 @@ def review_rounds(doc: Path, job: dict) -> int:
     return max(len(job["reviews"]), sum(1 for r in history(doc) if r["event"] == "review"))
 
 
-def superseded(job: dict) -> int:
+def superseded(doc: Path, job: dict) -> int:
     """How many of the job's review records were recorded before the person confirmed its current purpose. They checked
-    the text against an earlier purpose, so they do not back a stamp. A purpose confirmed by an earlier engine has none."""
+    the text against an earlier purpose, so they do not back a stamp. The job file counts them when the card confirms;
+    the log, when it holds a start for the document, counts the reviews since that start before the last confirmation,
+    and the larger count holds, so that editing the job file alone does not bring them back. A purpose confirmed by an
+    earlier engine has none."""
     conf = confirmed(job)
-    return min(conf.get("reviews_before") or 0, len(job["reviews"])) if conf else 0
+    if not conf:
+        return 0
+    count = conf.get("reviews_before") or 0
+    events = since_last_start(doc)
+    if events:
+        marks = [i for i, r in enumerate(events) if r["event"] == "purpose-confirmed"]
+        if marks:
+            count = max(count, sum(1 for r in events[:marks[-1]] if r["event"] == "review" and r.get("ok", True)))
+    return min(count, len(job["reviews"]))
 
 
-def current_reviews(job: dict) -> list[dict]:
+def current_reviews(doc: Path, job: dict) -> list[dict]:
     """The reviews recorded since the person confirmed the current purpose: the only ones that back a stamp."""
-    return job["reviews"][superseded(job):]
+    return job["reviews"][superseded(doc, job):]
 
 
 def limit_rounds(doc: Path, job: dict) -> int:
     """The review rounds the two-round limit counts: every round of the document, less the rounds of this job that came
     before its current purpose. A new purpose needs a new review, so those rounds do not use up the limit."""
-    return review_rounds(doc, job) - superseded(job)
+    return review_rounds(doc, job) - superseded(doc, job)
 
 
 def purpose_changed(doc: Path) -> str:
@@ -416,7 +427,7 @@ def job_problem(doc: Path, job: dict, sk: dict) -> str:
                     f"stamped. Register the purpose and ask the card: {register_line(doc)}")
         if stamp.get("purpose") != "card" or stamp.get("purpose_confirmed") != conf.get("at"):
             return f"The stamp of {doc.name} does not record the purpose confirmation its job holds, so the stamp is not backed by it."
-        if not current_reviews(job):
+        if not current_reviews(doc, job):
             return "The stamp matches, but it is not backed by a review. " + purpose_changed(doc)
         fails = lt.check_purpose(sk, conf)
         if fails:
@@ -740,7 +751,7 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           "In Claude Code a hook reruns these rules after every write. While you are mid-edit, finish the edit, then run check.",
                           f"Shape and common failures: {sh(spec['guide'])}", f"Then: {ME} check {d}"])
     if stage == "review":
-        reviews, rounds = current_reviews(job), limit_rounds(doc, job)
+        reviews, rounds = current_reviews(doc, job), limit_rounds(doc, job)
         lines = [head]
         task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
@@ -758,7 +769,7 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
         else:
             found = open_findings(doc, job)
             current = reviews[-1].get("target") == content(doc)
-            lines += [f"Review rounds so far: {rounds}" + (" since the person confirmed the current purpose" if superseded(job) else "")
+            lines += [f"Review rounds so far: {rounds}" + (" since the person confirmed the current purpose" if superseded(doc, job) else "")
                       + f". Open findings: {len(found)}. The last review read "
                       + ("this text." if current else "an earlier text (the document or the skeleton changed since)."),
                       *list_open(found), "Deal with each finding in the document. " + CLOSE,
@@ -958,7 +969,7 @@ def cmd_review(a) -> int:
     refuse_unless(job, "review", doc)
     rounds, used = review_rounds(doc, job), limit_rounds(doc, job)
     if used >= MAX_REVIEWS:
-        lt.report([("F3", f"This document already had {used} review rounds" + (" for its current purpose" if superseded(job) else "")
+        lt.report([("F3", f"This document already had {used} review rounds" + (" for its current purpose" if superseded(doc, job) else "")
                           + " (the log counts them across jobs, so dropping or restarting "
                           f"a job does not reset them). Reviews of a text that keeps changing do not converge. "
                           f"Fix or resolve what is open and stamp: {ME} stamp {sh(doc)}")])
@@ -999,7 +1010,7 @@ def cmd_stamp(a) -> int:
         fails.append(("F1", "No independent review is recorded in this job. " + (
             f"This document already used its {MAX_REVIEWS} review rounds in earlier jobs, so this job cannot be stamped: report it as a draft."
             if limit_rounds(doc, job) >= MAX_REVIEWS else f"Run: {ME} next {sh(doc)}")))
-    elif not current_reviews(job):
+    elif not current_reviews(doc, job):
         fails.append(("F1", purpose_changed(doc)))
     else:
         found = open_findings(doc, job)
@@ -1124,8 +1135,12 @@ def unverified(doc: Path) -> str:
                     f"Bring the document under the engine: {ME} start <task> {sh(doc)} --adopt")
     elif job_path.is_file():
         # A new purpose removed the stamp and moved the job back to intake: the next step is the purpose card, not check.
-        job = read_job(job_path)
-        purpose = purpose_gate(doc, job) if job["stage"] not in ("stamped", "dropped") else ""
+        # A job file or a log that cannot be read leaves the message as it was: this only names the next step.
+        try:
+            job = read_job(job_path)
+            purpose = purpose_gate(doc, job) if job["stage"] not in ("stamped", "dropped") else ""
+        except (lt.BadInput, OSError):
+            purpose = ""
         if purpose:
             return f"No valid stamp. {purpose}"
     return "" if kind == "engine" else why
