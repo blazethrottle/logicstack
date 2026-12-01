@@ -87,174 +87,204 @@ def log_line(folder: Path, start: str) -> str:
     return next((l for l in call("log", folder)[1].splitlines() if l.startswith(start)), "")
 
 
+SCRATCH: list[Path] = []  # the one temp folder of this run; every folder a test makes goes inside it
+
+
+def scratch() -> Path:
+    """A fresh folder inside the run's temp folder, which run() removes at the end, also when a section fails."""
+    if not SCRATCH:
+        raise RuntimeError("scratch() is called only inside run()")
+    return Path(tempfile.mkdtemp(dir=SCRATCH[-1]))
+
+
 def project() -> Path:
-    t = Path(tempfile.mkdtemp())
+    t = scratch()
     (t / ".logicstack.json").write_text("{}", encoding="utf-8")
     return t
 
 
+def remove(folder: Path) -> None:
+    """Delete a folder for good: a file left read-only is made writable first, and a folder that stays is an error."""
+    def writable(func, path, _exc):
+        os.chmod(path, 0o700)
+        func(path)
+    shutil.rmtree(folder, onerror=writable)
+
+
 def run() -> tuple[set, list]:
     bad, proven = [], set()
+    base = Path(tempfile.mkdtemp(prefix="logicstack-test-"))
+    SCRATCH.append(base)
+    try:
+        flow(proven, bad)
+        bad += truth()
+    finally:
+        SCRATCH.pop()
+        try:
+            remove(base)
+        except OSError as e:
+            bad.append(f"the test run could not remove its temp folder {base}: {e}")
+    if base.exists():
+        bad.append(f"the test run left its temp folder behind: {base}")
+    return proven, bad
 
+
+def flow(proven: set, bad: list) -> None:
     def expect(cond, msg):
         if not cond:
             bad.append(msg)
 
-    with tempfile.TemporaryDirectory() as t:
-        t = Path(t)
-        (t / ".logicstack.json").write_text("{}", encoding="utf-8")
+    t = scratch()
+    (t / ".logicstack.json").write_text("{}", encoding="utf-8")
 
-        # the whole path, and every refusal on the way
-        doc = t / "a" / "plan.md"
-        code, out = call("next", doc)
-        expect(code == 1 and "No job" in out, "next without a job was not refused")
-        expect(call("start", "decision", doc)[0] == 0, "start failed")
-        code, out = call("check", doc)
-        expect(code == 1 and "S13" in out, "intake passed with no answers")
-        if code == 1 and "S13" in out:
-            proven.add("S13")
-        answer_all(doc)
-        expect(call("check", doc)[0] == 0, "intake did not pass with every input answered")
-        doc.write_text(DOC, encoding="utf-8")                      # prose before the skeleton passed
-        write_skeleton(doc)
-        code, out = call("check", doc)
-        expect(code == 1 and "O1" in out, "O1: prose written before the skeleton passed was accepted")
-        if code == 1 and "O1" in out:
-            proven.add("O1")
-        doc.write_text("", encoding="utf-8")
-        expect(call("check", doc)[0] == 0, "skeleton stage did not pass")
-        code, out = call("check", doc)
-        expect(code == 1 and "empty" in out, "draft passed with an empty document")
-        doc.write_text(DOC, encoding="utf-8")
-        expect(call("check", doc)[0] == 0, "draft did not pass")
-        code, out = call("stamp", doc)
-        expect(code == 1 and "No independent review" in out, "stamped without a review")
-        quote = "There are 800 subscribers"
-        doc.with_suffix(".findings.json").write_text(json.dumps([{"rule": "gap", "quote": quote, "why": "w", "fix": "f"}]), encoding="utf-8")
-        expect(call("review", doc)[0] == 0, "review was not recorded")
-        code, out = call("stamp", doc)
-        expect(code == 1 and "open" in out, "stamped with an open finding")
-        # the real incident: the author rewrites the quoted sentence, the finding's quote is gone, nobody reads the new text
-        doc.write_text(DOC.replace(quote, "There are 800 readers on the list"), encoding="utf-8")
-        expect(call("stamp", doc)[0] == 0, "stamp failed after the finding was fixed")
-        if stamp_of(doc)["reviewed"] == "before-edit":
-            proven.add("F2")
-        else:
-            bad.append("F2: a text edited after its review was stamped reviewed: " + str(stamp_of(doc)["reviewed"]))
-        expect(stamp_of(doc)["skeleton_first"] is False, "skeleton_first: the text existed before the skeleton passed (O1 fired), "
-                                                         "yet the stamp says skeleton_first: true")
-        expect(call("verify", doc)[0] == 0, "verify failed on a fresh stamp")
-        doc.write_text(doc.read_text(encoding="utf-8") + "\nOne more sentence.\n", encoding="utf-8")
-        expect(call("verify", doc)[0] == 1, "the stamp survived an edit")
-        code, out = call("check", doc)
-        expect(code == 1 and "back in stage review" in out, "an edited stamped job was not reopened")
+    # the whole path, and every refusal on the way
+    doc = t / "a" / "plan.md"
+    code, out = call("next", doc)
+    expect(code == 1 and "No job" in out, "next without a job was not refused")
+    expect(call("start", "decision", doc)[0] == 0, "start failed")
+    code, out = call("check", doc)
+    expect(code == 1 and "S13" in out, "intake passed with no answers")
+    if code == 1 and "S13" in out:
+        proven.add("S13")
+    answer_all(doc)
+    expect(call("check", doc)[0] == 0, "intake did not pass with every input answered")
+    doc.write_text(DOC, encoding="utf-8")                      # prose before the skeleton passed
+    write_skeleton(doc)
+    code, out = call("check", doc)
+    expect(code == 1 and "O1" in out, "O1: prose written before the skeleton passed was accepted")
+    if code == 1 and "O1" in out:
+        proven.add("O1")
+    doc.write_text("", encoding="utf-8")
+    expect(call("check", doc)[0] == 0, "skeleton stage did not pass")
+    code, out = call("check", doc)
+    expect(code == 1 and "empty" in out, "draft passed with an empty document")
+    doc.write_text(DOC, encoding="utf-8")
+    expect(call("check", doc)[0] == 0, "draft did not pass")
+    code, out = call("stamp", doc)
+    expect(code == 1 and "No independent review" in out, "stamped without a review")
+    quote = "There are 800 subscribers"
+    doc.with_suffix(".findings.json").write_text(json.dumps([{"rule": "gap", "quote": quote, "why": "w", "fix": "f"}]), encoding="utf-8")
+    expect(call("review", doc)[0] == 0, "review was not recorded")
+    code, out = call("stamp", doc)
+    expect(code == 1 and "open" in out, "stamped with an open finding")
+    # the real incident: the author rewrites the quoted sentence, the finding's quote is gone, nobody reads the new text
+    doc.write_text(DOC.replace(quote, "There are 800 readers on the list"), encoding="utf-8")
+    expect(call("stamp", doc)[0] == 0, "stamp failed after the finding was fixed")
+    if stamp_of(doc)["reviewed"] == "before-edit":
+        proven.add("F2")
+    else:
+        bad.append("F2: a text edited after its review was stamped reviewed: " + str(stamp_of(doc)["reviewed"]))
+    expect(stamp_of(doc)["skeleton_first"] is False, "skeleton_first: the text existed before the skeleton passed (O1 fired), "
+                                                     "yet the stamp says skeleton_first: true")
+    expect(call("verify", doc)[0] == 0, "verify failed on a fresh stamp")
+    doc.write_text(doc.read_text(encoding="utf-8") + "\nOne more sentence.\n", encoding="utf-8")
+    expect(call("verify", doc)[0] == 1, "the stamp survived an edit")
+    code, out = call("check", doc)
+    expect(code == 1 and "back in stage review" in out, "an edited stamped job was not reopened")
 
-        # a review with nothing to fix, on the text that is stamped
-        doc2 = t / "b.md"
-        to_review(doc2)
-        doc2.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
-        expect(call("review", doc2)[0] == 0 and call("stamp", doc2)[0] == 0, "clean review did not stamp")
-        expect(stamp_of(doc2)["reviewed"] == "current" and stamp_of(doc2)["skeleton_first"] is True, "clean stamp fields are wrong")
+    # a review with nothing to fix, on the text that is stamped
+    doc2 = t / "b.md"
+    to_review(doc2)
+    doc2.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
+    expect(call("review", doc2)[0] == 0 and call("stamp", doc2)[0] == 0, "clean review did not stamp")
+    expect(stamp_of(doc2)["reviewed"] == "current" and stamp_of(doc2)["skeleton_first"] is True, "clean stamp fields are wrong")
 
-        # F3: the review loop that never converges is cut at two rounds
-        doc6 = t / "f.md"
-        to_review(doc6)
-        doc6.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
-        expect(call("review", doc6)[0] == 0 and call("review", doc6)[0] == 0, "two review rounds were not accepted")
-        code, out = call("review", doc6)
-        if code == 1 and "F3" in out:
-            proven.add("F3")
-        else:
-            bad.append("F3: a third review round was accepted")
+    # F3: the review loop that never converges is cut at two rounds
+    doc6 = t / "f.md"
+    to_review(doc6)
+    doc6.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
+    expect(call("review", doc6)[0] == 0 and call("review", doc6)[0] == 0, "two review rounds were not accepted")
+    code, out = call("review", doc6)
+    if code == 1 and "F3" in out:
+        proven.add("F3")
+    else:
+        bad.append("F3: a third review round was accepted")
 
-        # T1: the wrong task for the question
-        doc3 = t / "c.md"
-        call("start", "decision", doc3)
-        answer_all(doc3, "assumed")
-        call("check", doc3)
-        wrong = json.loads(json.dumps(SK))
-        wrong["expected_response"] = "understand"
-        write_skeleton(doc3, wrong)
-        code, out = call("check", doc3)
-        expect(code == 1 and "T1" in out, "T1: a decision task accepted the response 'understand'")
-        if code == 1 and "T1" in out:
-            proven.add("T1")
+    # T1: the wrong task for the question
+    doc3 = t / "c.md"
+    call("start", "decision", doc3)
+    answer_all(doc3, "assumed")
+    call("check", doc3)
+    wrong = json.loads(json.dumps(SK))
+    wrong["expected_response"] = "understand"
+    write_skeleton(doc3, wrong)
+    code, out = call("check", doc3)
+    expect(code == 1 and "T1" in out, "T1: a decision task accepted the response 'understand'")
+    if code == 1 and "T1" in out:
+        proven.add("T1")
 
-        # an existing document enters only with --adopt, and the stamp says so
-        doc4 = t / "d.md"
-        doc4.write_text(DOC, encoding="utf-8")
-        expect(call("start", "decision", doc4)[0] == 1, "start accepted an existing document without --adopt")
-        expect(call("start", "decision", doc4, "--adopt")[0] == 0, "--adopt was refused")
-        answer_all(doc4, "assumed")
-        call("check", doc4); write_skeleton(doc4); call("check", doc4); call("check", doc4)
-        doc4.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
-        call("review", doc4)
-        expect(call("stamp", doc4)[0] == 0, "adopted job did not stamp")
-        s = stamp_of(doc4)
-        expect(s["skeleton_first"] is False and s["assumed_inputs"] == sorted(INPUTS), "adopted stamp does not record adoption or assumed inputs")
+    # an existing document enters only with --adopt, and the stamp says so
+    doc4 = t / "d.md"
+    doc4.write_text(DOC, encoding="utf-8")
+    expect(call("start", "decision", doc4)[0] == 1, "start accepted an existing document without --adopt")
+    expect(call("start", "decision", doc4, "--adopt")[0] == 0, "--adopt was refused")
+    answer_all(doc4, "assumed")
+    call("check", doc4); write_skeleton(doc4); call("check", doc4); call("check", doc4)
+    doc4.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
+    call("review", doc4)
+    expect(call("stamp", doc4)[0] == 0, "adopted job did not stamp")
+    s = stamp_of(doc4)
+    expect(s["skeleton_first"] is False and s["assumed_inputs"] == sorted(INPUTS), "adopted stamp does not record adoption or assumed inputs")
 
-        # the transition table: every (stage, command) pair is accepted or refused as ACCEPTS says
-        pairs = 0
-        for stage in ls.STAGES:
-            for cmd in ("answer", "review", "stamp"):
-                doc5 = t / f"t-{stage}-{cmd}.md"
-                doc5.write_text(DOC, encoding="utf-8")
-                write_skeleton(doc5)
-                ls.save_job(doc5, {"task": "decision", "stage": stage, "adopted": False, "reviews": [],
-                                   "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}})
-                doc5.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
-                args = [cmd, doc5] + (["decider", "--source", "user", "--value", "y"] if cmd == "answer" else [])
-                code, out = call(*args)
-                refused = "is not accepted in stage" in out
-                pairs += 1
-                if refused == (stage in ls.ACCEPTS[cmd]):
-                    bad.append(f"transition {stage} x {cmd}: refused={refused}, table says accepted={stage in ls.ACCEPTS[cmd]}")
-        expect(pairs == len(ls.STAGES) * 3, "transition table was not walked in full")
+    # the transition table: every (stage, command) pair is accepted or refused as ACCEPTS says
+    pairs = 0
+    for stage in ls.STAGES:
+        for cmd in ("answer", "review", "stamp"):
+            doc5 = t / f"t-{stage}-{cmd}.md"
+            doc5.write_text(DOC, encoding="utf-8")
+            write_skeleton(doc5)
+            ls.save_job(doc5, {"task": "decision", "stage": stage, "adopted": False, "reviews": [],
+                               "inputs": {i: {"value": "x", "source": "user"} for i in INPUTS}})
+            doc5.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
+            args = [cmd, doc5] + (["decider", "--source", "user", "--value", "y"] if cmd == "answer" else [])
+            code, out = call(*args)
+            refused = "is not accepted in stage" in out
+            pairs += 1
+            if refused == (stage in ls.ACCEPTS[cmd]):
+                bad.append(f"transition {stage} x {cmd}: refused={refused}, table says accepted={stage in ls.ACCEPTS[cmd]}")
+    expect(pairs == len(ls.STAGES) * 3, "transition table was not walked in full")
 
-        # a dropped job refuses further steps and is counted
-        doc7 = t / "g.md"
-        call("start", "decision", doc7)
-        expect(call("drop", doc7)[0] == 0, "drop failed")
-        code, out = call("check", doc7)
-        expect(code == 1 and "was dropped" in out, "a dropped job accepted a step")
+    # a dropped job refuses further steps and is counted
+    doc7 = t / "g.md"
+    call("start", "decision", doc7)
+    expect(call("drop", doc7)[0] == 0, "drop failed")
+    code, out = call("check", doc7)
+    expect(code == 1 and "was dropped" in out, "a dropped job accepted a step")
 
-        # the log reports its denominators
-        code, out = call("log", t)
-        expect("of " in out and "Not in this log" in out and "jobs started:" in out and "jobs dropped: 1 of 6" in out, "log does not print its denominators or its blind spot")
-        started = [l for l in out.splitlines() if l.startswith("jobs started:")]
-        expect(started and int(started[0].split(":")[1]) == 6, f"log counted the wrong number of started jobs: {started}")
-        # plan.md was stamped, then edited and reopened: it is open now, not stamped
-        expect("jobs stamped: 2 of 6" in out and "jobs still open: 3 of 6" in out, "log: a reopened job is still counted as stamped")
+    # the log reports its denominators
+    code, out = call("log", t)
+    expect("of " in out and "Not in this log" in out and "jobs started:" in out and "jobs dropped: 1 of 6" in out, "log does not print its denominators or its blind spot")
+    started = [l for l in out.splitlines() if l.startswith("jobs started:")]
+    expect(started and int(started[0].split(":")[1]) == 6, f"log counted the wrong number of started jobs: {started}")
+    # plan.md was stamped, then edited and reopened: it is open now, not stamped
+    expect("jobs stamped: 2 of 6" in out and "jobs still open: 3 of 6" in out, "log: a reopened job is still counted as stamped")
 
-        # a value the file cannot hold must not destroy the job that was already saved
-        doc7 = t / "broken-write.md"
-        assert call("start", "decision", doc7)[0] == 0 and call("answer", doc7, "decider", "--source", "user", "--value", "the lead")[0] == 0
-        try:
-            call("answer", doc7, "deadline", "--source", "user", "--value", "Fri" + chr(0xDCEC))
-        except UnicodeEncodeError:
-            pass
-        try:
-            kept = json.loads(doc7.with_suffix(".job.json").read_text(encoding="utf-8"))["inputs"]
-        except ValueError:
-            kept = None
-        expect(kept is not None and kept.get("decider", {}).get("value") == "the lead", "a failed write destroyed the saved job")
-    bad += truth()
-    return proven, bad
+    # a value the file cannot hold must not destroy the job that was already saved
+    doc7 = t / "broken-write.md"
+    assert call("start", "decision", doc7)[0] == 0 and call("answer", doc7, "decider", "--source", "user", "--value", "the lead")[0] == 0
+    try:
+        call("answer", doc7, "deadline", "--source", "user", "--value", "Fri" + chr(0xDCEC))
+    except UnicodeEncodeError:
+        pass
+    try:
+        kept = json.loads(doc7.with_suffix(".job.json").read_text(encoding="utf-8"))["inputs"]
+    except ValueError:
+        kept = None
+    expect(kept is not None and kept.get("decider", {}).get("value") == "the lead", "a failed write destroyed the saved job")
 
 
 class Case:
     """One section of truth(): fresh project folders, and a list of what went wrong."""
 
-    def __init__(self, bad: list, made: list):
-        self.bad, self.made = bad, made
+    def __init__(self, bad: list):
+        self.bad = bad
 
     def expect(self, cond, msg) -> None:
         if not cond:
             self.bad.append(msg)
 
     def new(self) -> Path:
-        self.made.append(project())
-        return self.made[-1]
+        return project()
 
 
 def findings_live_in_the_job(c: Case) -> None:
@@ -502,8 +532,7 @@ def malformed_input_is_refused(c: Case) -> None:
 
 def log_counts_each_job_once(c: Case) -> None:
     # Jobs outside a project root keep their log in their own folder; log <dir> must still find them.
-    loose = Path(tempfile.mkdtemp())
-    c.made.append(loose)
+    loose = scratch()
     if ls.project_root(loose) == loose:
         for sub in ("q1", "q2"):
             call("start", "decision", loose / sub / "plan.md")
@@ -765,16 +794,13 @@ def truth() -> list[str]:
     """The stamp says only what the program can prove, and only the engine writes a stamp that counts as done.
     Each section runs on its own, so a crash in one is reported and does not hide the others."""
     bad: list[str] = []
-    made: list[Path] = []
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, examples_carry_engine_stamps, docs_match_the_code):
         try:
-            section(Case(bad, made))
+            section(Case(bad))
         except Exception as e:
             bad.append(f"{section.__name__} crashed: {type(e).__name__}: {e}")
-    for p in made:
-        shutil.rmtree(p, ignore_errors=True)
     return bad
 
 
