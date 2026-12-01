@@ -1,7 +1,7 @@
 {
   "task": "market-analysis",
-  "stage": "stamped",
-  "adopted": false,
+  "stage": "review",
+  "adopted": true,
   "inputs": {
     "decision": {
       "value": "Whether the chain should add e-bike servicing at its five shops next year (go or no-go, and if go, how many shops first).",
@@ -20,31 +20,18 @@
       "source": "document"
     }
   },
-  "reviews": [
-    {
-      "doc": "add4d3c5b6287f524a68085bd9f55ab1cdf78ab231f93dbfe08b3d502ddce55f",
-      "kept": 3,
-      "dropped": 0,
-      "findings": [
-        {
-          "rule": "missing",
-          "quote": "One trained technician and one tool set cost about 7,800 per shop.",
-          "why": "The supply section says repair needs maker software licences and replacement parts, but the 7,800 set-up cost and the payback table leave out licence fees, which may recur, and any parts stock, so both payback figures are too low.",
-          "fix": "Add an estimated line for diagnostic software licences and an opening parts stock to the set-up cost, or state that payback will be recalculated once the distributors quote, and add the licence cost to Not verified."
-        },
-        {
-          "rule": "criterion",
-          "quote": "the two central shops are where the set-up cost is covered fastest",
-          "why": "Choosing two shops over five rests on the fastest payback alone, but the document gives no reason why payback speed beats total gross profit (about 23,800 a year against about 15,000), and it sets no payback limit that would show 1.6 years is too long or that 1.0 year is enough to count as justified.",
-          "fix": "State the decision criterion and its reason, for example 'payback within 12 months because of cash limits', then judge both options against it and say whether the three other shops follow later."
-        },
-        {
-          "rule": "gap",
-          "quote": "a walk-in shop with a wait under one week would win jobs without cutting price",
-          "why": "The rival data shows only wait times, plus the price of one rival (the mobile mechanic); the dealer centres' prices are not shown, so 'without cutting price' and the 110 job value behind the revenue estimate depend on an unstated assumption that riders accept that price in exchange for a shorter wait.",
-          "fix": "Add the dealer centres' prices for a battery or motor job from the same phone check, or mark 'without cutting price' as an assumption and show payback at a lower job value."
-        }
-      ]
-    }
-  ]
+  "reviews": [],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Our shops turn away about 30 e-bike repair jobs a month, and e-bikes are a fast-growing share of our repair requests.",
+      "for": "The owner of the five-shop bike chain, who decides which services the shops offer next year.",
+      "achieve": "A go or no-go on adding e-bike servicing next year, grounded in the local market, and how many shops start first.",
+      "state": "The owner has decided go or no-go on e-bike servicing for next year and, if go, has named the shops that start first.",
+      "at": "2026-12-01T20:22:29",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "795391ddba412041f9c89bb15e2a6b6268b6d0b2821067426197da5336960f00"
 }

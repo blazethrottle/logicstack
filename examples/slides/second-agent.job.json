@@ -1,7 +1,7 @@
 {
   "task": "slides",
-  "stage": "stamped",
-  "adopted": false,
+  "stage": "review",
+  "adopted": true,
   "inputs": {
     "audience": {
       "value": "The leadership team of a 25-person booking-software company. They know the product well but have not seen the support numbers. They are neutral on the hire so far.",
@@ -20,37 +20,18 @@
       "source": "document"
     }
   },
-  "reviews": [
-    {
-      "doc": "dcf1197e5d038436d31c76bf555f79dd1a7dbcbcf2105333b73945ea3a486014",
-      "kept": 4,
-      "dropped": 0,
-      "findings": [
-        {
-          "rule": "gap",
-          "quote": "7 customers who left over slow support took 3,500 a month in revenue, about the cost of the hire",
-          "why": "Hiring does not bring back the 7 customers who already left, so setting the hire's 3,400 against revenue already lost assumes, without saying so, that the hire recovers or prevents an equal amount; the cost criterion in the table rests on that assumption.",
-          "fix": "Compare the 3,400 with the revenue the hire is expected to prevent from now on, for example about 3,500 more in monthly revenue lost every six months at the current churn rate and building up over time, and say how much of that the hire would stop."
-        },
-        {
-          "rule": "gap",
-          "quote": "336 even at the full 20 percent, above 300",
-          "why": "The document has only two observations (300 tickets gave 3 hours, 420 gave 11 hours) and sets success at under 4 hours, so it never shows that 336 tickets misses the target or that the chatbot's 'loss continues', but it still rules the chatbot out on that basis.",
-          "fix": "Estimate the wait at 336 tickets from the monthly June to November ticket and response pairs, and state whether it misses the 4-hour target before calling the chatbot a failure on load and cost."
-        },
-        {
-          "rule": "criterion",
-          "quote": "High: our own helpdesk data",
-          "why": "The hire's effect depends on the same untested link between load and wait as the chatbot's, and also on whether a new agent works as fast as the current one, yet only the chatbot is marked down on certainty, and certainty is one of the two reasons in the conclusion.",
-          "fix": "Rate every option's certainty against the same assumptions: the load-to-wait link and the new agent's speed for the hire, the deflection rate for the chatbot. Then check whether the hire still rates high."
-        },
-        {
-          "rule": "missing",
-          "quote": "We ask you to choose today how to fix slow support: a second agent, a chatbot or no change",
-          "why": "Getting the load below 300 needs only about 120 tickets a month taken off the current agent, so a part-time or contract agent, or a chatbot plus part-time cover, is an obvious cheaper option that is never listed or evaluated.",
-          "fix": "Add a part-time or contract agent (and optionally a chatbot plus part-time cover) as an option and rate it on load, cost and certainty, or say why it is ruled out."
-        }
-      ]
-    }
-  ]
+  "reviews": [],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Median first response rose from 3 hours to 11 hours as our one support agent's load grew to 420 tickets a month.",
+      "for": "The leadership team, in a 10-minute slot at their meeting.",
+      "achieve": "Approval to hire a second full-time support agent instead of buying the chatbot.",
+      "state": "By the end of the 10-minute slot the leadership team has decided whether to hire a second full-time agent, so the job can be posted by 5 December.",
+      "at": "2026-12-01T20:22:37",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "972e09d76c9bd2589e4aa334ab9571fe80b912c45e9403b52c3331e6e1b97a0b"
 }

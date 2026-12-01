@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "Our shops turn away about 30 e-bike repair jobs a month, and e-bikes are a fast-growing share of our repair requests.",
+    "for": "The owner of the five-shop bike chain, who decides which services the shops offer next year.",
+    "achieve": "A go or no-go on adding e-bike servicing next year, grounded in the local market, and how many shops start first.",
+    "state": "The owner has decided go or no-go on e-bike servicing for next year and, if go, has named the shops that start first."
+  },
   "questions": [
     {
       "text": "Does the local market for e-bike servicing justify adding e-bike servicing at our shops next year?",
@@ -121,17 +127,5 @@
   ],
   "shared_context": [
     "Amounts are in our local currency, as in all our internal reports."
-  ],
-  "stamp": {
-    "sha256": "589ba3eb42723b83f69d9abbcbc6745cb05c7e4185ee6a110bd8523767d68646",
-    "format": 2,
-    "engine": true,
-    "task": "market-analysis",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

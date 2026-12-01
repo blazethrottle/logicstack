@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "We must raise gross profit by 25 percent within 12 months without new outside funding, while two new coffee shops press on our retail sales.",
+    "for": "The owner of the roastery, who sets next year's focus.",
+    "achieve": "One direction for next year that can reach the target within our cash and roasting capacity.",
+    "state": "At the December owner meeting the owner has chosen next year's direction, so the first moves can start in January."
+  },
   "questions": [
     {
       "text": "Which direction should we focus on next year to raise gross profit by 25 percent within 12 months without new outside funding?",
@@ -243,17 +249,5 @@
     "The 60 percent shop margin comes from unaudited management accounts.",
     "The effect of skip, pause and roast choice on churn is untested; the plan assumes 5 percent of subscribers skip or pause in a month and pay nothing that month.",
     "The $35 acquisition cost comes from a six-week test at small spend, and the cafe pilot covered only 6 cafes."
-  ],
-  "stamp": {
-    "sha256": "aa185b9ab608cfc25f41bbd5fbde7ffbea01081382cb236b1f09bc1dfdee6b1a",
-    "format": 2,
-    "engine": true,
-    "task": "strategy",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

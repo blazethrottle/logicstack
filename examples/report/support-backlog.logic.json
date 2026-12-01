@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "The six-week backlog project has ended, and both temporary agents' contracts end on 12 December.",
+    "for": "The head of operations, who oversees customer support.",
+    "achieve": "A clear picture of where the backlog stands and whether the permanent team can carry the coming peak alone.",
+    "state": "The head of operations has told the support lead, by 12 December, whether to keep one of the two temporary agents."
+  },
   "questions": [
     {
       "text": "Where does the open-ticket backlog stand now, at the end of the six-week project?",
@@ -113,19 +119,5 @@
   ],
   "shared_context": [
     "An open ticket is any ticket not yet closed, including tickets waiting on a customer or the carrier."
-  ],
-  "stamp": {
-    "sha256": "0449c92f95b2df024d93707bf22270dfbdd64c5bda10174ab56e0c304f06049a",
-    "format": 2,
-    "engine": true,
-    "task": "report",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [
-      "sources"
-    ],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

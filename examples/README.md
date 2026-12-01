@@ -1,0 +1,17 @@
+# Examples
+
+One worked example per task. Each folder holds four files for one document: the document (`.md`), its reasoning skeleton (`.logic.json`), its job (`.job.json`) and the reviewer's findings (`.findings.json`). The company and every figure in them are invented.
+
+Every example starts the way a real job starts: a purpose in four parts (why, for, to achieve, end state) that the requester confirms on a card before any work. The skeleton carries that purpose word for word, and the gates check the document against it.
+
+No real person answered these purpose cards: each confirmation was produced by sending the card-answer payload that Claude Code sends after a person picks "Correct" to `hooks/gate.py card-answer`, with the card exactly as `next` printed it.
+
+| Task | Example | What it shows |
+|---|---|---|
+| decision | [decision/billing-model.md](decision/billing-model.md) | A request for a choice between three billing models, doing nothing included: ranked criteria, every option rated on every criterion, a recommendation, the risk and the cost of not deciding. |
+| market-analysis | [market-analysis/ebike-service.md](market-analysis/ebike-service.md) | A go or no-go on a new service, built from four boxes that cover the market; one box could not be filled, and the answer is conditional on it. |
+| plan | [plan/referral-launch.md](plan/referral-launch.md) | A launch plan where every step has one owner, one action and a date, with the one dependency that can move the date named first. One input (the outcome) is assumed and reported as unverified. |
+| report | [report/support-backlog.md](report/support-backlog.md) | A status report in the parallel form: the answer first, then non-overlapping groups of facts and judgments, each with its source. One input (the sources) is assumed. |
+| research | [research/conversion-drop.md](research/conversion-drop.md) | A research brief that sizes two causes of a fall from internal data, marks what the sources could not show, and says what would change the answer. One input (the depth) is assumed. |
+| slides | [slides/second-agent.md](slides/second-agent.md) | A slide storyline: one message per slide as a full sentence, ordered so the titles alone make the argument, with the evidence and source for each slide. |
+| strategy | [strategy/roaster-focus.md](strategy/roaster-focus.md) | A strategy proposal that tests every direction against two hard limits before profit, says what the company will and will not do, and names the assumptions that would make it revisit the plan. |

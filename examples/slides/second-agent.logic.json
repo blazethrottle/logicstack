@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "Median first response rose from 3 hours to 11 hours as our one support agent's load grew to 420 tickets a month.",
+    "for": "The leadership team, in a 10-minute slot at their meeting.",
+    "achieve": "Approval to hire a second full-time support agent instead of buying the chatbot.",
+    "state": "By the end of the 10-minute slot the leadership team has decided whether to hire a second full-time agent, so the job can be posted by 5 December."
+  },
   "questions": [
     {
       "text": "Should we fix slow support by hiring a second full-time support agent, a part-time agent, buying a chatbot, or changing nothing?",
@@ -229,17 +235,5 @@
     "The exit survey reason is self-reported, so some of the 7 customers may have left for other reasons too",
     "Whether ticket volume keeps growing at the same pace",
     "Whether the load-to-wait link of the last six months holds at loads we have not seen, such as 210 tickets"
-  ],
-  "stamp": {
-    "sha256": "03949de4413fff5b4fed2ab041a1dee55645eb54725a6214c2adb83b37f4ebad",
-    "format": 2,
-    "engine": true,
-    "task": "slides",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

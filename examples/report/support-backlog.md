@@ -10,7 +10,7 @@
 
 **Conclusion:** The backlog is down to 310 open tickets from 1,240 and most of what remains waits on the carrier, but without temporary help the permanent team has no margin at a January-level peak.
 
-**I need:** your view on whether to keep one of the two temporary agents after their contracts end on 12 December.
+**I need:** your view, by 12 December when their contracts end, on whether to keep one of the two temporary agents.
 
 An open ticket here is any ticket not yet closed, including tickets waiting on a customer or the carrier.
 

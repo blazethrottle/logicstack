@@ -1,7 +1,7 @@
 {
   "task": "decision",
-  "stage": "stamped",
-  "adopted": false,
+  "stage": "review",
+  "adopted": true,
   "inputs": {
     "decider": {
       "value": "The two founding partners of the 12-person design studio, deciding together at the quarterly meeting; the operations manager prepares the request.",
@@ -20,32 +20,18 @@
       "source": "document"
     }
   },
-  "reviews": [
-    {
-      "doc": "d4fa4445317a960129e65489937637a8eeb7ac01e12feb74d69bea912bd1e79d",
-      "kept": 3,
-      "dropped": 0,
-      "findings": [
-        {
-          "rule": "gap",
-          "quote": "The deposit carries some renewal risk, concentrated in the late-paying clients, which is acceptable if you raise it with them in person.",
-          "why": "The memo's own reason for criterion c2 says 'losing one renewal costs more than any timing gain', and the deposit is the only option with renewal risk (one late payer has already objected). By the memo's own trade-off rule, the deposit should lose. Calling 'acceptable' needs an unstated premise: that a call from the partners makes losing a renewal unlikely enough to outweigh that rule.",
-          "fix": "Either state how likely a lost renewal is after the call and why that beats the $117,000 timing gain, or restate the c2 reason so it does not say any single lost renewal outweighs every timing gain."
-        },
-        {
-          "rule": "gap",
-          "quote": "If two or more of the six contracts refuse it by 31 January, I will bring the question back with milestone billing as the fallback for those clients only.",
-          "why": "The fallback starts only after two refusals and only after the renewal terms have gone out on 8 January. A late payer who walks away over the deposit is already lost, which is the outcome criterion c2 calls more costly than any timing gain.",
-          "fix": "Offer milestone billing (or no deposit) to a client at the first refusal, before their renewal can lapse, rather than waiting for two refusals by 31 January."
-        },
-        {
-          "rule": "missing",
-          "quote": "Which billing model should the studio use for new contracts and renewals from 1 January?",
-          "why": "Monthly billing in advance is an obvious billing model and is missing from the options. It would bring cash forward on every contract without a separate deposit, so it competes directly with option c on the top criterion, cash reserve.",
-          "fix": "Add monthly billing in advance as an option and rate it on cash reserve, client acceptance and effort to run, or say why it was ruled out.",
-          "resolved": "The question is unchanged on purpose. The fix asked to evaluate monthly billing in advance or say why it was ruled out; the document now does the latter in a 'Not evaluated' paragraph under Criteria and evaluation, and names it as the alternative in the Risk line."
-        }
-      ]
-    }
-  ]
+  "reviews": [],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "The cash reserve fell below one month of fixed costs twice last year, because clients pay about 47 days after invoice.",
+      "for": "The two founding partners, who decide the billing model together at the quarterly meeting.",
+      "achieve": "A billing model for new contracts and renewals that brings cash in earlier without losing a renewal.",
+      "state": "At the 28 December quarterly meeting the partners have chosen one billing model, so the renewal terms for the six contracts can go out on the date that model needs.",
+      "at": "2026-12-01T20:22:07",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "e5f98ed1d3e05e8b8ba21df8eb17edf131bfc2e25177708f455cc8ce66ba72b1"
 }

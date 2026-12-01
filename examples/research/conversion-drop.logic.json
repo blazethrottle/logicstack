@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "Trial-to-paid conversion fell from 18 percent to 11 percent in the second quarter, and nobody knows why.",
+    "for": "The head of product, who picks what the team fixes first.",
+    "achieve": "The causes of the fall, ranked by size from our own data, so that one fix can be chosen with confidence.",
+    "state": "The head of product has picked the one fix that goes first."
+  },
   "questions": [
     {
       "text": "Why did trial-to-paid conversion fall from 18 percent to 11 percent in the second quarter?",
@@ -98,19 +104,5 @@
   "unverified": [
     "Whether the card requirement changed the mix of visitors who start a trial (web analytics sign-up funnel, owned by marketing).",
     "Eight interviews show reasons, not sizes."
-  ],
-  "stamp": {
-    "sha256": "a6f56a99a1fa2dbc89147e58b4e27f14487f89bd247fa3f1e8b2c9ae890e3f37",
-    "format": 2,
-    "engine": true,
-    "task": "research",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [
-      "depth"
-    ],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "The cash reserve fell below one month of fixed costs twice last year, because clients pay about 47 days after invoice.",
+    "for": "The two founding partners, who decide the billing model together at the quarterly meeting.",
+    "achieve": "A billing model for new contracts and renewals that brings cash in earlier without losing a renewal.",
+    "state": "At the 28 December quarterly meeting the partners have chosen one billing model, so the renewal terms for the six contracts can go out on the date that model needs."
+  },
   "questions": [
     {
       "text": "Which billing model should the studio use for new contracts and renewals from 1 January?",
@@ -156,17 +162,5 @@
   "unverified": [
     "Client acceptance of the deposit rests on three informal conversations, not on signed terms.",
     "The $117,000 figure assumes all six contracts sign at their current value and all accept the deposit."
-  ],
-  "stamp": {
-    "sha256": "10fef7ae670cb11474da248436f3f171dc0b0938ccd28be741941cb0e76fd7ec",
-    "format": 2,
-    "engine": true,
-    "task": "decision",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }

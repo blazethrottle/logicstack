@@ -1011,7 +1011,7 @@ def stamp_without_a_job_needs_the_card(c: Case) -> None:
 
 
 def examples_carry_engine_stamps(c: Case) -> None:
-    loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md"))
+    loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md") if p.name != "README.md")
     c.expect(not loose_docs, f"examples/ holds documents outside a task folder: {loose_docs}")
     for doc in sorted((ROOT / "examples").glob("*/*.md")):
         code, out = call("verify", doc)

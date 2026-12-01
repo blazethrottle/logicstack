@@ -1,4 +1,10 @@
 {
+  "purpose": {
+    "why": "Students who recommend the school get nothing for it, and the paid enrolment campaign is our only planned source of new students this term.",
+    "for": "The director, who approves the plan and its budget.",
+    "achieve": "A student referral programme live on 12 May within the 3,000 cap, without disturbing the 19 May enrolment campaign.",
+    "state": "The director has approved the plan and its budget by 3 April, so the marketing lead can sign the billing contractor order on 7 April."
+  },
   "questions": [
     {
       "text": "How do we launch the student referral programme on 12 May within 3,000 without disturbing the 19 May enrolment campaign?",
@@ -158,19 +164,5 @@
     "The contractor quote of 1,600 and three weeks from the 7 April order was given by phone and is not yet in writing",
     "The developer's 6-day estimate has not been checked against the current account code",
     "The estimate of at most 3 referral questions a day in launch week is an assumption, not based on past data"
-  ],
-  "stamp": {
-    "sha256": "a6c96c13deef167145c207bea8962ae77c0250de3f260b5576bfb4710825332e",
-    "format": 2,
-    "engine": true,
-    "task": "plan",
-    "reviewed": "before-edit",
-    "review_rounds": 1,
-    "skeleton_first": true,
-    "assumed_inputs": [
-      "outcome"
-    ],
-    "rules": 32,
-    "migrated": true
-  }
+  ]
 }
