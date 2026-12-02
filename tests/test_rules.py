@@ -226,6 +226,8 @@ SHOWN_FAIL = {
            slide2("공동 판매 시작", hidden=["나중에 공동판매를 시작한다"]),                                  # split on the slide
            slide2(body=["레퍼런스매장 확보"]),
            slide2("다음 단계: 구독 서비스", hidden=["다음 단계로 재배 관리 구독 서비스를 판다"]),             # a label does not shield the rest
+           slide2("AI 구독", hidden=["나중에 AI 구독 서비스를 판다"]),                                     # a pair with a Latin word
+           slide2("투자 50억", hidden=["다음 투자 50억을 유치한다"]),                                      # a pair with a number
            slide2(body=["레퍼런스 매" + chr(0x200B) + "장 확보"]), slide2("Ready for Seri" + chr(0x200C) + "es A", hidden=["x y z", {"literal": "Series A"}]),  # invisible characters
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=[]),
            slide2("Veloa Hotel, one restaurant", hidden=[EN_GOAL], names=["Veloa Hotel"]),                # names do not hide the ask

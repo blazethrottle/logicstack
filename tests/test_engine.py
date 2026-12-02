@@ -1367,7 +1367,8 @@ def make_pptx(path: Path, slides: list[list], notes: dict | None = None, alt: di
                                      + "".join(f"<{k}>{escape(v)}</{k}>" for k, v in app.items()) + "</Properties>")
     with zipfile.ZipFile(path, "w") as z:
         for name, data in parts.items():
-            z.writestr(name, data.encode("utf-8"))
+            # a fixed date, so that two files with the same slides have the same bytes and the same hash
+            z.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), data.encode("utf-8"))
     return path
 
 

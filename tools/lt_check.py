@@ -68,8 +68,9 @@ RULES = {
     "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together "
                    "120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not "
                    "body lines)"),
-    "E6": ("lint", "No shown line shows a hidden literal or a run of a hidden sentence: two content words in a row in English, or in "
-                   "Korean a run of 2 or more content words and 4 or more syllables compared without spaces and particles. A run made "
+    "E6": ("lint", "No shown line shows a hidden literal or a run of a hidden sentence: two content words in a row in English or "
+                   "when one holds a number or a Latin letter, or in Korean a run of 2 or more content words and 4 or more syllables "
+                   "compared without spaces and particles. A run made "
                    "only of the purpose's for words, the names and section labels does not count. A cheap net: the independent "
                    "reviewer does the real check"),
     "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none: then nothing is "
@@ -752,16 +753,18 @@ def korean_run(line_words: list[str], hidden_words: list[str], free: set) -> str
 
 def gives_away(line: str, sentences, literals, names=(), audience: str = "") -> str:
     """What a shown line gives away, or "": a hidden literal it contains, or a run it shares with a hidden sentence: two
-    content words in a row of other scripts (English), or in Korean a run of 2 or more content words and 4 or more
-    syllables compared without spaces (korean_run). A run made only of free words does not count: the proper names the
+    content words in a row of other scripts (English), or of which one holds a number or a Latin letter, or in Korean a
+    run of 2 or more content words and 4 or more syllables compared without spaces (korean_run). A run made only of free words does not count: the proper names the
     audience may see (names), the words of the purpose's for part (audience) and section labels such as 다음 단계."""
     for lit in literals:
         if squash(lit) and squash(lit) in squash(line):
             return f"the hidden literal {lit!r}"
     free = {w for n in [*names, audience] if isinstance(n, str) for w in content_words(n)} | SECTION_WORDS
     words = content_words(line)
+    # Two words in a row count when neither is Korean, or when one holds a number or a Latin letter (AI 구독, 투자 50억):
+    # such a word is specific enough. A pair of Korean words goes through korean_run instead.
     pairs = [(a, b) for a, b in zip(words, words[1:])
-             if not HANGUL.search(a + b) and not (a in free and b in free)]
+             if (not HANGUL.search(a + b) or re.search(r"[0-9a-z]", a + b)) and not (a in free and b in free)]
     for s in sentences:
         sw = content_words(s)
         hit = next((p for p in pairs if p in set(zip(sw, sw[1:]))), None)

@@ -568,6 +568,37 @@ def exposure_card_through_the_hook(expect) -> None:
                f"the hook process did not record the Korean exposure and hidden answers under a legacy console: {inputs}")
 
 
+def added_card_through_the_hook(expect) -> None:
+    """The person's Korean approval of a slide marked new reaches the job through the hook process itself, under a console
+    that is not UTF-8, tied to the slide's shown words and logged."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import lt_check as lt
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ())
+        doc = t / "deck.md"
+        engine("start", "slides", doc)
+        confirm(t, doc, KO_PURPOSE)
+        for k in ("audience", "goal", "length", "material"):
+            engine("answer", doc, k, "--source", "user", "--value", "x y")
+        legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
+        for header, answer in (("exposure", "외부"), ("hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")):
+            card(t, header, f"deck.md: {header}", answer)
+        engine("check", doc)
+        sk = json.loads((ROOT / "tests" / "fixtures" / "proposal.logic.json").read_text(encoding="utf-8"))
+        sk["slides"].append({"point": "지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다", "proves": "우리가 주는 것", "from": "new",
+                             "evidence": "매장 12곳 목록", "source": "모라잎 설치 기록", "shown": {"headline": "매장 12곳 실적", "body": []}})
+        doc.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+        out = engine_out("next", doc)
+        start = out.find('{\n "questions"')
+        qs = json.loads(out[start:out.find("\n}", start) + 2])["questions"] if start >= 0 else []
+        code, said, err = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": qs},
+                                               "tool_response": {"questions": qs, "answers": {q["question"]: "넣는다" for q in qs}}}, legacy)
+        added = job_of(doc).get("added") or []
+        log = (t / ".logicstack" / "log.jsonl").read_text(encoding="utf-8")
+        expect(code == 0 and "Traceback" not in err and [a.get("hash") for a in added] == [lt.slide_hash(sk["slides"][-1])]
+               and '"added-approved"' in log, f"the hook process did not record the Korean approval of a new slide: {said[-300:]} {err[-200:]} {added}")
+
+
 def post_edit_reports_an_unreadable_skeleton(expect) -> None:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -589,7 +620,7 @@ def main() -> int:
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
                     card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton,
-                    old_slides_stamp_ends_the_turn, exposure_card_through_the_hook):
+                    old_slides_stamp_ends_the_turn, exposure_card_through_the_hook, added_card_through_the_hook):
         try:
             section(expect)
         except Exception as e:
