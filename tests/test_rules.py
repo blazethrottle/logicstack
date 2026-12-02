@@ -207,7 +207,9 @@ SHOWN_FAIL = {
           # R-6: a polite form before a connective or more text, and one hidden by an invisible character
           + [slide2(h) for h in ("좋습니다만 가격은 미정", "준비했습니다만", "가능합니다만, 일정은 협의", "제안합니다. 함께 가자",
                                  "제안드립니" + chr(0x200B) + "다", "함께합" + chr(0x200D) + "니다", "확인해 주세" + chr(0xFEFF) + "요")]
-          + [slide2("다해요 허브 정원", names=["벨로아 호텔"])],                                          # not a name: still a polite ending
+          + [slide2("다해요 허브 정원", names=["벨로아 호텔"])]                                           # not a name: still a polite ending
+          # F-4: the -ㅂ니다 family still fires where its plain form (아니다) must not
+          + [slide2(h) for h in ("문제는 가격이 아닙니다", "가격이 아닙니다만, 일정은 협의")],
     "E5": [slide2(body=["바질", "민트", "타임", "로즈마리", "세이지"]),                                    # five body lines
            slide2(body=["허브 정원 " * 29]),                                                              # 124 characters with Hangul
            slide2("Herbs beside the kitchen", body=["fresh basil mint and thyme picked every single morning by the cooks themselves"] * 3),
@@ -239,7 +241,9 @@ SHOWN_PASS = {
     "E4": [slide2(h) for h in ("주방 옆 허브 정원", "필요한 것만", "중요한 이유", "수요 증가", "주요 고객", "개요", "다음 메뉴에 올릴 허브는?",
                                 "향 30% 감소", "한국 가요 차트", "고요한 주방", "매일 아침 수확", "Thank you for your time")]
           + [slide2("다해요 허브 정원", names=["벨로아 호텔", "모라잎", "다해요"]),                       # R-6: a name the audience sees
-             slide2("카페 어서오세요 × 모라잎", names=["카페 어서오세요", "모라잎"])],
+             slide2("카페 어서오세요 × 모라잎", names=["카페 어서오세요", "모라잎"])]
+          # F-4: a plain ending and the connective -니까 are what a good deck uses; only -ㅂ니다 and -ㅂ니까 are written polite
+          + [slide2(h) for h in ("문제는 가격이 아니다", "팬이 원하니까, 지금", "바쁘니까 짧게", "아니다")],
     "E5": [slide2(body=["바질", "민트", "타임", "로즈마리"]),
            slide2(body=["바질", "민트"], table=[["허브", "향"], ["바질", "강함"], ["민트", "보통"], ["타임", "약함"], ["세이지", "보통"]])],  # rows are not body lines
     "E6": [slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=["벨로아 호텔", "모라잎"]),             # the names the audience sees

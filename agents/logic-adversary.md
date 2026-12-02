@@ -35,7 +35,7 @@ Look for exactly these failures. Each needs proof.
 | `criterion` | A judgment has no criterion, a criterion has no reason, or an option was not evaluated on it | quote the judgment |
 | `purpose` | The document works toward something other than the stated purpose, or a reader who does what the document asks would not reach the stated end state | quote the line, name the part of the purpose it misses (`why`, `for`, `achieve` or `state`) |
 | `exposed` | A deck for people outside: a hidden item can be inferred from what the audience sees | quote the shown line that gives it away, name the hidden item |
-| `wordy` | A deck for people outside: a shown line explains instead of landing the message | quote the shown line |
+| `wordy` | A deck for people outside: a shown line explains instead of landing the message, or ends in a spoken polite form (해요체: 달라요, 바꿔요, 있거든요, 낮고요), which the code does not catch | quote the shown line |
 | `off-stage` | A deck for people outside: content that does not serve what this deck is for at this stage of the relationship, judged by the confirmed purpose | quote the line, name the part of the purpose it does not serve |
 | `unsourced` | A deck for people outside, when you are given the source deck: a slide whose shown copy is not on the pages its `from` claims | quote the shown line, name the pages it claims |
 | `broken` | A deck for people outside: a shown line that is ungrammatical, or reads as machine-written (a translated phrase, a stiff construction, a word no person in that trade would use) | quote the shown line, say what a native reader would stumble on |

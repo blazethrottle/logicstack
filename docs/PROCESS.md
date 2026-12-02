@@ -99,7 +99,7 @@ Takeaway: for each of the five faults of a first proposal, the code catches the 
 |---|---|---|---|
 | the cover states the presenter's ask | E6 on the shown copy, the slide file and its properties | `exposed`, `inferred`, `broken` for an ungrammatical cover | an ask in words neither the hidden list nor the reviewer covers |
 | long sentences that explain | E3, E5 (provisional limits) | `wordy` | a slow line within the limits that the reviewer lets through |
-| written polite endings | E4 on the shown copy and on everything `deck` reads | nothing more | text `deck` does not read (master, layouts, charts, SmartArt, embedded objects, text inside pictures) |
+| written polite endings | E4 on the shown copy and on everything `deck` reads | a line that ends in a spoken polite form (해요체: 달라요, 바꿔요, 있거든요), which E4 does not list (`wordy`) | a 해요체 line the reviewer lets through; text `deck` does not read (master, layouts, charts, SmartArt, embedded objects, text inside pictures) |
 | content the source deck lacked | E7: every slide's `from`, and the person's added card for a new slide | `unsourced`, only with a `source_file` | false source pages without a `source_file`; everything when `source_slides` is null; a slide added or rewritten after the first round, which a later round does not check against the source |
 | the aim, plan or strategy in plain text | E6 runs and literals | `exposed` | a paraphrase the reviewer misses; what `hidden` leaves out |
 

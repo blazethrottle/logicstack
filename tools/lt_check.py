@@ -64,7 +64,8 @@ RULES = {
                    "Hangul, otherwise 12 words"),
     "E4": ("lint", "No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, "
                    "해요, 예요, 이에요 and their variants), at its end or before a connective or more text (입니다만, 합니다. ...), "
-                   "with zero-width characters dropped; a proper name listed in names is exempt; a line that ends in a noun or a phrase passes"),
+                   "with zero-width characters dropped; a proper name listed in names is exempt; a line that ends in a noun or a phrase passes, "
+                   "and so do a plain ending (아니다) and the connective -니까 (원하니까)"),
     "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together "
                    "120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not "
                    "body lines)"),
@@ -656,9 +657,12 @@ HANGUL = re.compile(r"[가-힣]")
 # E4: a Korean sentence that ends in a polite or written form: the -ㅂ니다 family (입니다, 습니다, 합니다, 됩니다, 드립니다),
 # its question (-ㅂ니까), the imperative and propositive (십시오, 하시오, 갑시다) and the -요 forms (세요, 해요, 예요, 이에요,
 # 어요, 죠 ...). The ending must close the word: a noun that ends in 요 (필요, 중요, 수요, 주요, 개요) is not one of them.
-# A form before a connective (입니다만, 습니다마는) is one too, wherever it stands in the line.
-POLITE = re.compile(r"(?:(?:니다|니까)(?:만|마는)?|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요|나요|까요|게요"
-                    r"|걸요|데요|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
+# A form before a connective (입니다만, 습니다마는) is one too, wherever it stands in the line. 니다 and 니까 count only after
+# a syllable that ends in ㅂ (합, 입, 습, 됩, 립): the plain ending 아니다 and the connective -니까 (원하니까, 바쁘니까) are not
+# polite, and a good deck uses them.
+B_FINAL = "".join(chr(0xAC00 + i * 28 + 17) for i in range(19 * 21))   # every Hangul syllable whose final is ㅂ
+POLITE = re.compile(rf"(?:(?<=[{B_FINAL}])(?:니다|니까)(?:만|마는)?|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요"
+                    r"|나요|까요|게요|걸요|데요|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
 # E6 compares content words: function words are dropped, and a Korean word loses one verb ending and then one particle,
 # so that 투자를 and 투자, 요청드립니다 and 요청 are one word. A one-syllable stem loses a particle too when the particle
 # fits it (번을 -> 번, but 가을 and 사과 stay). Both sides are reduced the same way. Short words such as one, more, 한,

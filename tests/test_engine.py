@@ -1832,6 +1832,13 @@ def docs_match_the_code(c: Case) -> None:
         c.expect(all(w in text for w in ("What the code catches", "What only the reviewer catches", "What nobody catches"))
                  and all(w in text for w in ("cover", "polite", "source deck", "plain text", "explain")),
                  f"{name} does not say, for each fault, what the code catches, what only the reviewer catches and what nobody catches")
+    # F-4: E4 has no list of spoken polite forms; a shown line that ends in one (해요체) is the reviewer's wordy finding, and
+    # both tables say so for the polite-endings fault
+    wordy = next((l for l in brief.splitlines() if l.startswith("| `wordy` |")), "")
+    c.expect("해요체" in wordy, f"the reviewer brief does not make a shown line in a spoken polite form (해요체) a wordy finding: {wordy!r}")
+    for name in ("specs/slides/guide.md", "docs/PROCESS.md"):
+        row = next((l for l in (ROOT / name).read_text(encoding="utf-8").splitlines() if l.lower().startswith("| written polite")), "")
+        c.expect("해요체" in row and "`wordy`" in row, f"{name}: the polite-endings row does not say the reviewer catches a 해요체 line as wordy: {row!r}")
     k = c.new() / "purpose-deck.md"
     call("start", "slides", k)
     out = call("next", k)[1]
