@@ -1391,6 +1391,25 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
              f"the deck check of an internal deck did more than report: exit {code} {out.strip()[-300:]}")
 
 
+def a_slide_shows_one_table(c: Case) -> None:
+    """R-7: shown prints a slide's table rows, and the example builder puts the cells in the slide file, where the deck
+    check reads them as the slide's own text."""
+    t = c.new()
+    sk = json.loads(json.dumps(PROPOSAL_SK))
+    rows = [["수확 직후", "향 100"], ["하루 뒤", "향 70"]]
+    sk["slides"][1]["shown"]["table"] = rows
+    d = t / "table.md"
+    write_skeleton(d, sk)
+    code, out = call("shown", d)
+    c.expect(code == 0 and "   수확 직후 | 향 100" in out and "   하루 뒤 | 향 70" in out, f"shown does not print the table rows: {out[:500]!r}")
+    built = t / "table.pptx"
+    run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(d), str(built)], capture_output=True, text=True)
+    slides = lt.read_pptx(built) if built.is_file() else []
+    c.expect(run.returncode == 0 and slides and all(x in slides[1]["texts"] for x in ("수확 직후", "향 70")) and not lt.check_deck(slides, sk),
+             f"the built slide file does not carry the table cells as the slide's text: {run.stderr[-200:]} {slides[1:2]} "
+             f"{lt.check_deck(slides, sk) if slides else ''}")
+
+
 def card_reaches_one_of_two_decks(c: Case) -> None:
     """With two open slides jobs in one project, a card-only answer goes to the job the question names, else to the one
     job that still lacks it; a card that fits both records nothing and names a remedy that exists."""
@@ -1547,7 +1566,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    examples_carry_engine_stamps,
+                    a_slide_shows_one_table, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

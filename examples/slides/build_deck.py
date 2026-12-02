@@ -2,7 +2,8 @@
 
     python examples/slides/build_deck.py examples/slides/grocer-proposal.md [out.pptx]
 
-Each slide gets its shown headline and its shown body lines, and nothing else: no speaker notes, no hidden point. The
+Each slide gets its shown headline, its shown body lines and its one table, if it has one, and nothing else: no speaker
+notes, no hidden point. The
 file is the same byte for byte on every run and every system (fixed dates, stored entries), so its sha256 can be
 compared with the one the engine's deck check recorded in the job. The look is plain on purpose: a designer restyles
 the slides, and the deck check is run again on the file that will be sent.
@@ -40,10 +41,26 @@ def box(sid: int, name: str, y: int, cy: int, lines: list[str], size: int, bold:
             f'<p:txBody><a:bodyPr wrap="square"/><a:lstStyle/>{paras}</p:txBody></p:sp>')
 
 
-def slide_xml(headline: str, body: list[str]) -> str:
+def table(sid: int, y: int, rows: list[list[str]]) -> str:
+    """The slide's one table as a plain grid: each cell one paragraph of its own text."""
+    cols = max(len(r) for r in rows)
+    width = (W - 2 * 685800) // cols
+    grid = "".join(f'<a:gridCol w="{width}"/>' for _ in range(cols))
+    body = "".join('<a:tr h="457200">' + "".join(
+        f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="2000"/><a:t>{escape(c)}</a:t></a:r></a:p>'
+        f'</a:txBody><a:tcPr/></a:tc>' for c in r + [""] * (cols - len(r))) + "</a:tr>" for r in rows)
+    return (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{sid}" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+            f'<p:xfrm><a:off x="685800" y="{y}"/><a:ext cx="{W - 2 * 685800}" cy="{457200 * len(rows)}"/></p:xfrm>'
+            f'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblGrid>{grid}'
+            f'</a:tblGrid>{body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>')
+
+
+def slide_xml(headline: str, body: list[str], rows: list[list[str]] | None = None) -> str:
     shapes = box(2, "Headline", 1371600, 1371600, [headline], 4400, True)
     if body:
-        shapes += box(3, "Body", 3017520, 2743200, body, 2800, False)
+        shapes += box(3, "Body", 3017520, 2743200 if not rows else 457200 * len(body), body, 2800, False)
+    if rows:
+        shapes += table(4, 3017520 + 457200 * len(body), rows)
     return (f'{HEAD}<p:sld {NS}><p:cSld><p:spTree>{GROUP}{shapes}</p:spTree></p:cSld>'
             f'<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
 
@@ -63,7 +80,7 @@ def theme_xml() -> str:
             f'</a:themeElements></a:theme>')
 
 
-def parts(shown: list[tuple[str, list[str]]]) -> dict[str, str]:
+def parts(shown: list[tuple[str, list[str], list[list[str]]]]) -> dict[str, str]:
     n = len(shown)
     clr = ('<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" '
            'accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>')
@@ -96,20 +113,21 @@ def parts(shown: list[tuple[str, list[str]]]) -> dict[str, str]:
         "ppt/slideLayouts/_rels/slideLayout1.xml.rels": rels([("slideMaster", "../slideMasters/slideMaster1.xml")]),
         "ppt/theme/theme1.xml": theme_xml(),
     }
-    for i, (headline, body) in enumerate(shown, 1):
-        out[f"ppt/slides/slide{i}.xml"] = slide_xml(headline, body)
+    for i, (headline, body, rows) in enumerate(shown, 1):
+        out[f"ppt/slides/slide{i}.xml"] = slide_xml(headline, body, rows)
         out[f"ppt/slides/_rels/slide{i}.xml.rels"] = rels([("slideLayout", "../slideLayouts/slideLayout1.xml")])
     return out
 
 
-def shown_layer(doc: Path) -> list[tuple[str, list[str]]]:
+def shown_layer(doc: Path) -> list[tuple[str, list[str], list[list[str]]]]:
     sk = json.loads(doc.with_name(doc.stem + ".logic.json").read_text(encoding="utf-8"))
     out = []
     for n, s in enumerate(sk.get("slides") or [], 1):
         shown = s.get("shown") if isinstance(s, dict) else None
         if not isinstance(shown, dict) or not isinstance(shown.get("headline"), str):
             raise SystemExit(f"Slide {n} has no shown layer: only a deck for people outside keeps one.")
-        out.append((shown["headline"], [b for b in shown.get("body") or [] if isinstance(b, str)]))
+        rows = [[c for c in r if isinstance(c, str)] for r in shown.get("table") or [] if isinstance(r, list)]
+        out.append((shown["headline"], [b for b in shown.get("body") or [] if isinstance(b, str)], [r for r in rows if r]))
     if not sk.get("stamp"):
         print("Note: the skeleton carries no stamp, so the engine's deck check will refuse this file until it is stamped.", file=sys.stderr)
     return out

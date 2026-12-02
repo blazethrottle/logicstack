@@ -166,10 +166,12 @@ FAULTS = json.loads((ROOT / "tests/fixtures/proposal-faults.logic.json").read_te
 FAULTS_DOC = (ROOT / "tests/fixtures/proposal-faults.md").read_text(encoding="utf-8")
 
 
-def slide2(headline="물 없이 자라는 허브", body=(), hidden=None, names=None, footer=None):
-    """The corrected fixture with slide 2 showing other words, and optionally another hidden list, names or footer."""
+def slide2(headline="물 없이 자라는 허브", body=(), hidden=None, names=None, footer=None, table=None):
+    """The corrected fixture with slide 2 showing other words, and optionally a table, another hidden list, names or footer."""
     def mut(s):
         s["slides"][1]["shown"] = {"headline": headline, "body": list(body)}
+        if table is not None:
+            s["slides"][1]["shown"]["table"] = table
         if hidden is not None:
             s["hidden"] = hidden
         if names is not None:
@@ -187,16 +189,18 @@ SHOWN_FAIL = {
     "E4": [slide2(h) for h in ("제안드립니다", "함께합니다.", "감사합니다!", "확인해 주십시오", "연락 주세요", "같이 해요", "준비했어요",
                                 "저희 팀이에요", "좋아요", "할까요?", "그렇죠", "함께 갑시다", "요청드립니다…", "가능합니까?", "곧 연락드릴게요",
                                 "검토해 주시면 됩니다)", "새 메뉴예요.")]
-          + [slide2(body=["주 1회 방문합니다"]), slide2(footer="모라잎이 함께합니다")],
+          + [slide2(body=["주 1회 방문합니다"]), slide2(footer="모라잎이 함께합니다"), slide2(table=[["관리", "주 1회 방문합니다"]])],
     "E5": [slide2(body=["바질", "민트", "타임", "로즈마리", "세이지"]),                                    # five body lines
            slide2(body=["허브 정원 " * 29]),                                                              # 124 characters with Hangul
-           slide2("Herbs beside the kitchen", body=["fresh basil mint and thyme picked every single morning by the cooks themselves"] * 3)],
+           slide2("Herbs beside the kitchen", body=["fresh basil mint and thyme picked every single morning by the cooks themselves"] * 3),
+           slide2(table=[["허브 정원 허브 정원", "허브 정원 허브 정원 허브 정원"]] * 6)],                    # the cells count toward the characters
     "E6": [slide2("오늘 한 번 더 미팅을 요청", hidden=[KO_GOAL]),                                        # fault 1: the ask on the cover
            slide2("A proposal to build kitchen herb gardens with your restaurants, and today we ask for one more meeting",
                   hidden=["Get one more meeting with their head of food and drink"]),
            slide2("Licensing our growing software", hidden=["Our real aim is to license our growing software to hotel chains next year"]),
            slide2("Ready for Series A", hidden=["x y z", {"literal": "Series A"}]),
            slide2(body=["레퍼런스 매장 확보"]),                                                            # fault 5: the plan in plain words
+           slide2(table=[["다음", "레퍼런스 매장 확보"]]),                                                   # the same words in a table cell
            slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=[]),                                    # without names, a name pair counts
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=[]),
            slide2("Veloa Hotel, one restaurant", hidden=[EN_GOAL], names=["Veloa Hotel"]),                # names do not hide the ask
@@ -207,7 +211,8 @@ SHOWN_PASS = {
            slide2("Fresh herbs grow every morning right beside your kitchen in one wall")],              # exactly 12 words
     "E4": [slide2(h) for h in ("주방 옆 허브 정원", "필요한 것만", "중요한 이유", "수요 증가", "주요 고객", "개요", "다음 메뉴에 올릴 허브는?",
                                 "향 30% 감소", "한국 가요 차트", "고요한 주방", "매일 아침 수확", "Thank you for your time")],
-    "E5": [slide2(body=["바질", "민트", "타임", "로즈마리"])],
+    "E5": [slide2(body=["바질", "민트", "타임", "로즈마리"]),
+           slide2(body=["바질", "민트"], table=[["허브", "향"], ["바질", "강함"], ["민트", "보통"], ["타임", "약함"], ["세이지", "보통"]])],  # rows are not body lines
     "E6": [slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=["벨로아 호텔", "모라잎"]),             # the names the audience sees
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=["Veloa Hotel", "Morayip herb wall"]),
            slide2("다음 메뉴에 올릴 허브는?", hidden=[KO_GOAL]), slide2("Our sound, your stage", hidden=["our real aim is to license our sound engine"])],
@@ -261,6 +266,21 @@ def external_rules() -> tuple[set, list]:
     bad += [f"E8 fired on an external storyline with {k}: {lt.check_storyline(d, PROPOSAL, True)}" for k, d in e8_pass.items() if story(d)]
     if not missed:
         proven.add("E8")
+    # R-7: a slide may show one table. Its cells are shown text: the deck file may show them, and the storyline lists each row.
+    rows = [["수확 직후", "향 100"], ["하루 뒤", "향 70"]]
+    tab = ext(lambda s: s["slides"][1]["shown"].update(table=rows))
+    tab_doc = PROPOSAL_DOC.replace("   - 주방에 닿을 땐 이미 지친 잎\n", "   - 주방에 닿을 땐 이미 지친 잎\n   - 수확 직후 | 향 100\n   - 하루 뒤 | 향 70\n")
+    if lt.check_storyline(tab_doc, tab, True) or not {r for r, _ in lt.check_storyline(PROPOSAL_DOC, tab, True)} & {"E8"}:
+        bad.append(f"E8: a storyline must list each table row under its headline: {lt.check_storyline(tab_doc, tab, True)}")
+    file_text = [{"part": "p", "texts": [s["shown"]["headline"], *s["shown"]["body"], *[c for r in s["shown"].get("table", []) for c in r]],
+                  "notes": []} for s in tab["slides"]]
+    if lt.check_deck(file_text, tab):
+        bad.append(f"E9: a deck file that shows a slide's stamped table cells failed: {lt.check_deck(file_text, tab)}")
+    if lt.check_layers(tab, HIDE) or lt.check_shown(tab, LIMITS) or lt.skeleton_shape(tab):
+        bad.append(f"a slide with one table did not pass: {lt.check_layers(tab, HIDE) + lt.check_shown(tab, LIMITS)} {lt.skeleton_shape(tab)}")
+    for wrong in ("a | b", ["a", "b"], [["a", 1]], {"rows": []}):
+        if not lt.skeleton_shape(ext(lambda s: s["slides"][1]["shown"].update(table=wrong))):
+            bad.append(f"a table that is not rows of cells was read: {wrong!r}")
     # L3: the numbered items of an external storyline are the shown headlines, not the hidden points
     points = PROPOSAL_DOC
     for s in PROPOSAL["slides"]:
@@ -279,7 +299,7 @@ def shape_never_crashes():
     base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
                                           "evidence": "x", "source": "y"},
                                          {"point": "One writer cannot sustain a weekly issue", "proves": "question", "evidence": "x",
-                                          "shown": {"headline": "One writer", "body": ["800 words", "weekly"]}}],
+                                          "shown": {"headline": "One writer", "body": ["800 words", "weekly"], "table": [["a", "b"]]}}],
                                  method=[{"who": "a", "what": "b", "by": "c"}],
                                  purpose={"why": "w", "for": "f", "achieve": "a", "state": "s"},
                                  exposure="external", hidden=["our real aim", {"literal": "Series A"}], names=["Acme"],

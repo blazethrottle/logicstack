@@ -714,7 +714,7 @@ def template(spec: dict, purpose: dict, inputs: dict | None = None) -> str:
                          "proves": "<a group title, question or conclusion>", "evidence": "<the one chart, table or few lines>",
                          "source": "<needed when there is a number>",
                          "shown": {"headline": "<every word of the headline the audience sees: short, no polite ending>",
-                                   "body": ["<each other line the audience sees, a table row as 'a | b'; [] when none>"]}}]
+                                   "body": ["<each other line the audience sees; [] when none. One table, if any, goes in table: rows of cells>"]}}]
         sk["source_slides"] = "<the number of slides in the source deck the material names, or null when it names none>"
         sk["added"] = [{"slide": "<number of a slide beyond the source deck; added is [] when there is none>", "approved_by": "user",
                         "why": "<the reason the person gave when they approved it>"}]
@@ -1369,10 +1369,9 @@ def cmd_shown(a) -> int:
         raise Refused(f"The skeleton of {doc.name} has no shown layer: only a deck for people outside keeps one.")
     lines = []
     for n, s in enumerate(slides, 1):
-        shown = s.get("shown") if isinstance(s.get("shown"), dict) else {}
-        head = shown.get("headline") if isinstance(shown.get("headline"), str) else ""
+        head, body, table = lt.shown_parts(s)
         lines.append(f"{n}. {head}")
-        lines += [f"   {b}" for b in (shown.get("body") if isinstance(shown.get("body"), list) else []) if isinstance(b, str)]
+        lines += [f"   {b}" for b in body] + [f"   {lt.row_line(r)}" for r in table]
     if isinstance(sk.get("footer"), str) and sk["footer"].strip():
         lines.append(f"On every slide: {sk['footer']}")
     print(NL.join(lines))

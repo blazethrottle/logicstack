@@ -64,8 +64,9 @@ RULES = {
                    "Hangul, otherwise 12 words"),
     "E4": ("lint", "No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, "
                    "해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes"),
-    "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline and body together 120 characters without "
-                   "spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (a table's cells count)"),
+    "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together "
+                   "120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not "
+                   "body lines)"),
     "E6": ("lint", "No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the "
                    "independent reviewer does the real check"),
     "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it "
@@ -305,6 +306,10 @@ def skeleton_shape(sk) -> str | None:
         body = shown.get("body")
         if body is not None and (not isinstance(body, list) or not all(isinstance(b, str) for b in body)):
             return bad(f"slides[{i}].shown.body", body, "a list of the lines the audience sees, as text")
+        table = shown.get("table")
+        if table is not None and (not isinstance(table, list)
+                                  or not all(isinstance(r, list) and all(isinstance(c, str) for c in r) for r in table)):
+            return bad(f"slides[{i}].shown.table", table, "a list of rows, each a list of the cells' text")
     for key in ("hidden", "names", "added"):
         if sk.get(key) is not None and not isinstance(sk[key], list):
             return bad(key, sk[key], "a list [...]")
@@ -535,14 +540,36 @@ def check_task(sk: dict, spec: dict) -> list[tuple[str, str]]:
     return out
 
 
-def shown_lines(slide) -> list[str]:
-    """Every line the audience sees on a slide of an external deck: the shown headline, then the shown body lines."""
+def shown_parts(slide) -> tuple[str, list[str], list[list[str]]]:
+    """The shown layer of one slide of an external deck, whatever shape the skeleton gives it: the headline, the body
+    lines and the one table (rows of cells). Every other function reads the shown layer through this one."""
     shown = slide.get("shown") if isinstance(slide, dict) else None
     if not isinstance(shown, dict):
-        return []
-    head, body = shown.get("headline"), shown.get("body")
-    return ([head] if isinstance(head, str) and head.strip() else []) + [b for b in (body if isinstance(body, list) else [])
-                                                                          if isinstance(b, str) and b.strip()]
+        return "", [], []
+    head = shown.get("headline") if isinstance(shown.get("headline"), str) else ""
+    body = [b for b in shown.get("body") if isinstance(b, str)] if isinstance(shown.get("body"), list) else []
+    rows = shown.get("table") if isinstance(shown.get("table"), list) else []
+    table = [[c for c in r if isinstance(c, str)] for r in rows if isinstance(r, list)]
+    return head, body, table
+
+
+def row_line(row: list[str]) -> str:
+    """A table row as one line: its cells joined by ' | ', as the storyline and the shown command write it."""
+    return " | ".join(c.strip() for c in row)
+
+
+def shown_lines(slide) -> list[str]:
+    """Every piece of text the audience sees on a slide of an external deck, one by one: the shown headline, the body
+    lines, then each table cell. The rules that read words (E4, E6, L2) check each of them."""
+    head, body, table = shown_parts(slide)
+    return [x for x in [head, *body, *[c for r in table for c in r]] if x.strip()]
+
+
+def layer_lines(slide) -> list[str]:
+    """The lines of a slide as the audience reads them: the headline, the body lines, then each table row as one line.
+    The shown command prints them, a review records them, and the storyline lists them."""
+    head, body, table = shown_parts(slide)
+    return [x for x in [head, *body, *[row_line(r) for r in table]] if x.strip()]
 
 
 def hidden_items(sk: dict) -> tuple[list[str], list[str]]:
@@ -602,8 +629,13 @@ def check_layers(sk: dict, must_hide=()) -> list[tuple[str, str]]:
         if not isinstance(head, str) or not head.strip():
             out.append(("E2", f"Slide {n} needs shown.headline: the words of the headline the audience sees."))
         if not isinstance(body, list) or not all(isinstance(b, str) and b.strip() for b in body):
-            out.append(("E2", f"Slide {n}: shown.body is the list of every other line the audience sees on the slide, one line each "
-                              "(a table row as 'a | b | c'); [] when there is none."))
+            out.append(("E2", f"Slide {n}: shown.body is the list of every other line the audience sees on the slide, one line each; "
+                              "[] when there is none. A table goes in shown.table, as rows of cells."))
+        table = shown.get("table") if isinstance(shown, dict) else None
+        if table is not None and (not isinstance(table, list) or not table
+                                  or not all(isinstance(r, list) and any(isinstance(c, str) and c.strip() for c in r) for r in table)):
+            out.append(("E2", f"Slide {n}: shown.table is the one table the slide shows, as rows of cells, each row with text; leave "
+                              "it out when the slide has none."))
     return out
 
 
@@ -692,24 +724,25 @@ def check_shown(sk: dict, limits: dict) -> list[tuple[str, str]]:
     names = sk.get("names") if isinstance(sk.get("names"), list) else []
     footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
     for n, s in enumerate(sk.get("slides") if isinstance(sk.get("slides"), list) else [], 1):
-        shown = s.get("shown") if isinstance(s, dict) else None
-        if not isinstance(shown, dict):
+        if not isinstance(s, dict) or not isinstance(s.get("shown"), dict):
             continue
-        head = shown.get("headline") if isinstance(shown.get("headline"), str) else ""
-        body = [b for b in shown.get("body") or [] if isinstance(b, str)] if isinstance(shown.get("body"), list) else []
+        head, body, table = shown_parts(s)
+        cells = [c for r in table for c in r]
         if HANGUL.search(head) and len(squash(head)) > limits["headline_chars"]:
             out.append(("E3", f"Slide {n}: the headline {clip(head, 60)!r} has {len(squash(head))} characters without spaces (provisional "
                               f"limit {limits['headline_chars']}). Land the message in the fewest words."))
         elif not HANGUL.search(head) and len(head.split()) > limits["headline_words"]:
             out.append(("E3", f"Slide {n}: the headline {clip(head, 60)!r} has {len(head.split())} words (provisional limit "
                               f"{limits['headline_words']}). Land the message in the fewest words."))
-        everything = " ".join([head, *body])
+        everything = " ".join([head, *body, *cells])
         size, cap, unit = ((len(squash(everything)), limits["slide_chars"], "characters without spaces") if HANGUL.search(everything)
                            else (len(everything.split()), limits["slide_words"], "words"))
         if size > cap or len(body) > limits["body_lines"]:
-            out.append(("E5", f"Slide {n} shows {size} {unit} in {len(body)} body line(s) (provisional limits {cap} and "
-                              f"{limits['body_lines']} lines). Cut what explains instead of landing."))
-        for line in [head, *body]:
+            out.append(("E5", f"Slide {n} shows {size} {unit} in {len(body)} body line(s)"
+                              + (f" and a table of {len(cells)} cells" if cells else "")
+                              + f" (provisional limits {cap} and {limits['body_lines']} lines; a table's cells count toward the "
+                              "characters, not the lines). Cut what explains instead of landing."))
+        for line in [head, *body, *cells]:
             ending = polite_ending(line)
             if ending:
                 out.append(("E4", f"Slide {n}: {clip(line, 60)!r} ends in the written polite form {ending!r}. End on a noun or a phrase."))
@@ -810,8 +843,8 @@ def check_deck(slides: list[dict], sk: dict) -> list[tuple[str, str]]:
     sentences, literals = hidden_items(sk)
     names = sk.get("names") if isinstance(sk.get("names"), list) else []
     for n, (got, s) in enumerate(zip(slides, want), 1):
-        allowed = [squash(l) for l in shown_lines(s)]
-        head = (s.get("shown") or {}).get("headline", "") if isinstance(s.get("shown"), dict) else ""
+        allowed = [squash(l) for l in shown_lines(s) + layer_lines(s)]
+        head = shown_parts(s)[0]
         if squash(head) and squash(head) not in squash(" ".join(got["texts"])):
             out.append(("E9", f"Slide {n}: the stamped headline {clip(head, 60)!r} is not on the slide."))
         for t in got["texts"]:
@@ -904,11 +937,11 @@ def check_presenter_storyline(lines, at: list[int], sk: dict) -> list[tuple[str,
         end = next((i for i in at if i > start), len(lines))
         end = next((i for i in range(start + 1, end) if lines[i][1].lstrip().startswith("#") and not lines[i][2]), end)
         section = [l for _, l, code in lines[start + 1:end] if not code]
-        shown = s.get("shown") if isinstance(s, dict) and isinstance(s.get("shown"), dict) else {}
-        for b in shown.get("body") if isinstance(shown.get("body"), list) else []:
-            if isinstance(b, str) and b.strip() and not any(norm(b) == norm(re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", l)) for l in section):
+        _, body, table = shown_parts(s)
+        for b in body + [row_line(r) for r in table]:
+            if b.strip() and not any(norm(b) == norm(re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", l)) for l in section):
                 out.append(("E8", f"Slide {n}: the shown line {clip(b, 60)!r} is not a line under its numbered headline. List each shown "
-                                  "body line under the headline, as it will appear."))
+                                  "body line, and each table row as 'a | b', under the headline, as it will appear."))
         point = norm(str(s.get("point", ""))) if isinstance(s, dict) else ""
         if point and not any(HIDDEN_MARK.match(l) and point in norm(l) for l in section):
             out.append(("E8", f"Slide {n}: its point is not under its numbered headline on a line marked hidden (for example "

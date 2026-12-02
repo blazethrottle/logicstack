@@ -78,7 +78,7 @@ A slides job asks two more inputs, and only the person answers them, on a card: 
 | layer | what it holds | what checks it |
 |---|---|---|
 | hidden | each slide's `point` (its claim as a sentence), `hidden` (the person's hidden answer and the goal, word for word, plus other sentences and `{"literal": ...}` phrases), the storyline document | L1, L2 on `point`; E2; the reviewer |
-| shown | each slide's `shown`: `headline` and `body`, every word the audience will see; an optional `footer` | E3 headline short, E4 no Korean written polite ending, E5 little text per slide, E6 no two words in a row of a hidden sentence and no hidden literal |
+| shown | each slide's `shown`: `headline`, `body` and at most one `table` (rows of cells), every word the audience will see; an optional `footer` | E3 headline short, E4 no Korean written polite ending, E5 little text per slide, E6 no two words in a row of a hidden sentence and no hidden literal |
 | scope | `source_slides` (the source deck's slide count, or null) and `added` (`{slide, approved_by: "user", why}` per slide beyond it) | E7 |
 | storyline | the presenter's document: says so in its first three lines, lists every hidden item before slide 1, numbers the shown headlines, keeps each slide's body lines and its point (on a line marked hidden) under it | L3, E8 |
 | slide file | the .pptx that will be sent | `ENGINE deck <doc> <file.pptx>`: E9, with E4 and E6 on every text found |

@@ -31,7 +31,7 @@ Each slide keeps its claim apart from the words the audience sees. The gate read
 ```
 
 - `point` is the slide's claim as a full sentence. L1 and L2 read it as they read a title. The audience never sees it.
-- `shown` is every word the audience will see on that slide: `headline`, and `body` with one line each (a table row as `a | b | c`), `[]` when there is none. Write it from the point, in as few words as land it.
+- `shown` is every word the audience will see on that slide: `headline`, and `body` with one line each, `[]` when there is none. A slide may also show one `table`, as rows of cells (`"table": [["Before", "After"], ["30%", "0%"]]`): its cells count toward the slide's characters, not its body lines, and the storyline lists each row as `a | b`. Write it from the point, in as few words as land it.
 - `hidden` lists what the audience must not learn. It starts with the person's answer to `hidden` and the `goal` input, word for word (split into sentences in order if you like), and adds any other sentence. `{"literal": "..."}` is a phrase or a number that must never appear.
 - `names` lists the proper names the audience may see. A pair of words taken only from these names does not count as giving a hidden sentence away. Anything else in `names` is a finding for the reviewer.
 - `source_slides` is the number of slides in the source deck the material names, or `null` when it names none. A slide beyond it needs an entry in `added`: `{"slide": 6, "approved_by": "user", "why": "<the reason the person gave>"}`, written only after the person approved it. Ask before adding a slide.
@@ -43,7 +43,7 @@ The gate checks every shown line. The headline is short and the slide shows litt
 
 1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, the explain form if the deck recommends a choice. Turn it into one point per slide. Read the points in order: they must make the argument on their own.
 2. **Skeleton.** Write `shown` for each slide last. Read the shown copy alone, as the audience will, and ask what it tells them about your aim, your ask and your plan. Anything it gives away comes out.
-3. **Draft.** Write the storyline for the presenter. Its first three lines say it is for the presenter only, and it is never sent. A section above slide 1 lists every item of `hidden`. The numbered items are the shown headlines, in order. Under each come the shown body lines as bullets, then the hidden part on lines marked hidden: `- Hidden point: ...`, `- Hidden evidence: ...` (E8).
+3. **Draft.** Write the storyline for the presenter. Its first three lines say it is for the presenter only, and it is never sent. A section above slide 1 lists every item of `hidden`. The numbered items are the shown headlines, in order. Under each come the shown body lines and table rows as bullets, then the hidden part on lines marked hidden: `- Hidden point: ...`, `- Hidden evidence: ...` (E8).
 4. **Review.** The reviewer reads only the shown copy first (`shown`), writes down what it believes you want and plan, and only then reads the rest. What it guessed right is visible on the slides. Do not add a slide to answer a finding unless the person approves it.
 5. **Stamped.** Build the slide file from the stamped shown layer. Put the talk track in a separate file: the slide file itself is sent, so its speaker notes are seen. Run `deck <doc> <file.pptx>` on the file that will be sent. The job is not finished until it passes (E9).
 
