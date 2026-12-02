@@ -270,6 +270,10 @@ def external_rules() -> tuple[set, list]:
     return proven, bad
 
 
+# A two-slide external storyline for the crash walk: the presenter line, then each numbered headline with a line under it.
+STORY = "> presenter only" + NL + "1. One writer" + NL + "- 800 words" + NL + "2. x" + NL
+
+
 def shape_never_crashes():
     """Every field of a skeleton set to every wrong JSON type is either refused by the loader or checked: never a traceback."""
     base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
@@ -303,6 +307,8 @@ def shape_never_crashes():
                     lt.check_purpose(s, base["purpose"])
                     lt.check_slides(s, True), lt.check_storyline(DOC, s, True), lt.check_layers(s, [("goal", "x y")]), lt.check_added(s)
                     lt.check_shown(s, LIMITS)
+                    lt.check_presenter_storyline(lt.body_lines(STORY), [1, 3], s)
+                    lt.check_deck([{"part": "p", "texts": ["One writer", "Series A"], "notes": ["talk"]}] * 2, s)
             except Exception as e:  # the point of the test: any exception here is the bug
                 bad.append(f"skeleton field {list(p)} = {w!r} crashed the checker: {e!r}")
                 break

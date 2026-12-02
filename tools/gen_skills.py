@@ -20,6 +20,10 @@ def render(spec: dict, guide: str) -> str:
         front.append("disable-model-invocation: true")
     front.append("---")
     rows = "\n".join(f"| `{i['id']}` | {i['ask']} | {i['why']} |" for i in spec["inputs"])
+    # An input only the person answers (by: card) is never filled from the conversation or a document: the engine refuses it.
+    cards = [f"`{i['id']}`" for i in spec["inputs"] if i.get("by") == "card"]
+    only = (f" Only the person answers {' and '.join(cards)}, on a card: never fill {'them' if len(cards) > 1 else 'it'} from the "
+            "conversation or a document." if cards else "")
     # A spec with no fixed form leaves the choice to the question; the skeleton accepts only these two values.
     form = (f"the `{spec['form']}` form" if spec["form"] else
             "the `explain` form for a which question or any comparison of options, otherwise the `parallel` form")
@@ -39,7 +43,7 @@ def render(spec: dict, guide: str) -> str:
 
 ## What the engine asks for after the purpose
 
-Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.
+Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.{only}
 
 | id | question | why it is needed |
 |---|---|---|

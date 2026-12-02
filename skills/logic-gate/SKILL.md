@@ -24,7 +24,7 @@ Takeaway: each stage has one gate, and `ENGINE check <doc>` moves the job forwar
 
 | stage | you do | the gate |
 |---|---|---|
-| intake | register the purpose and ask its card; then `ENGINE answer <doc> <id> --source user\|document\|assumed --value="..."` for each input of the task | the person confirmed the purpose (O2); every required input is answered and has a source |
+| intake | register the purpose and ask its card; then `ENGINE answer <doc> <id> --source user\|document\|assumed --value="..."` for each input of the task, except a deck's `exposure` and `hidden`, which only the person answers on a card | the person confirmed the purpose (O2); every required input is answered and has a source |
 | skeleton | write `<name>.logic.json` with the confirmed purpose; write no prose | the S rules, the purpose word for word (S15), the task's fit, and the document is still empty |
 | draft | write `<name>.md` from the skeleton | the D rules |
 | review | get an independent review, `ENGINE review <doc>`, fix or resolve, `ENGINE stamp <doc>` | a review recorded in this job, no open finding, at most two rounds for the document across all its jobs |

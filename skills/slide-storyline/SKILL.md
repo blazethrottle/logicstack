@@ -17,7 +17,7 @@ description: "Plan a slide deck as a storyline before any slide is drawn: one po
 
 ## What the engine asks for after the purpose
 
-Takeaway: fill these from the conversation and the documents, and ask the person only for what is left.
+Takeaway: fill these from the conversation and the documents, and ask the person only for what is left. Only the person answers `exposure` and `hidden`, on a card: never fill them from the conversation or a document.
 
 | id | question | why it is needed |
 |---|---|---|
