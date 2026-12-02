@@ -67,6 +67,9 @@ RULES = {
                    "independent reviewer does the real check"),
     "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it "
                    "records the person's approval and reason. The approval is declared by the writer: the engine cannot see it"),
+    "E8": ("lint", "An external deck's storyline says in its first three lines that it is for the presenter only, lists every hidden item "
+                   "before the first slide, and keeps under each numbered headline that slide's shown body lines and its point on a line "
+                   "marked hidden"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
     "D2": ("lint", "Every group title appears as a heading"),
     "D3": ("lint", "No vague conditions (as needed, as appropriate, depending on the situation)"),
@@ -747,17 +750,54 @@ def check_storyline(text: str, sk: dict, external: bool = False) -> list[tuple[s
     slides = sk.get("slides") or []
     want = [norm(str((s.get("shown") or {}).get("headline", "") if isinstance(s.get("shown"), dict) else "")) if external
             else norm(str(s.get("title", ""))) for s in slides]
-    got = []
-    for _, line, code in body_lines(text):
+    got, at = [], []
+    lines = body_lines(text)
+    for i, (_, line, code) in enumerate(lines):
         m = re.match(r"^(\d+)[.)]\s+(.*)$", line) if not code else None
         if m:
             got.append(norm(WAIVER.sub("", m.group(2))))
+            at.append(i)
     if got != want:
         what = "shown headlines" if external else "slide titles"
         first = next((i for i, (a, b) in enumerate(zip(got, want), 1) if a != b), min(len(got), len(want)) + 1)
         return [("L3", f"The document has {len(got)} numbered {what} and the skeleton has {len(want)}; they first differ at slide {first}. "
                        f"List every {what[:-1]} from the skeleton as a numbered item, in order, word for word.")]
-    return []
+    return check_presenter_storyline(lines, at, sk) if external else []
+
+
+PRESENTER = re.compile(r"presenter only|for the presenter|발표자\s?(?:전용|만|용)", re.I)
+HIDDEN_MARK = re.compile(r"^\s*(?:[-*]|\d+[.)])?\s*(?:hidden|숨김)", re.I)
+
+
+def check_presenter_storyline(lines, at: list[int], sk: dict) -> list[tuple[str, str]]:
+    """E8: the storyline of an external deck is the presenter's: it says so first, it lists what stays hidden before the
+    slides, and under each numbered headline it keeps the slide's shown body lines and its point on a line marked hidden.
+    at holds the index in lines of each numbered headline, one per slide (L3 has matched them)."""
+    out = []
+    first = [l for _, l, code in lines if l.strip() and not code][:3]
+    if not any(PRESENTER.search(l) for l in first):
+        out.append(("E8", "The storyline holds what stays hidden, so it is for the presenter only: say so in its first three lines "
+                          "(for example 'For the presenter only' or '발표자 전용'), and never send it."))
+    before = norm(" ".join(l for _, l, code in lines[:at[0] if at else len(lines)] if not code))
+    sentences, literals = hidden_items(sk)
+    for item in sentences + literals:
+        if norm(item) not in before:
+            out.append(("E8", f"The storyline does not list this hidden item before slide 1: {clip(item, 70)!r}. Put every item of hidden "
+                              "in a section above the slides, so the presenter knows what must not show."))
+    for n, (start, s) in enumerate(zip(at, sk.get("slides") or []), 1):
+        end = next((i for i in at if i > start), len(lines))
+        end = next((i for i in range(start + 1, end) if lines[i][1].lstrip().startswith("#") and not lines[i][2]), end)
+        section = [l for _, l, code in lines[start + 1:end] if not code]
+        shown = s.get("shown") if isinstance(s, dict) and isinstance(s.get("shown"), dict) else {}
+        for b in shown.get("body") if isinstance(shown.get("body"), list) else []:
+            if isinstance(b, str) and b.strip() and not any(norm(b) == norm(re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", l)) for l in section):
+                out.append(("E8", f"Slide {n}: the shown line {clip(b, 60)!r} is not a line under its numbered headline. List each shown "
+                                  "body line under the headline, as it will appear."))
+        point = norm(str(s.get("point", ""))) if isinstance(s, dict) else ""
+        if point and not any(HIDDEN_MARK.match(l) and point in norm(l) for l in section):
+            out.append(("E8", f"Slide {n}: its point is not under its numbered headline on a line marked hidden (for example "
+                              "'- Hidden point: ...' or '- 숨김 논점: ...'), so the presenter cannot tell it from what the slide shows."))
+    return out
 
 
 def fingerprint(path: Path) -> str:

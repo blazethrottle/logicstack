@@ -850,6 +850,12 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           "- Every group title appears in a heading. Other headings from the guide's shape are allowed around them.",
                           "- A takeaway line ('Takeaway: ...') sits within three lines above each table or code block.",
                           "- A sentence that claims a change carries a number. No flat list has more than 5 items.",
+                          *(["This deck is for people outside, so the storyline is the presenter's and is never sent (E8):",
+                             "- Its first three lines say it is for the presenter only ('For the presenter only' or '발표자 전용').",
+                             "- A section above slide 1 lists every item of hidden, word for word.",
+                             "- The numbered items are the shown headlines, in order (L3). Under each: the shown body lines as bullets,",
+                             "  then the hidden part on lines marked hidden: '- Hidden point: <point>', evidence and source."]
+                            if is_external(job) else []),
                           "If you later change the conclusion or a group title, change the skeleton and the document together.",
                           "In Claude Code a hook reruns these rules after every write. While you are mid-edit, finish the edit, then run check.",
                           f"Shape and common failures: {sh(spec['guide'])}", f"Then: {ME} check {d}"])

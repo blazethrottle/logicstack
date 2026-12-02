@@ -244,6 +244,23 @@ def external_rules() -> tuple[set, list]:
             hit = [msg for r, msg in checks[rule](ext(m)) if r == rule]
             if hit:
                 bad.append(f"{rule} fired on a correct external deck {i}: {hit[0]}")
+    # E8: the external storyline is the presenter's, and carries the hidden part apart from what each slide shows
+    story = lambda d: {r for r, _ in lt.check_storyline(d, PROPOSAL, True)}
+    e8_fail = {"no presenter-only line": PROPOSAL_DOC.replace("> 발표자 전용. ", "> "),
+               "a hidden sentence missing": PROPOSAL_DOC.replace("- 나중에 재배 관리 구독 서비스를 판매할 계획이다.\n", ""),
+               "a hidden literal missing": PROPOSAL_DOC.replace("어느 장에도 쓰지 않는 문구: 시리즈 A", "어느 장에도 쓰지 않는 문구"),
+               "a shown body line missing": PROPOSAL_DOC.replace("   - 매일 아침 수확\n", ""),
+               "a point not marked hidden": PROPOSAL_DOC.replace("   - 숨김 논점: 주방 옆 1제곱미터", "   - 논점: 주방 옆 1제곱미터"),
+               "a point under the next heading": PROPOSAL_DOC.replace("   - 숨김 논점: 질문 하나로", "\n## 끝\n\n- 숨김 논점: 질문 하나로")}
+    e8_pass = {"an English presenter line": PROPOSAL_DOC.replace("> 발표자 전용. ", "> For the presenter only. "),
+               "an English hidden mark": PROPOSAL_DOC.replace("   - 숨김 논점: 주방 옆 1제곱미터", "   - Hidden point: 주방 옆 1제곱미터")}
+    missed = [k for k, d in e8_fail.items() if "E8" not in story(d)]
+    if "E8" not in {r for r, _ in lt.check_storyline(FAULTS_DOC, FAULTS, True)}:
+        missed.append("the fault fixture's storyline, which is not marked for the presenter and lists nothing as hidden")
+    bad += [f"E8 did not fire on an external storyline with {k}" for k in missed]
+    bad += [f"E8 fired on an external storyline with {k}: {lt.check_storyline(d, PROPOSAL, True)}" for k, d in e8_pass.items() if story(d)]
+    if not missed:
+        proven.add("E8")
     # L3: the numbered items of an external storyline are the shown headlines, not the hidden points
     points = PROPOSAL_DOC
     for s in PROPOSAL["slides"]:

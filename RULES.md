@@ -26,6 +26,7 @@
 | E5 | lint | A slide shows little. Provisional limit, set in the slides spec: headline and body together 120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (a table's cells count) |
 | E6 | lint | No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the independent reviewer does the real check |
 | E7 | type | An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it records the person's approval and reason. The approval is declared by the writer: the engine cannot see it |
+| E8 | lint | An external deck's storyline says in its first three lines that it is for the presenter only, lists every hidden item before the first slide, and keeps under each numbered headline that slide's shown body lines and its point on a line marked hidden |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |
 | D3 | lint | No vague conditions (as needed, as appropriate, depending on the situation) |
