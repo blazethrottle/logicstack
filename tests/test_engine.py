@@ -1226,10 +1226,11 @@ def external_deck_has_two_layers(c: Case, proven: set) -> None:
     slides_intake(d, exposure="외부", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
     code, out = call("check", d)
     template = out[out.find('{\n "purpose"'):]
-    c.expect(code == 0 and all(w in template for w in ('"point"', '"shown"', '"headline"', '"source_slides"', '"added"',
+    c.expect(code == 0 and all(w in template for w in ('"point"', '"shown"', '"headline"', '"source_slides"', '"from"', '"source_file"',
                                                        json.dumps(HIDDEN_ANSWER, ensure_ascii=False), json.dumps(GOAL, ensure_ascii=False)))
-             and '"title": "<the point' not in template,
-             f"the external deck's template does not carry the two layers and the person's hidden answer: {template[:600]!r}")
+             and '"title": "<the point' not in template and "approved_by" not in template and '"added"' not in template,
+             f"the external deck's template does not carry the two layers, from and the person's hidden answer, or still holds a "
+             f"pre-filled approval: {template[:600]!r}")
     internal = {k: v for k, v in PROPOSAL_SK.items() if k not in ("exposure", "hidden", "source_slides", "added", "names")}
     internal["slides"] = [{"title": s["point"], **{k: v for k, v in s.items() if k not in ("point", "shown")}} for s in PROPOSAL_SK["slides"]]
     write_skeleton(d, internal)
@@ -1267,22 +1268,24 @@ def external_review(c: Case, proven: set, d: Path) -> None:
     out = call("next", d)[1]
     c.expect(f"shown {ls.sh(d.resolve())}" in out and "inferred" in out, f"the review task of an external deck does not give the shown command: {out[-700:]!r}")
     keep = {"rule": "missing", "quote": "다음 메뉴에 올릴 허브는?", "why": "상대가 답할 시점을 정하지 않았다", "fix": "언제 다시 연락할지 발표 후 정한다",
-            "purpose_part": "state"}
+            "purpose_part": "대표가 고치지 않고 그대로 보낼 수 있다"}
     drop = {"rule": "missing", "quote": "주방 옆 1㎡ 허브 정원", "why": "완전한 제안서라면 가격표가 있어야 한다", "fix": "가격 장을 더한다"}
-    findings(d, keep, drop)
+    named = {**drop, "quote": "설치 하루, 관리는 모라잎", "purpose_part": "state"}               # names a part, quotes nothing
+    findings(d, keep, drop, named)
     code, out = call("review", d)
     f5 = code == 1 and "F5" in out and not job_of(d)["reviews"]
     c.expect(f5, f"F5: the review of an external deck was recorded without what the reviewer inferred from the shown copy: {out.strip()[-300:]}")
-    findings(d, {"rule": "inferred", "wants": "주방 허브 정원을 들여놓게 하려는 것 같다", "plans": "시범 설치를 제안하려는 것 같다"}, keep, drop)
+    findings(d, {"rule": "inferred", "wants": "주방 허브 정원을 들여놓게 하려는 것 같다", "plans": "시범 설치를 제안하려는 것 같다"}, keep, drop, named)
     code, out = call("review", d)
     rec = (job_of(d)["reviews"] or [{}])[-1]
-    c.expect(code == 0 and [f["quote"] for f in rec.get("findings", [])] == [keep["quote"]] and rec.get("dropped") == 1
+    c.expect(code == 0 and [f["quote"] for f in rec.get("findings", [])] == [keep["quote"]] and rec.get("dropped") == 2
              and rec.get("inferred", {}).get("plans") == "시범 설치를 제안하려는 것 같다",
              f"F4: the review kept a missing finding with no purpose part, or lost the inference: {out.strip()[-300:]} {rec}")
     if f5 and code == 0 and rec.get("inferred"):
         proven.add("F5")
     out = call("next", d)[1]
-    c.expect("시범 설치를 제안하려는 것 같다" in out and "E7" in out, f"next does not show the writer what the reviewer inferred: {out[-600:]!r}")
+    c.expect("시범 설치를 제안하려는 것 같다" in out and "added card" in out and "never by adding a slide" in out,
+             f"next does not show the writer what the reviewer inferred, or that a missing finding is answered on the added card: {out[-700:]!r}")
     findings(d, {"rule": "inferred", "wants": "x y", "plans": "x y"},
              {**keep, "resolved": "The talk track asks for a date after the question; the deck stays a question."})
     code, out = call("stamp", d)
@@ -1389,6 +1392,97 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
     code, out = call("deck", o / "second-agent.md", make_pptx(o / "x.pptx", [["Anything at all"], ["입니다"]], notes={1: "talk"}))
     c.expect(code == 0 and "nothing is enforced" in out and "slides with speaker notes: 1" in out,
              f"the deck check of an internal deck did more than report: exit {code} {out.strip()[-300:]}")
+
+
+SLIDE6 = {"point": "지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다", "proves": "우리가 주는 것", "from": "new",
+          "evidence": "매장 12곳 목록", "source": "모라잎 설치 기록", "shown": {"headline": "매장 12곳 실적", "body": ["2024년부터"]}}
+MD6 = PROPOSAL_MD + "\n6. 매장 12곳 실적\n   - 2024년부터\n   - 숨김 논점: 지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다\n"
+
+
+def added_slide_needs_the_card(c: Case) -> None:
+    """R-1: every slide of an external deck says where its content comes from. A slide marked new needs the person's
+    approval on the added card, which only the hook records, tied to that slide's shown words and to the log; a writer's
+    approved_by is not read. The reviewer is handed the source deck when the skeleton names one."""
+    t = c.new()
+    d = t / "added.md"
+    external_job(d)
+    (t / "source.pptx").write_bytes(b"the source deck")
+    sk = json.loads(json.dumps(PROPOSAL_SK))
+    sk["slides"].append(json.loads(json.dumps(SLIDE6)))
+    sk["source_file"] = "source.pptx"
+    write_skeleton(d, sk)
+    code, out = call("check", d)
+    c.expect(code == 1 and "FAIL E7" in out and "Slide 6" in out and "added card" in out and job_of(d)["stage"] == "skeleton",
+             f"E7: a slide marked new passed the skeleton without the person's card: {out.strip()[-400:]}")
+    declared = {**sk, "added": [{"slide": 6, "approved_by": "user", "why": "the person asked for it on 1 December"}]}
+    write_skeleton(d, declared)
+    code, out = call("check", d)
+    c.expect(code == 1 and "FAIL E7" in out and "approved_by" in out, f"E7: a writer-declared approval was read: {out.strip()[-300:]}")
+    write_skeleton(d, sk)
+    qs = intake_card(d).get("questions") or [{}]
+    q = qs[0]
+    labels = [o.get("label") for o in q.get("options") or []]
+    c.expect(q.get("header") == "added" and "매장 12곳 실적" in q.get("question", "") and "2024년부터" in q.get("question", "")
+             and labels == list(ls.ADDED_LABELS["ko"]) and d.name in q.get("question", ""),
+             f"next does not print the added card for the new slide: {qs}")
+    approve, leave = (labels + ["", ""])[:2]
+    note = card_answer(t, [q], {q["question"]: leave})
+    c.expect(not job_of(d).get("added") and call("check", d)[0] == 1, f"the leave-out answer recorded an approval: {note[-200:]}")
+    other = {**q, "question": f"{d.name}: 6장을 넣을까요?"}
+    note = card_answer(t, [other], {other["question"]: approve})
+    c.expect(not job_of(d).get("added") and "word for word" in note, f"a card that did not show the slide recorded an approval: {note[-200:]}")
+    note = card_answer(t, [q], {q["question"]: approve})
+    h = lt.slide_hash(SLIDE6)
+    c.expect([a.get("hash") for a in job_of(d).get("added") or []] == [h] and (events(d, "added-approved") or [{}])[-1].get("slide") == h,
+             f"the approve label on the printed card did not record the approval, tied to the slide and logged: {note[-200:]} {job_of(d).get('added')}")
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "draft", f"an approved new slide did not pass the skeleton: {out.strip()[-300:]}")
+    # the approval holds the slide's shown words: changing them, or writing a matching approval by hand, needs the card again
+    changed = json.loads(json.dumps(sk))
+    changed["slides"][5]["shown"]["body"] = ["2024년부터 12곳"]
+    write_skeleton(d, changed)
+    d.write_text(MD6.replace("   - 2024년부터\n", "   - 2024년부터 12곳\n"), encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 1 and "FAIL E7" in out and "Slide 6" in out, f"E7: a new slide's approval survived a change of its shown words: {out.strip()[-300:]}")
+    job = job_of(d)
+    job["added"].append({"hash": lt.slide_hash(changed["slides"][5]), "slide": 6, "at": "x", "by": "card"})
+    ls.save_job(d, job)
+    code, out = call("check", d)
+    c.expect(code == 1 and "FAIL E7" in out, f"E7: an approval written into the job file by hand passed: {out.strip()[-300:]}")
+    job["added"].pop()
+    ls.save_job(d, job)
+    write_skeleton(d, sk)
+    d.write_text(MD6, encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "review", f"the approved deck did not pass the draft: {out.strip()[-300:]}")
+    out = call("next", d)[1]
+    c.expect(ls.sh((t / "source.pptx").resolve()) in out and "unsourced" in out, f"the review task does not hand the reviewer the source deck: {out[-700:]!r}")
+    findings(d, {"rule": "inferred", "wants": "실적을 보고 믿어 달라는 것 같다", "plans": "설치를 제안하려는 것 같다"})
+    code, out = call("review", d)
+    code2, out2 = call("stamp", d)
+    c.expect(code == 0 and code2 == 0 and call("verify", d)[0] == 0, f"the approved deck was not stamped: {out.strip()[-200:]} {out2.strip()[-300:]}")
+    saved = d.with_suffix(".job.json").read_text(encoding="utf-8")
+    job = job_of(d)
+    job["added"] = []
+    ls.save_job(d, job)
+    code, out = call("verify", d)
+    c.expect(code == 1 and "Slide 6" in out, f"verify passed a stamp whose new slide has no approval in its job: {out.strip()[-300:]}")
+    d.with_suffix(".job.json").write_text(saved, encoding="utf-8")
+    # a source file that cannot be read is named, and no source deck means nothing is compared
+    e = c.new() / "none.md"
+    external_job(e)
+    missing = {**json.loads(json.dumps(PROPOSAL_SK)), "source_file": "missing.pptx"}
+    write_skeleton(e, missing)
+    code, out = call("check", e)
+    c.expect(code == 1 and "FAIL E7" in out and "missing.pptx" in out, f"E7: a source_file that is not there passed: {out.strip()[-300:]}")
+    nothing = json.loads(json.dumps(PROPOSAL_SK))
+    nothing["source_slides"] = None
+    for s in nothing["slides"]:
+        s.pop("from")
+    nothing["slides"].append({k: v for k, v in SLIDE6.items() if k != "from"})
+    write_skeleton(e, nothing)
+    code, out = call("check", e)
+    c.expect(code == 0 and "compares nothing" in out, f"a deck with no source deck did not pass, or did not say that nothing is compared: {out.strip()[-400:]}")
 
 
 def a_slide_shows_one_table(c: Case) -> None:
@@ -1566,7 +1660,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, added_slide_needs_the_card, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

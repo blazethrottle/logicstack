@@ -25,7 +25,7 @@
 | E4 | lint | No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, 해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes |
 | E5 | lint | A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together 120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not body lines) |
 | E6 | lint | No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the independent reviewer does the real check |
-| E7 | type | An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it records the person's approval and reason. The approval is declared by the writer: the engine cannot see it |
+| E7 | type | An external deck declares the source deck's slide count (or null when the material names none: then nothing is compared). With a source deck, every slide declares in from the pages its content comes from, within the source deck, or new; a new slide needs the person's approval on the added card, which only the card-answer hook records, tied to that slide's shown words and to the log. A source_file the skeleton names must be there |
 | E8 | lint | An external deck's storyline says in its first three lines that it is for the presenter only, lists every hidden item before the first slide, and keeps under each numbered headline that slide's shown body lines and its point on a line marked hidden |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |
@@ -40,7 +40,7 @@
 | F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
 | F3 | gate | A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
-| F4 | review | On a job with a confirmed purpose, a missing finding survives only when it names the part of the purpose (why, for, achieve or state) that cannot be reached without what it asks to add |
+| F4 | review | On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add |
 | F5 | gate | The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: what the presenter wants and plans |
 | O1 | gate | The skeleton passes before the document has text, unless the job records that it adopted an existing one |
 | O2 | gate | The person confirmed the purpose on a card before the skeleton: no job passes intake without it |

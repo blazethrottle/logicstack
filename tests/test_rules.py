@@ -126,10 +126,14 @@ def ext(mut):
     return s
 
 
-def extra_slide(s, **added):
-    s["slides"].append({"point": "지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다", "proves": "우리가 주는 것",
-                        "evidence": "매장 12곳 목록", "source": "모라잎 설치 기록",
-                        "shown": {"headline": "매장 12곳 실적", "body": []}})
+def extra_slide(s, source="new", **added):
+    """A sixth slide, a track record the source deck did not have. source is what it declares in from; added, when given,
+    is an approval the writer declared in the skeleton, which the engine no longer reads."""
+    slide = {"point": "지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다", "proves": "우리가 주는 것",
+             "evidence": "매장 12곳 목록", "source": "모라잎 설치 기록", "shown": {"headline": "매장 12곳 실적", "body": []}}
+    if source is not None:
+        slide["from"] = source
+    s["slides"].append(slide)
     if added:
         s["added"] = [added]
 
@@ -147,17 +151,23 @@ EXTERNAL_FAIL = {
     "E7": [lambda s: s.pop("source_slides"),
            lambda s: s.update(source_slides="5 slides"),
            lambda s: s.update(source_slides=0),
-           lambda s: extra_slide(s),                                                     # fault 4: a slide the source deck did not have
-           lambda s: extra_slide(s, slide=6, approved_by="agent", why="a complete deck has a track record"),
-           lambda s: extra_slide(s, slide=6, approved_by="user", why="ok"),
-           lambda s: extra_slide(s, slide=9, approved_by="user", why="the person asked for it on 1 December")],
+           lambda s: extra_slide(s),                                                     # fault 4: marked new, and no card approved it
+           lambda s: extra_slide(s, source=None),                                        # fault 4: it says nothing about where it comes from
+           lambda s: extra_slide(s, source=[3], slide=6, approved_by="user", why="the person asked for it on 1 December"),
+           lambda s: extra_slide(s, slide=6, approved_by="user", why="the person asked for it on 1 December"),  # a writer's approval
+           lambda s: s["slides"][1].update({"from": [6]}),                                 # a page beyond the source deck
+           lambda s: s["slides"][1].update({"from": []}),
+           lambda s: s["slides"][1].update({"from": "신규"}),
+           lambda s: s["slides"][1].update({"from": [1.5]}),
+           lambda s: s["slides"][1].pop("from")],
     "L1": [lambda s: s["slides"][1].update(point="문제 현황")],
     "L2": [lambda s: s["slides"][1].pop("source")],                                      # the 30% is shown, so it needs its source
 }
 EXTERNAL_PASS = {
     "E2": [lambda s: s.update(hidden=[HIDE[0][1], HIDE[1][1]])],                         # the answer kept as one sentence
-    "E7": [lambda s: extra_slide(s, slide=6, approved_by="user", why="the person asked for one price slide on 1 December"),
-           lambda s: (extra_slide(s), s.update(source_slides=None))],                    # the material names no source deck
+    "E7": [lambda s: s["slides"][1].update({"from": [2, 3]}),                            # two pages of the source deck in one slide
+           lambda s: (extra_slide(s, source=None), s.update(source_slides=None),         # the material names no source deck:
+                      [x.pop("from", None) for x in s["slides"]])],                      # nothing is compared
 }
 
 
@@ -221,7 +231,7 @@ SHOWN_PASS = {
 FIVE_FAULTS = {"1: the cover is one long polite sentence that states the ask": [("E3", "Slide 1:"), ("E4", "Slide 1:"), ("E6", "Slide 1:")],
                "2: the slides explain at length": [("E5", "Slide 2 ")],
                "3: written polite endings": [("E4", "Slide 3:"), ("E4", "Slide 6:")],
-               "4: a track-record slide added to the source deck without the person's say": [("E7", "6 slides and the source deck 5")],
+               "4: a track-record slide added to the source deck without the person's say": [("E7", "Slide 5 is marked new")],
                "5: the presenter's plan in plain text": [("E6", "Slide 4:")]}
 
 
@@ -299,11 +309,12 @@ def shape_never_crashes():
     base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
                                           "evidence": "x", "source": "y"},
                                          {"point": "One writer cannot sustain a weekly issue", "proves": "question", "evidence": "x",
-                                          "shown": {"headline": "One writer", "body": ["800 words", "weekly"], "table": [["a", "b"]]}}],
+                                          "from": [1], "shown": {"headline": "One writer", "body": ["800 words", "weekly"], "table": [["a", "b"]]}}],
                                  method=[{"who": "a", "what": "b", "by": "c"}],
                                  purpose={"why": "w", "for": "f", "achieve": "a", "state": "s"},
                                  exposure="external", hidden=["our real aim", {"literal": "Series A"}], names=["Acme"],
-                                 source_slides=1, added=[{"slide": 2, "approved_by": "user", "why": "asked for it"}], footer="Acme"))
+                                 source_slides=1, source_file="source.pptx", added=[{"slide": 2, "approved_by": "user", "why": "asked for it"}],
+                                 footer="Acme"))
     spec = {"task": "decision", "question_types": ["which"], "responses": ["decide"], "form": "explain"}
     wrong = [None, 42, 1.5, True, "x", "", [], {}, ["x"], [{}], [None], {"a": 1}, [["x"]]]
 
@@ -358,12 +369,21 @@ def main():
         {"rule": "gap", "quote": "One person writes every issue", "why": ""}], DOC)
     if len(kept) != 1 or len(dropped) != 2:
         bad.append("F1: a finding without proof survived")
-    # F4: on a job with a confirmed purpose, a finding that asks to add content names the part of the purpose it serves
+    # F4: on a job with a confirmed purpose, a finding that asks to add content quotes the words of the purpose's achieve or
+    # state part that cannot be reached without it; naming a part, or quoting why or for, is not enough
     gap = {"rule": "missing", "quote": "There are 800 subscribers", "why": "a complete plan would list the cost of each option"}
-    f4 = {"no purpose part": ([gap], True, 0), "a part that is not one of the four": ([{**gap, "purpose_part": "completeness"}], True, 0),
-          "the end state named": ([{**gap, "purpose_part": "state"}], True, 1), "MISSING in capitals": ([{**gap, "rule": "MISSING"}], True, 0),
-          "no confirmed purpose (lt_check alone)": ([gap], False, 1),
-          "another rule": ([{"rule": "gap", "quote": "There are 800 subscribers", "why": "the count has no date"}], True, 1)}
+    conf = test_engine.PURPOSE
+    f4 = {"no purpose part": ([gap], conf, 0), "a part that is not one of the four": ([{**gap, "purpose_part": "completeness"}], conf, 0),
+          "the end state only named": ([{**gap, "purpose_part": "state"}], conf, 0),
+          "words of the end state": ([{**gap, "purpose_part": "the date of the first issue is on the team calendar"}], conf, 1),
+          "words of achieve": ([{**gap, "purpose_part": "a publishing rhythm the editor can keep"}], conf, 1),
+          "words of why only": ([{**gap, "purpose_part": "cannot keep a weekly rhythm going"}], conf, 0),
+          "words of for only": ([{**gap, "purpose_part": "the 800 subscribers"}], conf, 0),
+          "one word of the end state": ([{**gap, "purpose_part": "rhythm"}], conf, 0),
+          "words in no part": ([{**gap, "purpose_part": "a complete plan with costs"}], conf, 0),
+          "MISSING in capitals": ([{**gap, "rule": "MISSING"}], conf, 0),
+          "no confirmed purpose (lt_check alone)": ([gap], None, 1),
+          "another rule": ([{"rule": "gap", "quote": "There are 800 subscribers", "why": "the count has no date"}], conf, 1)}
     wrong_f4 = [k for k, (fs, purpose, want) in f4.items() if len(lt.check_findings(fs, DOC, purpose=purpose)[0]) != want]
     bad += [f"F4: a finding with {k} was {'dropped' if f4[k][2] else 'kept'}" for k in wrong_f4]
     f4_proven = {"F4"} if not wrong_f4 else set()

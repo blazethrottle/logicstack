@@ -78,6 +78,11 @@ EXPOSURE_LABELS = {"ko": (("외부", "우리 조직 밖의 사람(상대 회사,
                           ("Internal", "Only people in your own organisation will see this deck"))}
 EXPOSURE_READS = {label: reading for pair in EXPOSURE_LABELS.values() for (label, _), reading in zip(pair, ("external", "internal"))}
 PLACEHOLDER = re.compile(r"^\s*<[^<>]*>\s*$")
+# The added card: the person approves a slide whose content the source deck lacks. Its question shows the slide's shown
+# words; only the approve label (the first of each pair) records an approval.
+ADDED_HEADER = "added"
+ADDED_LABELS = {"ko": ("넣는다", "뺀다"), "en": ("Add it", "Leave it out")}
+ADDED_APPROVE = {pair[0] for pair in ADDED_LABELS.values()}
 GATES_ARE_NOT_THE_GOAL = "The gates check whether the document serves this purpose; passing them is not the goal."
 
 
@@ -371,6 +376,151 @@ def intake_card(doc: Path, job: dict) -> dict | None:
     return {"questions": questions} if questions else None
 
 
+def display(d: Path, root: Path | None) -> str:
+    try:
+        return d.resolve().relative_to(root.resolve()).as_posix() if root else d.name
+    except ValueError:
+        return d.as_posix()
+
+
+def approved_added(doc: Path, job: dict) -> set[str]:
+    """The slide hashes the person approved on the added card: recorded in the job by the hook and, when the log holds a
+    start for the document, logged by it since then. An approval written into the job file by hand is not in the log."""
+    recs = job.get("added") if isinstance(job.get("added"), list) else []
+    hashes = {r["hash"] for r in recs if isinstance(r, dict) and r.get("by") == "card" and isinstance(r.get("hash"), str)}
+    events = since_last_start(doc)
+    if events is not None:
+        hashes &= {r.get("slide") for r in events if r["event"] == "added-approved"}
+    return hashes
+
+
+def shows_slide(question: str, slide: dict) -> bool:
+    """Whether a card's question shows every line of a slide's shown layer word for word, whitespace collapsed."""
+    q = lt.flat(question)
+    lines = lt.layer_lines(slide)
+    return bool(lines) and all(lt.flat(x) in q for x in lines)
+
+
+def added_question(doc: Path, n: int, slide: dict, lang: str) -> dict:
+    """The added card for slide n: its shown words, word for word, and the two labels in the purpose's language."""
+    yes, no = ADDED_LABELS[lang]
+    lines = lt.layer_lines(slide)
+    shown = NL.join([f"{n}. {lines[0]}", *[f"   {x}" for x in lines[1:]]]) if lines else f"{n}."
+    if lang == "ko":
+        ask = f"{doc.name}: {n}번 장은 원본 덱에 없는 내용입니다. 첫 제안에 이 장을 넣을까요?"
+        options = [{"label": yes, "description": "이 장을 이 문구 그대로 넣는다"},
+                   {"label": no, "description": "이 장을 빼고 원본 덱에 있는 내용만 보낸다"}]
+    else:
+        ask = f"{doc.name}: slide {n} shows content the source deck does not have. Add it to the first proposal?"
+        options = [{"label": yes, "description": "Add this slide with these words"},
+                   {"label": no, "description": "Leave it out and send only what the source deck has"}]
+    return {"header": ADDED_HEADER, "question": ask + NL + NL + shown, "options": options, "multiSelect": False}
+
+
+def added_cards(doc: Path, job: dict) -> list[dict]:
+    """The added cards still to ask: one per slide marked new whose shown words the person has not approved."""
+    sk_path = paths(doc)[1]
+    if not is_external(job) or not confirmed(job) or not sk_path.is_file():
+        return []
+    try:
+        sk = lt.load_skeleton(sk_path)
+    except lt.BadInput:
+        return []
+    approved = approved_added(doc, job)
+    return [added_question(doc, n, s, language(confirmed(job))) for n, s in lt.new_slides(sk) if lt.slide_hash(s) not in approved]
+
+
+def added_block(doc: Path, job: dict) -> list[str]:
+    """What next shows while a slide marked new waits for the person's approval: the exact cards to ask."""
+    cards = added_cards(doc, job)
+    if not cards:
+        return []
+    yes = ADDED_LABELS[language(confirmed(job))][0]
+    out = [f"{len(cards)} slide(s) marked new wait for the person's approval (E7): the source deck does not have their content. Ask",
+           "with AskUserQuestion, exactly this input (at most 4 questions per call). The card-answer hook records the approval;",
+           f"only {yes!r} approves, and only these words: change the slide and the card is asked again."]
+    for i in range(0, len(cards), 4):
+        out.append(json.dumps({"questions": cards[i:i + 4]}, ensure_ascii=False, indent=1))
+    return out + [""]
+
+
+def answer_added_card(docs, question: str, answer: str, root: Path | None = None) -> str:
+    """Record the person's answer to an added card. Called in process by the card-answer hook, the only caller: no
+    command records an approval. The card belongs to the one open deck for people outside with a slide marked new whose
+    shown words the question shows; with more than one, the document named in the question."""
+    said = lt.flat(answer)
+    found = []
+    for d in docs:
+        try:
+            job = read_job(paths(d)[0])
+            if job["stage"] not in ("skeleton", "draft", "review") or not is_external(job) or not paths(d)[1].is_file():
+                continue
+            sk = lt.load_skeleton(paths(d)[1])
+        except (lt.BadInput, OSError):
+            continue
+        found += [(d, job, n, s) for n, s in lt.new_slides(sk) if shows_slide(question, s)]
+    named = [x for x in found if re.search(rf"(?<![\w.-]){re.escape(x[0].name)}(?![\w.-])", question)]
+    pick = found if len(found) == 1 else named if len(named) == 1 else []
+    if not found:
+        return ("added: nothing recorded, because no open deck for people outside has a slide marked new whose shown words this card "
+                f"shows word for word. Ask the card that next prints. The person answered: {said!r}.")
+    if not pick:
+        return (f"added: nothing recorded, because the card fits more than one slide marked new "
+                f"({', '.join(sorted({display(x[0], root) for x in found}))}). Ask the card that next prints. The person answered: {said!r}.")
+    d, job, n, s = pick[0]
+    h = lt.slide_hash(s)
+    if said not in ADDED_APPROVE:
+        record(d, "added-declined", slide=h)
+        return (f"added: slide {n} of {display(d, root)} is not approved: the person answered {said!r}. Take it out, or, when its content "
+                f"is in the source deck after all, set from to those pages. Then: {ME} check {sh(d)}")
+    recs = [r for r in (job.get("added") if isinstance(job.get("added"), list) else []) if not (isinstance(r, dict) and r.get("hash") == h)]
+    job["added"] = recs + [{"hash": h, "slide": n, "headline": lt.layer_lines(s)[0], "at": now(), "by": "card"}]
+    save_job(d, job)
+    record(d, "added-approved", slide=h)
+    return (f"added: the person approved slide {n} of {display(d, root)} with the words the card showed. Changing them asks the card "
+            f"again. Continue: {ME} check {sh(d)}")
+
+
+def source_file_faults(doc: Path, sk: dict) -> list[tuple[str, str]]:
+    """E7: a source_file the skeleton names is a file, relative to the document's folder, that the reviewer is handed."""
+    f = sk.get("source_file")
+    if f is None:
+        return []
+    where = source_path(doc, sk)
+    if where is None or not where.is_file():
+        return [("E7", f"source_file {f!r} is not a file (a path relative to {doc.name}'s folder, or absolute). Name the source deck the "
+                       "reviewer reads to check each slide's from, or leave source_file out: then nobody checks it.")]
+    return []
+
+
+def source_note(doc: Path, job: dict) -> list[str]:
+    """What next says about the source deck of a deck for people outside: that nothing is compared without one, and
+    whether the reviewer can read it."""
+    sk_path = paths(doc)[1]
+    if not is_external(job) or not sk_path.is_file():
+        return []
+    try:
+        sk = lt.load_skeleton(sk_path)
+    except lt.BadInput:
+        return []
+    if "source_slides" in sk and sk.get("source_slides") is None:
+        return ["No source deck is named (source_slides: null), so E7 compares nothing: no slide is checked against a source deck,",
+                "by the engine or by the reviewer. Say so when you report.", ""]
+    where = source_path(doc, sk)
+    if lt.source_count(sk) and (where is None or not where.is_file()):
+        return ["No readable source_file is named, so nobody checks that a slide's content is on the pages its from claims. Name the",
+                "source deck in source_file, or say so when you report.", ""]
+    return []
+
+
+def source_path(doc: Path, sk: dict) -> Path | None:
+    f = sk.get("source_file")
+    if not isinstance(f, str) or not f.strip():
+        return None
+    path = Path(f.strip())
+    return path if path.is_absolute() else doc.parent / path
+
+
 def card_inputs_disagree(doc: Path, job: dict, version: int) -> str:
     """Why a card-only answer in the job file is not one the log shows the person giving on a card since the job started,
     or "". Only the card-answer hook logs those answers, so one written into the job file by hand does not match. With no
@@ -527,6 +677,10 @@ def job_problem(doc: Path, job: dict, sk: dict) -> str:
         if "exposure" in stamp and stamp["exposure"] != lt.exposure_of(job["inputs"]):
             return (f"The stamp of {doc.name} records exposure={stamp['exposure']}, but the person's answer in its job reads "
                     f"{lt.exposure_of(job['inputs'])}, so the stamp is not backed by it.")
+        missing = lt.unapproved(sk, approved_added(doc, job)) if stamp.get("exposure") == "external" else []
+        if missing:
+            return (f"Slide {missing[0]} of {doc.name} is marked new, and its job holds no approval of its words from the person's added "
+                    "card that the log confirms, so the stamp is not backed by one.")
         conf = confirmed(job)
         if not conf:
             return (f"The stamp matches, but the job for {doc.name} holds no purpose the person confirmed, so it does not count as "
@@ -655,7 +809,8 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     if deck:
         fails += lt.check_slides(sk, external)
         if external:
-            fails += lt.check_layers(sk, must_hide(job)) + lt.check_shown(sk, spec["shown_limits"]) + lt.check_added(sk)
+            fails += (lt.check_layers(sk, must_hide(job)) + lt.check_shown(sk, spec["shown_limits"])
+                      + lt.check_added(sk, approved_added(doc, job)) + source_file_faults(doc, sk))
         elif sk.get("exposure") not in (None, "internal"):
             fails.append(("E2", f"The skeleton says exposure: {sk.get('exposure')!r}, but the person's answer reads "
                                 f"{lt.exposure_of(job['inputs']) or 'nothing yet'}. Only the person's answer sets it."))
@@ -715,9 +870,13 @@ def template(spec: dict, purpose: dict, inputs: dict | None = None) -> str:
                          "source": "<needed when there is a number>",
                          "shown": {"headline": "<every word of the headline the audience sees: short, no polite ending>",
                                    "body": ["<each other line the audience sees; [] when none. One table, if any, goes in table: rows of cells>"]}}]
+        sk["slides"][0] = {**{k: v for k, v in sk["slides"][0].items() if k != "shown"},
+                           "from": "<the pages of the source deck this slide's content comes from, as a list such as [3], or \"new\" "
+                                   "for content it lacks (the person approves a new slide on the added card); leave from out when "
+                                   "source_slides is null>",
+                           "shown": sk["slides"][0]["shown"]}
         sk["source_slides"] = "<the number of slides in the source deck the material names, or null when it names none>"
-        sk["added"] = [{"slide": "<number of a slide beyond the source deck; added is [] when there is none>", "approved_by": "user",
-                        "why": "<the reason the person gave when they approved it>"}]
+        sk["source_file"] = "<optional: the path of the source deck, so the reviewer can check each slide against the pages it claims>"
         sk["footer"] = "<optional: the footer text on every slide>"
     elif spec.get("output") == "deck":
         sk["slides"] = [{"title": "<the point of the slide, as a sentence>", "proves": "<a group title, question or conclusion>",
@@ -897,14 +1056,16 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           *(["The person answered that people outside will see this deck. Each slide has two layers: point, the hidden claim",
                              "that makes the argument, and shown, every word the audience will see on the slide (E2). hidden lists what the",
                              "audience must not learn; it starts with the person's hidden answer and the goal, word for word. Nothing in shown",
-                             "may give a hidden item away (E6). Declare source_slides, and add no slide beyond the source deck without the",
-                             "person's approval (E7)."] if is_external(job) else []),
+                             "may give a hidden item away (E6). Declare source_slides, and for each slide in from the source deck's pages its",
+                             "content comes from, or new: a new slide goes in only when the person approves it on the added card (E7)."]
+                            if is_external(job) else []),
+                          *added_block(doc, job), *source_note(doc, job),
                           template(spec, conf, job["inputs"]),
                           f"Read the task guide: {sh(spec['guide'])}",
                           (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
     if stage == "draft":
-        return "\n".join([head, f"Write {d} from the skeleton.",
+        return "\n".join([head, *added_block(doc, job), *source_note(doc, job), f"Write {d} from the skeleton.",
                           "- Copy conclusion.text word for word into the first 12 non-empty lines.",
                           "- Every group title appears in a heading. Other headings from the guide's shape are allowed around them.",
                           "- A takeaway line ('Takeaway: ...') sits within three lines above each table or code block.",
@@ -920,7 +1081,9 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           f"Shape and common failures: {sh(spec['guide'])}", f"Then: {ME} check {d}"])
     if stage == "review":
         reviews, rounds = current_reviews(doc, job), limit_rounds(doc, job)
-        lines = [head]
+        lines = [head, *added_block(doc, job), *source_note(doc, job)]
+        sk = lt.load_skeleton(sk_path) if sk_path.is_file() else {}
+        source = source_path(doc, sk) if is_external(job) else None
         task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
                 *(["This deck is for people outside. Also give the reviewer this command, which prints only what the audience sees:",
@@ -928,6 +1091,8 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                    "It runs it first and, before it opens either path, writes down what it believes the presenter wants and plans",
                    "({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...} in its array; review refuses an array without it, F5)."]
                   if is_external(job) else []),
+                *([f"Also give it the source deck the skeleton names: {sh(source.resolve())}. It reads the pages each slide claims in",
+                   "from and reports a slide whose shown copy is not on them (unsourced)."] if source is not None and source.is_file() else []),
                 "The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
                 "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
         if not reviews and rounds >= MAX_REVIEWS:
@@ -948,7 +1113,8 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                       *list_open(found), "Deal with each finding in the document. " + CLOSE,
                       *([f"From the shown copy alone the reviewer inferred that you want: {reviews[-1]['inferred']['wants']!r}",
                          f"and plan: {reviews[-1]['inferred']['plans']!r}. Compare it with hidden: what it got right, the slides give away.",
-                         "Do not add a slide beyond the source deck to answer a finding unless the person approves it (E7)."]
+                         "A missing finding is answered by asking the person on the added card, never by adding a slide alone: a slide",
+                         "whose content the source deck lacks is marked new, and the card next prints asks the person (E7)."]
                         if is_external(job) and isinstance(reviews[-1].get("inferred"), dict) else []),
                       f"Then stamp: {ME} stamp {d}",
                       "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is."]
@@ -1184,7 +1350,7 @@ def cmd_review(a) -> int:
     take_reasons(doc, job)
     if findings_path.resolve() != own_findings.resolve():
         write_json(own_findings, inferred + findings, indent=1)
-    kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=bool(confirmed(job)))
+    kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=confirmed(job))
     review = {"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)}
     if external:
         review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}

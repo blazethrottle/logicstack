@@ -24,27 +24,30 @@ Each slide keeps its claim apart from the words the audience sees. The gate read
    "proves": "Their problem",
    "evidence": "bar chart: scent compounds at harvest and one day later",
    "source": "growing trial log, October",
+   "from": [2],
    "shown": {"headline": "A day later, a third of the scent is gone", "body": ["Delivered every morning", "Already tired on arrival"]}}
 ],
 "source_slides": 5,
-"added": []
+"source_file": "herb-garden-source.pdf"
 ```
 
 - `point` is the slide's claim as a full sentence. L1 and L2 read it as they read a title. The audience never sees it.
 - `shown` is every word the audience will see on that slide: `headline`, and `body` with one line each, `[]` when there is none. A slide may also show one `table`, as rows of cells (`"table": [["Before", "After"], ["30%", "0%"]]`): its cells count toward the slide's characters, not its body lines, and the storyline lists each row as `a | b`. Write it from the point, in as few words as land it.
 - `hidden` lists what the audience must not learn. It starts with the person's answer to `hidden` and the `goal` input, word for word (split into sentences in order if you like), and adds any other sentence. `{"literal": "..."}` is a phrase or a number that must never appear.
 - `names` lists the proper names the audience may see. A pair of words taken only from these names does not count as giving a hidden sentence away. Anything else in `names` is a finding for the reviewer.
-- `source_slides` is the number of slides in the source deck the material names, or `null` when it names none. A slide beyond it needs an entry in `added`: `{"slide": 6, "approved_by": "user", "why": "<the reason the person gave>"}`, written only after the person approved it. Ask before adding a slide.
+- `source_slides` is the number of pages in the source deck the material names, or `null` when it names none. With `null` nothing is compared: no slide is checked against a source deck, and you say so when you report.
+- With a source deck, each slide declares `from`: the pages its content comes from (`[3]`, `[3, 4]`, all within the source deck), or `"new"` for content the source deck lacks. A new slide goes in only when the person approves it on the added card `next` prints: the card shows the slide's words, the card-answer hook records the answer, and the approval holds those words only. Nothing written in the skeleton approves a slide.
+- `source_file` is optional: the path of the source deck, relative to the storyline's folder. The reviewer is handed it and reports a slide whose shown copy is not on the pages its `from` claims (`unsourced`). Without it, nobody checks `from`.
 - `footer` is optional: the footer text on every slide.
 
-The gate checks every shown line. The headline is short and the slide shows little (E3, E5, provisional limits set in the slides spec). No shown line has a Korean written polite ending (E4) or repeats two words in a row of a hidden sentence (E6). Slides beyond the source deck carry the person's approval (E7).
+The gate checks every shown line. The headline is short and the slide shows little (E3, E5, provisional limits set in the slides spec). No shown line has a Korean written polite ending (E4) or repeats two words in a row of a hidden sentence (E6). Each slide says where its content comes from, and a new one carries the person's approval on the added card (E7).
 
 ### What to do at each stage
 
 1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, the explain form if the deck recommends a choice. Turn it into one point per slide. Read the points in order: they must make the argument on their own.
 2. **Skeleton.** Write `shown` for each slide last. Read the shown copy alone, as the audience will, and ask what it tells them about your aim, your ask and your plan. Anything it gives away comes out.
 3. **Draft.** Write the storyline for the presenter. Its first three lines say it is for the presenter only, and it is never sent. A section above slide 1 lists every item of `hidden`. The numbered items are the shown headlines, in order. Under each come the shown body lines and table rows as bullets, then the hidden part on lines marked hidden: `- Hidden point: ...`, `- Hidden evidence: ...` (E8).
-4. **Review.** The reviewer reads only the shown copy first (`shown`), writes down what it believes you want and plan, and only then reads the rest. What it guessed right is visible on the slides. Do not add a slide to answer a finding unless the person approves it.
+4. **Review.** The reviewer reads only the shown copy first (`shown`), writes down what it believes you want and plan, and only then reads the rest. What it guessed right is visible on the slides. A `missing` finding is answered by asking the person on the added card, never by adding a slide alone.
 5. **Stamped.** Build the slide file from the stamped shown layer. Put the talk track in a separate file: the slide file itself is sent, so its speaker notes are seen. Run `deck <doc> <file.pptx>` on the file that will be sent. The job is not finished until it passes (E9).
 
 ## A deck for your own organisation
@@ -90,4 +93,4 @@ Add a `slides` list to the skeleton. The gate reads it.
 - For an internal deck, `deck` only reports what it finds in the file.
 - `deck` reads the text in the slide parts of the file. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not read.
 - It cannot see that the file sent is the file checked. `deck` records the file's hash; send exactly that file.
-- It cannot see the person's approval of an added slide. `added` is the writer's declaration.
+- It cannot see that a slide's `from` is true, or that `source_slides` is the source deck's real count: the writer declares both, and only the reviewer, handed the `source_file`, checks `from`.

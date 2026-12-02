@@ -69,8 +69,10 @@ RULES = {
                    "body lines)"),
     "E6": ("lint", "No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the "
                    "independent reviewer does the real check"),
-    "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it "
-                   "records the person's approval and reason. The approval is declared by the writer: the engine cannot see it"),
+    "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none: then nothing is "
+                   "compared). With a source deck, every slide declares in from the pages its content comes from, within the source deck, "
+                   "or new; a new slide needs the person's approval on the added card, which only the card-answer hook records, tied to "
+                   "that slide's shown words and to the log. A source_file the skeleton names must be there"),
     "E8": ("lint", "An external deck's storyline says in its first three lines that it is for the presenter only, lists every hidden item "
                    "before the first slide, and keeps under each numbered headline that slide's shown body lines and its point on a line "
                    "marked hidden"),
@@ -88,8 +90,8 @@ RULES = {
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
-    "F4": ("review", "On a job with a confirmed purpose, a missing finding survives only when it names the part of the purpose (why, for, "
-                     "achieve or state) that cannot be reached without what it asks to add"),
+    "F4": ("review", "On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two "
+                     "words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add"),
     "F5": ("gate", "The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: "
                    "what the presenter wants and plans"),
     "O1": ("gate", "The skeleton passes before the document has text, unless the job records that it adopted an existing one"),
@@ -291,7 +293,7 @@ def skeleton_shape(sk) -> str | None:
             return problem
     # The two layers of a deck for people outside (E2). Their content is the rules' business; only a shape the rules
     # cannot read is refused here.
-    problem = text(sk, ("footer", "exposure"), "")
+    problem = text(sk, ("footer", "exposure", "source_file"), "")
     if problem:
         return problem
     for i, s in enumerate(objects("slides")[0]):
@@ -864,32 +866,61 @@ def check_deck(slides: list[dict], sk: dict) -> list[tuple[str, str]]:
     return out
 
 
-def check_added(sk: dict) -> list[tuple[str, str]]:
-    """E7: an external deck declares the slide count of the source deck the material names, and every slide beyond it
-    carries the person's approval. The engine cannot see the approval: it checks the declaration only."""
+NEW = "new"
+
+
+def source_count(sk: dict) -> int | None:
+    """The page count of the source deck the material names, or None when the skeleton declares none or an unreadable one."""
+    n = sk.get("source_slides")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 1 else None
+
+
+def slide_hash(slide) -> str:
+    """A short hash of one slide's shown layer: its lines as the audience reads them, whitespace collapsed. The person's
+    approval of a new slide holds this hash, so it approves those words and no others."""
+    return hashlib.sha256(json.dumps([flat(x) for x in layer_lines(slide)], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def new_slides(sk: dict) -> list[tuple[int, dict]]:
+    """The slides marked new (from: "new") of a deck whose material names a source deck: content the source deck lacks."""
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    if source_count(sk) is None:
+        return []
+    return [(n, s) for n, s in enumerate(slides, 1) if isinstance(s, dict) and s.get("from") == NEW]
+
+
+def unapproved(sk: dict, approved=()) -> list[int]:
+    """The numbers of the new slides whose shown words carry no approval of the person (approved: slide hashes)."""
+    return [n for n, s in new_slides(sk) if slide_hash(s) not in set(approved)]
+
+
+def check_added(sk: dict, approved=()) -> list[tuple[str, str]]:
+    """E7: an external deck declares the source deck's page count, or null when the material names none (then nothing is
+    compared). With a source deck, each slide declares in from the pages its content comes from, or new; a new slide
+    needs the person's approval. approved holds the slide hashes the engine found approved on the added card and in the
+    log; the checker alone has none."""
     if "source_slides" not in sk:
         return [("E7", "Declare source_slides: the number of slides in the source deck the material names, or null when it names none.")]
-    n, slides, added = sk.get("source_slides"), sk.get("slides"), sk.get("added", [])
-    count = len(slides) if isinstance(slides, list) else 0
+    n = sk.get("source_slides")
     out = []
-    whole = isinstance(n, int) and not isinstance(n, bool)
-    if n is not None and (not whole or n < 1):
+    if n is not None and source_count(sk) is None:
         out.append(("E7", f"source_slides must be the number of slides in the source deck (1 or more), or null when there is none, not {n!r}."))
-    if not isinstance(added, list):
-        return out + [("E7", "added must be a list of {slide, approved_by: \"user\", why}.")]
-    approved = set()
-    for i, a in enumerate(added):
-        slide = a.get("slide") if isinstance(a, dict) else None
-        if (not isinstance(a, dict) or a.get("approved_by") != "user" or not real_text(a.get("why"))
-                or not isinstance(slide, int) or isinstance(slide, bool) or not 1 <= slide <= count):
-            out.append(("E7", f"added[{i}] must be {{slide, approved_by: \"user\", why}}: the number of a slide of this deck, the person's "
-                              "approval, and the reason they gave."))
-        else:
-            approved.add(slide)
-    if whole and n >= 1 and count > n and len(approved) < count - n:
-        out.append(("E7", f"The deck has {count} slides and the source deck {n}. Each slide beyond the source deck needs the person's "
-                          f"approval recorded in added ({len(approved)} recorded, {count - n} needed). A first proposal draws a reaction; "
-                          "ask the person before adding a slide, or leave it out."))
+    if sk.get("added"):
+        out.append(("E7", "added is not read: an approval written into the skeleton (approved_by) is the writer's word, not the person's. "
+                          "Mark the slide from: \"new\" and ask the person on the added card that next prints."))
+    n = source_count(sk)
+    if n is None:
+        return out
+    for i, s in enumerate(sk.get("slides") if isinstance(sk.get("slides"), list) else [], 1):
+        f = s.get("from") if isinstance(s, dict) else None
+        if f == NEW:
+            continue
+        if not isinstance(f, list) or not f or not all(isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= n for x in f):
+            out.append(("E7", f"Slide {i}: from must list the pages of the {n}-slide source deck its content comes from, such as [3] or "
+                              f"[3, 4], or be \"new\" for content the source deck lacks, not {clip(f, 40) if f is not None else 'missing'}."))
+    for i in unapproved(sk, approved):
+        out.append(("E7", f"Slide {i} is marked new: the source deck does not have its content. A first proposal draws a reaction, so a "
+                          "new slide goes in only when the person approves it on the added card that next prints; otherwise take it out."))
     return out
 
 
@@ -1153,19 +1184,23 @@ def well_formed(f: dict) -> bool:
     return bool(f.get("rule")) and len(norm(str(f.get("quote") or ""))) >= 8 and bool((f.get("why") or "").strip())
 
 
-def grounded(f: dict) -> bool:
-    """F4: a missing finding asks to add content, so it names the part of the confirmed purpose that cannot be reached
-    without it. Any other finding is grounded as it is."""
-    return str(f.get("rule") or "").strip().lower() != "missing" or f.get("purpose_part") in PURPOSE_PARTS
+def grounded(f: dict, purpose: dict) -> bool:
+    """F4: a missing finding asks to add content, so its purpose_part quotes the words of the confirmed purpose's achieve
+    or state part that cannot be reached without it: what the person wants to reach, not why or for whom. Naming a part
+    is not enough. Any other finding is grounded as it is."""
+    if str(f.get("rule") or "").strip().lower() != "missing":
+        return True
+    part = f.get("purpose_part")
+    return real_text(part) and any(norm(part) in norm(str(purpose.get(k) or "")) for k in ("achieve", "state"))
 
 
-def check_findings(findings: list, text: str, purpose: bool = False) -> tuple[list, list]:
-    """The findings that survive: a rule, a reason and an exact quote (F1), and on a job with a confirmed purpose (purpose
-    true) a purpose part for a missing finding (F4). The rest are dropped."""
+def check_findings(findings: list, text: str, purpose: dict | None = None) -> tuple[list, list]:
+    """The findings that survive: a rule, a reason and an exact quote (F1), and on a job with a confirmed purpose (the
+    purpose given) a missing finding that quotes its achieve or state part (F4). The rest are dropped."""
     body = norm(text)
     kept, dropped = [], []
     for f in findings:
-        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body and (not purpose or grounded(f))
+        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body and (not isinstance(purpose, dict) or grounded(f, purpose))
         (kept if ok else dropped).append(f)
     return kept, dropped
 

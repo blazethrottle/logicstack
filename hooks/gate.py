@@ -321,6 +321,10 @@ def card_answer(data: dict) -> int:
         header, value = str(q.get("header", "")), answers.get(q.get("question"))
         if not header or not isinstance(value, str) or not value.strip():
             continue
+        if header == ls.ADDED_HEADER:
+            # The person's approval of a slide the source deck lacks: only this records it. Jobs are read again inside.
+            notes.append(ls.answer_added_card([sibling(f, ".job.json", ".md") for f, _ in found], str(q.get("question") or ""), value, root))
+            continue
         if near_card_header(header):
             # A purpose card under another header confirms nothing; say so, or the agent takes the answer as recorded.
             shown = [sibling(f, ".job.json", ".md") for f, job in found if job["stage"] != "dropped" and ls.proposal(job)
