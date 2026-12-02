@@ -1254,6 +1254,8 @@ def external_deck_has_two_layers(c: Case, proven: set) -> None:
     code, out = call("check", i)
     c.expect(code == 0 and '"title": "<the point of the slide, as a sentence>"' in out and '"shown"' not in out,
              f"an internal deck's template changed: {out[-500:]!r}")
+    c.expect(ls.max_reviews(job_of(i)) == 2 and ls.max_reviews(job_of(d)) == 3,
+             "an internal deck no longer keeps two review rounds, or an external deck has no third")
     external_review(c, proven, d)
 
 
