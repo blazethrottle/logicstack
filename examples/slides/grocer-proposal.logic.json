@@ -144,9 +144,7 @@
       ],
       "shown": {
         "headline": "Customers notice the box",
-        "body": [
-          "Second most named complaint"
-        ]
+        "body": []
       }
     },
     {
@@ -246,15 +244,15 @@
     "How often the last tote is not ready at the door, and what the driver does then, has not been measured"
   ],
   "stamp": {
-    "sha256": "d5cdb64005bf32eef9a698f52481eeb503f89af194765c17f18a048836a33841",
+    "sha256": "e026e661e2340522cc15dd10ab8e04d5f9e759dc0fe4384c165b5891c27a5cdc",
     "format": 2,
     "engine": true,
     "task": "slides",
     "reviewed": "before-edit",
-    "review_rounds": 1,
+    "review_rounds": 3,
     "skeleton_first": true,
     "assumed_inputs": [],
-    "rules": 45,
+    "rules": 46,
     "purpose": "card",
     "purpose_confirmed": "2026-12-02T14:55:43",
     "spec_version": 2,

@@ -1,6 +1,6 @@
 {
   "task": "slides",
-  "stage": "review",
+  "stage": "stamped",
   "adopted": false,
   "inputs": {
     "audience": {
@@ -73,6 +73,128 @@
         "wants": "The grocer (Marrow Lane or Pellwick, whichever runs the vans) answers the closing question with its own weekly box count, i.e. opens up its packaging volume and pain, and agrees to talk further about replacing its single-use insulated boxes with the presenter's reusable fold-flat cold tote swapped at the doorstep.",
         "plans": "Use the volume the grocer gives to size and price an offer, then propose a trial of the totes on one route or depot (washed on the grocer's existing crate line), leading to a supply or rental contract for the totes across all routes."
       }
+    },
+    {
+      "round": 2,
+      "target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
+      "findings": [
+        {
+          "rule": "broken",
+          "quote": "Second most named complaint",
+          "why": "No one in retail or customer service says 'most named complaint'; a native reader stumbles on 'named' used for 'mentioned' and the line reads as translated, which weakens the one slide that ties the box to the grocer's customers.",
+          "fix": "Use the trade's own phrase, for example 'Second most common complaint' or 'Their No. 2 complaint'."
+        }
+      ],
+      "dropped": 0,
+      "inferred": {
+        "wants": "The grocer, whose drivers deliver about 40,000 single-use cold boxes a month, to consider replacing those boxes with the presenter's reusable insulated tote (2-8 °C for 10 hours, folds flat, washes in a crate washer, about 300 trips) that drivers swap at the door, and to say how its drivers would react.",
+        "plans": "Next, talk to the grocer's delivery or operations team and its drivers, then propose a trial of the totes on some delivery routes, and if it works, a supply or rental agreement to replace the boxes across the fleet."
+      },
+      "shown": {
+        "slides": [
+          [
+            "Cold to the door. No box to bin.",
+            "Marrow Lane × Pellwick"
+          ],
+          [
+            "40,000 boxes a month",
+            "Each used once",
+            "Then binned"
+          ],
+          [
+            "Customers notice the box",
+            "Second most named complaint"
+          ],
+          [
+            "2–8 °C for 10 hours",
+            "Two ice packs",
+            "No foam"
+          ],
+          [
+            "Folds flat to 4 cm",
+            "Six ride back where one box went"
+          ],
+          [
+            "Washes at 80 °C",
+            "In a standard crate washer"
+          ],
+          [
+            "One tote, about 300 trips",
+            "Rated life",
+            "A box makes one"
+          ],
+          [
+            "Swapped at the door",
+            "A full tote in",
+            "The last one back"
+          ],
+          [
+            "What would your drivers say?"
+          ]
+        ],
+        "footer": ""
+      }
+    },
+    {
+      "round": 3,
+      "target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
+      "findings": [
+        {
+          "rule": "broken",
+          "quote": "Second most named complaint",
+          "why": "No one in retail or customer service says 'most named complaint'; a native reader stumbles on 'named' used for 'mentioned' and the line reads as translated, which weakens the one slide that ties the box to the grocer's customers.",
+          "fix": "Use the trade's own phrase, for example 'Second most common complaint' or 'Their No. 2 complaint'."
+        }
+      ],
+      "dropped": 0,
+      "inferred": {
+        "wants": "The grocer, whose drivers deliver about 40,000 single-use cold boxes a month, to consider replacing those boxes with the presenter's reusable insulated tote (2-8 °C for 10 hours, folds flat, washes in a crate washer, about 300 trips) that drivers swap at the door, and to say how its drivers would react.",
+        "plans": "Next, talk to the grocer's delivery or operations team and its drivers, then propose a trial of the totes on some delivery routes, and if it works, a supply or rental agreement to replace the boxes across the fleet."
+      },
+      "shown": {
+        "slides": [
+          [
+            "Cold to the door. No box to bin.",
+            "Marrow Lane × Pellwick"
+          ],
+          [
+            "40,000 boxes a month",
+            "Each used once",
+            "Then binned"
+          ],
+          [
+            "Customers notice the box",
+            "Second most named complaint"
+          ],
+          [
+            "2–8 °C for 10 hours",
+            "Two ice packs",
+            "No foam"
+          ],
+          [
+            "Folds flat to 4 cm",
+            "Six ride back where one box went"
+          ],
+          [
+            "Washes at 80 °C",
+            "In a standard crate washer"
+          ],
+          [
+            "One tote, about 300 trips",
+            "Rated life",
+            "A box makes one"
+          ],
+          [
+            "Swapped at the door",
+            "A full tote in",
+            "The last one back"
+          ],
+          [
+            "What would your drivers say?"
+          ]
+        ],
+        "footer": ""
+      }
     }
   ],
   "purpose": {
@@ -89,13 +211,24 @@
     "corrections": []
   },
   "review_target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
-  "deck": {
-    "file": "grocer-proposal.pptx",
-    "sha256": "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f",
-    "stamp": "d5cdb64005bf32eef9a698f52481eeb503f89af194765c17f18a048836a33841",
-    "ok": true,
-    "slides": 9,
-    "exposure": "external",
-    "at": "2026-12-02T15:12:42"
+  "decks": {
+    "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f": {
+      "file": "grocer-proposal.pptx",
+      "sha256": "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f",
+      "stamp": "d5cdb64005bf32eef9a698f52481eeb503f89af194765c17f18a048836a33841",
+      "ok": true,
+      "slides": 9,
+      "exposure": "external",
+      "at": "2026-12-02T15:12:42"
+    },
+    "d1d0987fd499bf33d50b765deb4531f97e8016e9eb1710ffd98e9e0bc552e99e": {
+      "file": "grocer-proposal.pptx",
+      "sha256": "d1d0987fd499bf33d50b765deb4531f97e8016e9eb1710ffd98e9e0bc552e99e",
+      "stamp": "e026e661e2340522cc15dd10ab8e04d5f9e759dc0fe4384c165b5891c27a5cdc",
+      "ok": true,
+      "slides": 9,
+      "exposure": "external",
+      "at": "2026-12-02T17:03:03"
+    }
   }
 }

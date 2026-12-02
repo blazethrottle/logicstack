@@ -32,7 +32,6 @@ Words that appear nowhere in the deck or the talk: seed round, paid trial, exclu
    - Hidden point: Marrow Lane throws away about 40,000 chilled boxes a month, each after a single trip
    - Hidden evidence: one large number with a small box icon (Marrow Lane 2025 sustainability report)
 3. Customers notice the box
-   - Second most named complaint
    - Hidden point: Their own customers already name packaging waste as their second biggest complaint
    - Hidden evidence: a ranked list of the top three complaints, the second one marked (Marrow Lane 2025 sustainability report, customer survey)
 
