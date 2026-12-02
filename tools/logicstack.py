@@ -1618,11 +1618,11 @@ def cmd_review(a) -> int:
         review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}
         review["shown"] = layer
     last = job["reviews"][-1] if job["reviews"] else {}
-    if (last.get("target") == now and isinstance(last.get("findings"), list) and last.get("inferred") == review.get("inferred")
-            and findings_hash(last["findings"]) == findings_hash(kept)):
-        # The same review recorded again (the grocer example's round 3) would use up a round without a new reading.
-        raise Refused(f"This review equals the last recorded round, round {last.get('round', len(job['reviews']))}: the same text, the same "
-                      + ("inference, the same " if external else "") + "findings. It is not a new reading, so it is not recorded and "
+    if last.get("target") == now and isinstance(last.get("findings"), list) and findings_hash(last["findings"]) == findings_hash(kept):
+        # The same review recorded again (the grocer example's round 3) would use up a round without a new reading. Another
+        # wording of the inference on the same text with the same findings is no new reading either.
+        raise Refused(f"This review equals the last recorded round, round {last.get('round', len(job['reviews']))}: the same text and the same "
+                      "kept findings. It is not a new reading, so it is not recorded and "
                       f"uses no round ({rounds} of {max_reviews(job)} so far). Deal with what is open, then: {ME} next {sh(doc)}")
     take_reasons(doc, job)
     if findings_path.resolve() != own_findings.resolve():

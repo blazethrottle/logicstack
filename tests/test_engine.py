@@ -1645,6 +1645,10 @@ def shown_copy_is_reviewed(c: Case, proven: set) -> None:
     code, out = review("주방 허브 정원을 들여놓게 하려는 것 같다")
     c.expect(code == 1 and "not a new reading" in out and len(job_of(d)["reviews"]) == 1 and len(events(d, "review")) == 1,
              f"an external deck's review recorded twice on the same text was counted as a second round: {out.strip()[-300:]}")
+    # F-5: the target and the kept findings decide; the same review with its inference worded otherwise is refused too
+    code, out = review("주방에 허브 정원을 놓게 하려는 것 같다")
+    c.expect(code == 1 and "not a new reading" in out and len(job_of(d)["reviews"]) == 1 and len(events(d, "review")) == 1,
+             f"the same text and findings with the inference worded otherwise were counted as a new round: {out.strip()[-300:]}")
     # a hidden-layer edit after the review: stamped, reviewed before-edit
     edit(lambda s: s["slides"][2].update(point="주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다"),
          "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 쓸 만큼만 딴다", "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다")
