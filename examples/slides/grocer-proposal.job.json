@@ -1,0 +1,50 @@
+{
+  "task": "slides",
+  "stage": "review",
+  "adopted": false,
+  "inputs": {
+    "audience": {
+      "value": "Marrow Lane Grocers' head of home delivery and one route planner. They know their own chilled delivery costs well, have never met Pellwick, and have no view on returnable totes yet.",
+      "source": "user"
+    },
+    "goal": {
+      "value": "Agree to a second meeting to plan a paid trial of 2,000 totes in their two busiest depots.",
+      "source": "user"
+    },
+    "length": {
+      "value": "A 15-minute first meeting, 9 slides at most.",
+      "source": "user"
+    },
+    "material": {
+      "value": "Pellwick's 9-slide draft deck for grocers; the Pellwick tote spec sheet (2 to 8 degrees C for 10 hours with two ice packs, folds flat to 4 cm, goes through a standard crate washer at 80 degrees C, rated life 300 trips); Marrow Lane's 2025 sustainability report (about 40,000 single-use chilled boxes a month; packaging waste is the second most named customer complaint).",
+      "source": "user"
+    },
+    "exposure": {
+      "value": "external: Marrow Lane's delivery team will see it",
+      "source": "user",
+      "by": "card",
+      "at": "2026-12-02T14:56:01"
+    },
+    "hidden": {
+      "value": "Our real aim is a named grocery reference before our seed round closes in March. We plan to charge per return trip later, not per tote. We will ask for exclusivity in the region once the trial runs.",
+      "source": "user",
+      "by": "card",
+      "at": "2026-12-02T14:56:01"
+    }
+  },
+  "reviews": [],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Pellwick has a first meeting with the head of home delivery at Marrow Lane Grocers, and a first deck that shows our aim would end the talk there.",
+      "for": "Pellwick's founder, presenting to Marrow Lane's head of home delivery in a 15-minute first meeting.",
+      "achieve": "A first proposal that makes Marrow Lane's head of home delivery ask how the folding chilled tote would work in their own vans.",
+      "state": "The founder sends the deck file without editing it, and no slide shows anything on the hidden list.",
+      "at": "2026-12-02T14:55:43",
+      "by": "card",
+      "reviews_before": 0
+    },
+    "corrections": []
+  },
+  "review_target": "c521a058ef9485aa005f7089004607618905592f35cab7d3d970e9f37454e62f"
+}
