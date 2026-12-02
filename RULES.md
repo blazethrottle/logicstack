@@ -37,7 +37,7 @@
 | D8 | lint | A stated count ('three reasons') matches the table or list that follows it |
 | W1 | lint | A waiver carries a reason |
 | E9 | gate | The deck file of an external deck shows only its stamped shown layer: the same number of slides, every stamped headline, no other text (page numbers and the declared footer aside), no speaker notes and no comments; E4 and E6 also read its alt text and its title, subject, keywords and description. The check is kept per file hash and against the log, and the turn does not end while a slide file beside a stamped external deck has not passed |
-| F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
+| F1 | review | A review finding survives only with a rule, a reason and an exact quote from the document of at least 8 letters or digits (spaces and punctuation aside); on an external deck a quote that is one whole shown line survives at any length. review prints each finding it drops, with why |
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
 | F3 | gate | A document takes at most two review rounds (three for a deck for people outside), counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
 | F4 | review | On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add |

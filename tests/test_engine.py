@@ -1697,6 +1697,50 @@ def shown_copy_is_reviewed(c: Case, proven: set) -> None:
         proven.add("F6")
 
 
+def short_shown_lines_are_quoted(c: Case) -> None:
+    """F-1: on an external deck a finding that quotes one whole shown line is kept at any length, also with the number
+    shown prints before a headline; review prints every dropped finding with its rule, its quote and why; a short quoted
+    line closes when it is no longer a shown line, even where the same words stay in the storyline's hidden notes."""
+    t = c.new()
+    d = t / "short.md"
+    external_job(d)
+    sk, md = json.loads(json.dumps(PROPOSAL_SK)), PROPOSAL_MD
+    sk["slides"][0]["shown"]["headline"] = "다음 미팅 요청"                      # the ask on the cover, six letters
+    md = md.replace("1. 주방 옆에서 자라는 허브", "1. 다음 미팅 요청")
+    write_skeleton(d, sk)
+    call("check", d)
+    d.write_text(md, encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "review", f"the short-cover deck did not reach review: {out.strip()[-300:]}")
+    call("next", d)
+    ask = {"rule": "exposed", "quote": "다음 미팅 요청", "why": "표지가 한 번 더 만나자는 요청을 드러낸다", "fix": "표지에서 요청을 뺀다"}
+    numbered = {**ask, "quote": "1. 다음 미팅 요청"}                              # as shown prints it
+    visit = {"rule": "broken", "quote": "주 1회 방문", "why": "누가 방문하는지 빠져 어색하다", "fix": "관리 방문 주 1회"}
+    part = {"rule": "wordy", "quote": "미팅 요청", "why": "x y", "fix": "x y"}      # part of a line, under the floor
+    absent = {"rule": "gap", "quote": "이 문장은 문서 어디에도 없는 문장이다", "why": "x y", "fix": "x y"}
+    findings(d, {"rule": "inferred", "wants": "한 번 더 만나기를 바란다", "plans": "다음 미팅에서 시범 설치를 제안할 것"},
+             ask, numbered, visit, part, absent)
+    code, out = call("review", d)
+    rec = (job_of(d)["reviews"] or [{}])[-1]
+    kept = sorted(f["quote"] for f in rec.get("findings", []))
+    c.expect(code == 0 and kept == sorted([ask["quote"], numbered["quote"], visit["quote"]]) and rec.get("dropped") == 2,
+             f"F1: a finding that quotes one whole shown line was dropped, or one that quotes part of a line was kept: {kept} {out.strip()[:400]}")
+    head = out[:out.find("The gates check")]
+    c.expect(all(w in head for w in ("미팅 요청", "wordy", "whole shown line", "이 문장은 문서 어디에도 없는 문장이다", "not in the document")),
+             f"review does not print each dropped finding with its rule, its quote and why it was dropped: {head[-600:]!r}")
+    # the broken line is deleted from the slide; its words stay in the storyline's hidden evidence, and the finding closes
+    sk["slides"][3]["shown"]["body"].remove("주 1회 방문")
+    md = md.replace("   - 주 1회 방문\n", "")
+    write_skeleton(d, sk)
+    d.write_text(md, encoding="utf-8")
+    c.expect("주 1회 방문" in md, "the test needs the deleted line's words to stay in the storyline's hidden notes")
+    open_now = [f["quote"] for f in ls.open_findings(d, job_of(d))]
+    c.expect(open_now and "주 1회 방문" not in open_now and "다음 미팅 요청" in open_now,
+             f"a finding on a short shown line did not close once the line left the slide, or the cover's did: {open_now}")
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "다음 미팅 요청" in out, f"an external deck was stamped with an open finding on its short cover line: {out.strip()[-300:]}")
+
+
 def a_slide_shows_one_table(c: Case) -> None:
     """R-7: shown prints a slide's table rows, and the example builder puts the cells in the slide file, where the deck
     check reads them as the slide's own text."""
@@ -1865,6 +1909,11 @@ def docs_match_the_code(c: Case) -> None:
         c.expect(all(w in text for w in ("What the code catches", "What only the reviewer catches", "What nobody catches"))
                  and all(w in text for w in ("cover", "polite", "source deck", "plain text", "explain")),
                  f"{name} does not say, for each fault, what the code catches, what only the reviewer catches and what nobody catches")
+    # F-1: the reviewer brief states the quote length the code applies, and the whole-shown-line exception
+    floor = getattr(lt, "QUOTE_MIN", None)
+    rule_line = next((l for l in brief.splitlines() if l.startswith("- `quote`")), "")
+    c.expect(floor and f"at least {floor} letters or digits" in rule_line and "one whole shown line" in rule_line,
+             f"the reviewer brief's quote rule is not the one the code applies (at least {floor}, or one whole shown line): {rule_line!r}")
     # F-4: E4 has no list of spoken polite forms; a shown line that ends in one (해요체) is the reviewer's wordy finding, and
     # both tables say so for the polite-endings fault
     wordy = next((l for l in brief.splitlines() if l.startswith("| `wordy` |")), "")
@@ -1908,7 +1957,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, short_shown_lines_are_quoted, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

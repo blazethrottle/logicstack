@@ -94,7 +94,9 @@ RULES = {
                    "headline, no other text (page numbers and the declared footer aside), no speaker notes and no comments; E4 and E6 "
                    "also read its alt text and its title, subject, keywords and description. The check is kept per file hash and "
                    "against the log, and the turn does not end while a slide file beside a stamped external deck has not passed"),
-    "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
+    "F1": ("review", "A review finding survives only with a rule, a reason and an exact quote from the document of at least 8 letters "
+                     "or digits (spaces and punctuation aside); on an external deck a quote that is one whole shown line survives at any "
+                     "length. review prints each finding it drops, with why"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds (three for a deck for people outside), counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
     "F4": ("review", "On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two "
@@ -1348,9 +1350,60 @@ def check_doc(text: str, sk: dict | None) -> list[tuple[str, str]]:
     return out
 
 
+# A quote must have this many letters or digits once spaces and punctuation are left out (norm), so that it can be found
+# again. On an external deck a quote that is one whole shown line is kept at any length: E3 and E5 push shown copy
+# toward lines shorter than this, and a finding on one of them must not be lost.
+QUOTE_MIN = 8
+# What the shown command prints before a line: a headline's number (1. ) or the footer's label. A quote copied from its
+# output with them is the same line.
+SHOWN_FOOTER = "On every slide: "
+SHOWN_PREFIX = re.compile(r"^\s*(?:\d{1,3}[.)]\s+|" + re.escape(SHOWN_FOOTER.strip()) + r"\s*)")
+
+
 def well_formed(f: dict) -> bool:
     """A finding carries a rule, a reason and a quote long enough to find again."""
-    return bool(f.get("rule")) and len(norm(str(f.get("quote") or ""))) >= 8 and bool((f.get("why") or "").strip())
+    return bool(f.get("rule")) and len(norm(str(f.get("quote") or ""))) >= QUOTE_MIN and bool((f.get("why") or "").strip())
+
+
+def shown_set(sk: dict) -> set[str]:
+    """Every whole line the audience of an external deck sees, as a quote is compared (norm): each headline, body line,
+    table row and table cell, and the footer."""
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
+    return {norm(x) for x in [footer, *[y for s in slides for y in shown_lines(s) + layer_lines(s)]] if norm(x)}
+
+
+def whole_line(quote, lines) -> bool:
+    """Whether a quote is one whole shown line (lines: shown_set), copied as it is or as the shown command prints it."""
+    quote = str(quote or "")
+    return bool(lines) and (norm(quote) in lines or norm(SHOWN_PREFIX.sub("", quote, count=1)) in lines)
+
+
+def quote_present(quote, body: str, lines=None) -> bool:
+    """Whether a kept finding's quote is still there: one whole shown line of an external deck (lines), or words of at
+    least QUOTE_MIN letters in the document (body, normalised). A short line that left the slide is gone, even where the
+    same words stay in the storyline's hidden notes."""
+    q = norm(str(quote or ""))
+    return whole_line(quote, lines) or (len(q) >= QUOTE_MIN and q in body)
+
+
+def drop_reason(f: dict, body: str, purpose: dict | None = None, lines=None) -> str:
+    """Why a finding is dropped (F1, F4), or "" when it is kept. lines (shown_set) is given for an external deck only."""
+    quote = str(f.get("quote") or "")
+    q, whole = norm(quote), whole_line(quote, lines)
+    shown = " and is not one whole shown line" if lines is not None else ""
+    if not f.get("rule"):
+        return "it names no rule"
+    if not (f.get("why") or "").strip():
+        return "it gives no reason in why"
+    if not whole and len(q) < QUOTE_MIN:
+        return f"its quote has {len(q)} letters or digits without spaces and punctuation, under {QUOTE_MIN}{shown}"
+    if not whole and q not in body:
+        return f"its quote is not in the document{shown}"
+    if isinstance(purpose, dict) and not grounded(f, purpose):
+        return ("it asks to add content, and its purpose_part does not quote words of the purpose's achieve or state part "
+                "that cannot be reached without it (F4)")
+    return ""
 
 
 def grounded(f: dict, purpose: dict) -> bool:
@@ -1363,14 +1416,18 @@ def grounded(f: dict, purpose: dict) -> bool:
     return real_text(part) and any(norm(part) in norm(str(purpose.get(k) or "")) for k in ("achieve", "state"))
 
 
-def check_findings(findings: list, text: str, purpose: dict | None = None) -> tuple[list, list]:
+def check_findings(findings: list, text: str, purpose: dict | None = None, lines=None) -> tuple[list, list]:
     """The findings that survive: a rule, a reason and an exact quote (F1), and on a job with a confirmed purpose (the
-    purpose given) a missing finding that quotes its achieve or state part (F4). The rest are dropped."""
+    purpose given) a missing finding that quotes its achieve or state part (F4). On an external deck (lines: shown_set)
+    a quote that is one whole shown line survives at any length. The rest are dropped, each as (finding, why)."""
     body = norm(text)
     kept, dropped = [], []
     for f in findings:
-        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body and (not isinstance(purpose, dict) or grounded(f, purpose))
-        (kept if ok else dropped).append(f)
+        why = drop_reason(f, body, purpose, lines)
+        if why:
+            dropped.append((f, why))
+        else:
+            kept.append(f)
     return kept, dropped
 
 

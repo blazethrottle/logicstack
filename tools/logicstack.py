@@ -956,13 +956,21 @@ def take_reasons(doc: Path, job: dict) -> bool:
     return changed
 
 
+def shown_now(doc: Path, job: dict) -> set[str] | None:
+    """The whole shown lines of an external deck as they are now (lt.shown_set), or None for any other job."""
+    sk_path = paths(doc)[1]
+    return lt.shown_set(lt.load_skeleton(sk_path)) if is_external(job) and sk_path.is_file() else None
+
+
 def open_findings(doc: Path, job: dict) -> list[dict]:
-    """A kept finding closes only when its quoted words are gone from the document or it carries a resolved reason.
-    The kept findings live in the job, so deleting or emptying the findings file closes nothing."""
+    """A kept finding closes only when its quoted words are gone (from the document, or on an external deck from the shown
+    lines, lt.quote_present) or it carries a resolved reason. The kept findings live in the job, so deleting or emptying
+    the findings file closes nothing."""
     body = lt.norm(lt.read_doc(doc)) if doc.is_file() else ""
+    lines = shown_now(doc, job)
     reasons = {finding_key(f) for f in lt.load_findings(paths(doc)[2]) if lt.is_resolved(f)} if paths(doc)[2].is_file() else set()
     return [f for f in recorded_findings(doc, job)
-            if finding_key(f)[1] in body and not lt.is_resolved(f) and finding_key(f) not in reasons]
+            if lt.quote_present(f.get("quote"), body, lines) and not lt.is_resolved(f) and finding_key(f) not in reasons]
 
 
 CLOSE = ("A finding closes when its quoted words are no longer in the document. If you dealt with it and the quoted words stay "
@@ -1412,7 +1420,8 @@ def cmd_review(a) -> int:
                           '{"rule": "inferred", "wants": "<what the presenter wants from the audience>", "plans": "<what the presenter '
                           'plans to do next>"} in the array. Ask the reviewer again with its brief; this review was not recorded.')])
         return 1
-    kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=confirmed(job))
+    kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=confirmed(job),
+                                      lines=lt.shown_set(lt.load_skeleton(sk_path)) if external else None)
     review = {"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)}
     if external:
         review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}
@@ -1431,7 +1440,12 @@ def cmd_review(a) -> int:
     save_job(doc, job)
     record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept),
            **({"shown": lt.layer_hash(layer)} if external else {}))
-    print(json.dumps({"round": rounds + 1, "kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
+    print(json.dumps({"round": rounds + 1, "kept": kept,
+                      "dropped": [{"rule": f.get("rule"), "quote": f.get("quote"), "because": why} for f, why in dropped]},
+                     ensure_ascii=False, indent=1))
+    if dropped:
+        print(f"{len(dropped)} finding(s) dropped: they do not count and are not in the job. If one names a real fault, deal with it "
+              "anyway: a dropped finding is not proof that the text is right.")
     print(guidance(doc, job))
     return 0
 
@@ -1715,7 +1729,7 @@ def cmd_shown(a) -> int:
         lines.append(f"{n}. {head}")
         lines += [f"   {b}" for b in body] + [f"   {lt.row_line(r)}" for r in table]
     if isinstance(sk.get("footer"), str) and sk["footer"].strip():
-        lines.append(f"On every slide: {sk['footer']}")
+        lines.append(lt.SHOWN_FOOTER + sk["footer"])
     print(NL.join(lines))
     return 0
 

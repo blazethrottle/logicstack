@@ -48,7 +48,7 @@ A `missing` finding also carries `"purpose_part"`: words copied from the purpose
 
 Rules for you:
 
-- `quote` is copied character for character from one line of the document, at least 10 characters. A finding whose quote is not in the document is dropped when the review is recorded and never reaches the author.
+- `quote` is copied character for character from one line of the document, at least 8 letters or digits once spaces and punctuation are left out. On a deck for people outside, a quote that is one whole shown line (a headline, a body line, a table row or cell, or the footer), copied as it is or as `shown` prints it with its number, is kept at any length: quote a short line whole. Any other shorter quote, and a quote that is not in the document, is dropped when the review is recorded: it does not count, and `review` prints it with the reason.
 - A finding that asks to add content must quote, in `purpose_part`, the words of the confirmed purpose's `achieve` or `state` part that cannot be reached without it (at least two words or 10 letters). Naming a part, or quoting `why` or `for`, is not enough: why and for whom do not decide what must be there. "A complete document would have it" is not a reason. A `missing` finding without such a quote is dropped when the review is recorded.
 - For a deck for people outside, do not ask for a slide the source deck did not have unless the purpose cannot be reached without it: a first proposal exists to draw a reaction, not to answer everything. The writer cannot add a slide without the person's approval.
 - Report only failures that would change what the reader decides or does.
