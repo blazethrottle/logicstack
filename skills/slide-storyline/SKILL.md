@@ -39,7 +39,7 @@ A deck is one of two kinds, and the person's answer to `exposure` decides which:
 ### The standard
 
 - Nothing the audience sees states your own aim, your ask, your plan or your strategy. The hidden logic stays in the storyline, which only the presenter reads.
-- The shortest words that land the message. A slide that explains at length does not land it.
+- The shortest words that land the message. A slide that explains at length does not land it, and a line that is ungrammatical or reads as machine-written (`broken`, for the reviewer) puts the reader off.
 - In Korean, no written polite sentence endings on a slide (입니다, 습니다, 합니다, 드립니다, 세요 and the like), at the end of a line or before more text (입니다만, 합니다. ...): end on a noun or a phrase. A proper name listed in `names` is exempt.
 - A first proposal exists to draw a reaction from the other side, so that it leads to a project or a further proposal. It does not try to answer everything, and nothing is added to the source deck without the person's say.
 

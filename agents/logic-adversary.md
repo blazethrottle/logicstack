@@ -38,6 +38,7 @@ Look for exactly these failures. Each needs proof.
 | `wordy` | A deck for people outside: a shown line explains instead of landing the message | quote the shown line |
 | `off-stage` | A deck for people outside: content that does not serve what this deck is for at this stage of the relationship, judged by the confirmed purpose | quote the line, name the part of the purpose it does not serve |
 | `unsourced` | A deck for people outside, when you are given the source deck: a slide whose shown copy is not on the pages its `from` claims | quote the shown line, name the pages it claims |
+| `broken` | A deck for people outside: a shown line that is ungrammatical, or reads as machine-written (a translated phrase, a stiff construction, a word no person in that trade would use) | quote the shown line, say what a native reader would stumble on |
 
 Output a JSON array only, one object per finding:
 
@@ -51,6 +52,6 @@ Rules for you:
 - A finding that asks to add content must quote, in `purpose_part`, the words of the confirmed purpose's `achieve` or `state` part that cannot be reached without it (at least two words or 10 letters). Naming a part, or quoting `why` or `for`, is not enough: why and for whom do not decide what must be there. "A complete document would have it" is not a reason. A `missing` finding without such a quote is dropped when the review is recorded.
 - For a deck for people outside, do not ask for a slide the source deck did not have unless the purpose cannot be reached without it: a first proposal exists to draw a reaction, not to answer everything. The writer cannot add a slide without the person's approval.
 - Report only failures that would change what the reader decides or does.
-- No style, tone, wording or formatting comments. The linter owns those. `wordy` is not a style comment: it is a shown line that explains where it should land the message.
+- No style, tone, wording or formatting comments on the hidden layer (each slide's point, the storyline's notes) or on any other task's document. The linter owns those. The shown copy of a deck for people outside is the exception: the audience reads every word of it, so `wordy` (a shown line that explains where it should land the message) and `broken` (a shown line that is ungrammatical or reads as machine-written) are findings, not style comments.
 - Write `why` and `fix` in the language of the document.
 - An empty array is a valid result. Do not invent findings to look useful.

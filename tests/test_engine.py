@@ -1809,8 +1809,13 @@ def docs_match_the_code(c: Case) -> None:
     c.expect(chr(0x2014) not in docs[ROOT / "README.ko.md"], "README.ko.md holds an em dash")
 
     # The purpose: the reviewer looks for it, the router and every task skill start with it, and the docs state the limit.
-    c.expect("| `purpose` |" in (ROOT / "agents/logic-adversary.md").read_text(encoding="utf-8"),
-             "the reviewer brief has no purpose failure to look for")
+    brief = (ROOT / "agents/logic-adversary.md").read_text(encoding="utf-8")
+    c.expect("| `purpose` |" in brief, "the reviewer brief has no purpose failure to look for")
+    # R-8: on a deck for people outside the reviewer reports shown copy that is broken; the ban on wording comments covers
+    # the hidden layer and other tasks only
+    style = next((l for l in brief.splitlines() if l.startswith("- No style")), "")
+    c.expect("| `broken` |" in brief and "| `unsourced` |" in brief and "shown copy" in style and "hidden layer" in style,
+             f"the reviewer brief has no broken rule, or its ban on wording comments still covers the shown copy: {style!r}")
     router = docs[ROOT / "skills/logic-mode/SKILL.md"]
     c.expect("confirming the purpose with the person through a card" in router and "nothing is written before that" in router,
              "logic-mode does not say that work starts by confirming the purpose through a card")
