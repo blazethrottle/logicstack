@@ -85,6 +85,11 @@ PLACEHOLDER = re.compile(r"^\s*<[^<>]*>\s*$")
 ADDED_HEADER = "added"
 ADDED_LABELS = {"ko": ("넣는다", "뺀다"), "en": ("Add it", "Leave it out")}
 ADDED_APPROVE = {pair[0] for pair in ADDED_LABELS.values()}
+# The exposed card: the person decides whether a shown line an exposed finding quotes goes out as it is. Its question
+# shows the line and the hidden item word for word; only the keep label (the first of each pair) records (F7).
+EXPOSED_HEADER = "exposed"
+EXPOSED_LABELS = {"ko": ("둔다", "고친다"), "en": ("Keep it", "Change it")}
+EXPOSED_KEEP = {pair[0] for pair in EXPOSED_LABELS.values()}
 GATES_ARE_NOT_THE_GOAL = "The gates check whether the document serves this purpose; passing them is not the goal."
 
 
@@ -483,6 +488,172 @@ def answer_added_card(docs, question: str, answer: str, root: Path | None = None
             f"again. Continue: {ME} check {sh(d)}")
 
 
+def is_exposed(f: dict) -> bool:
+    return str(f.get("rule") or "").strip().lower() == "exposed"
+
+
+def exposed_hash(line: str, item: str) -> str:
+    """A short hash of a shown line and one hidden item an exposed card shows with it. The person's keep holds one per
+    item the card showed, so it keeps those words against those items and no others."""
+    return hashlib.sha256(json.dumps([lt.flat(line), lt.flat(item)], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def exposed_line(f: dict, sk: dict) -> tuple[int, str] | None:
+    """The shown line of an external deck that holds an exposed finding's quote, with its slide number (0 for the footer),
+    or None when no shown line holds it: the quote is one whole line, or words of at least QUOTE_MIN letters inside one."""
+    quote = str(f.get("quote") or "")
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
+    lines = [(n, x) for n, s in enumerate(slides, 1) for x in lt.layer_lines(s) + lt.shown_lines(s)] + ([(0, footer)] if footer.strip() else [])
+    q = lt.norm(quote)
+    at = (next(((n, x) for n, x in lines if lt.whole_line(quote, {lt.norm(x)})), None)
+          or next(((n, x) for n, x in lines if len(q) >= lt.QUOTE_MIN and q in lt.norm(x)), None))
+    return (at[0], lt.flat(at[1])) if at else None
+
+
+def exposed_items(f: dict, sk: dict) -> list[str]:
+    """The hidden items an exposed card shows for a finding, word for word: those the finding names in hidden (an item
+    that holds its words, or whose words it holds), or, when it names none of them, every item of the hidden list."""
+    sentences, literals = lt.hidden_items(sk)
+    every = [lt.flat(h) for h in sentences + literals]
+    named = lt.norm(str(f.get("hidden") or ""))
+    return [h for h in every if lt.real_text(f.get("hidden")) and (named in lt.norm(h) or lt.norm(h) in named)] or every
+
+
+def approved_exposed(doc: Path, job: dict) -> set[str]:
+    """The (line, hidden item) hashes the person kept on the exposed card: recorded in the job by the hook and, when the
+    log holds a start for the document, logged by it since then. A keep written into the job file by hand is not in the log."""
+    recs = job.get("exposed") if isinstance(job.get("exposed"), list) else []
+    hashes = {r["hash"] for r in recs if isinstance(r, dict) and r.get("by") == "card" and isinstance(r.get("hash"), str)}
+    events = since_last_start(doc)
+    if events is not None:
+        hashes &= {h for r in events if r["event"] == "exposed-kept" for h in (r.get("pairs") or []) if isinstance(h, str)}
+    return hashes
+
+
+def exposed_findings(doc: Path, job: dict, sk: dict) -> tuple[list, list]:
+    """F7, for a deck for people outside: the exposed findings whose quote is still on a shown line, as (finding, slide,
+    line), split into those that wait for the person's exposed card and those whose line the person kept on it against
+    every hidden item the finding names."""
+    if not is_external(job):
+        return [], []
+    approved = approved_exposed(doc, job)
+    waiting, kept = [], []
+    for f in recorded_findings(doc, job):
+        at = exposed_line(f, sk) if is_exposed(f) else None
+        if at:
+            (kept if all(exposed_hash(at[1], h) in approved for h in exposed_items(f, sk)) else waiting).append((f, *at))
+    return waiting, kept
+
+
+def by_line(found: list, sk: dict) -> list[tuple[int, str, list[str], list[str]]]:
+    """Exposed findings (finding, slide, line) grouped by shown line, in order: (slide, line, the hidden items the findings
+    name, in the hidden list's order, and the quotes that are only part of the line). One card asks about one line."""
+    groups: dict[tuple[int, str], tuple[list, list]] = {}
+    for f, n, line in found:
+        items, parts = groups.setdefault((n, line), ([], []))
+        items += [h for h in exposed_items(f, sk) if h not in items]
+        quote = lt.flat(f.get("quote"))
+        if not lt.whole_line(quote, {lt.norm(line)}) and quote not in parts:
+            parts.append(quote)
+    sentences, literals = lt.hidden_items(sk)
+    every = [lt.flat(h) for h in sentences + literals]
+    return [(n, line, sorted(items, key=lambda h: every.index(h) if h in every else len(every)), parts)
+            for (n, line), (items, parts) in groups.items()]
+
+
+def slide_place(n: int, lang: str) -> str:
+    """Where a shown line sits, for a card or a note: slide n, or the footer (n = 0)."""
+    return ("바닥글" if n == 0 else f"{n}번 장") if lang == "ko" else ("the footer" if n == 0 else f"slide {n}")
+
+
+def exposed_question(doc: Path, n: int, line: str, items: list[str], parts: list[str], lang: str) -> dict:
+    """The exposed card for one shown line: the line and the hidden items word for word, and the two labels."""
+    keep, change = EXPOSED_LABELS[lang]
+    if lang == "ko":
+        ask = f"{doc.name}: 검토자는 {slide_place(n, lang)}의 이 문구가 숨길 것을 드러낸다고 봤습니다. 이 문구를 그대로 보낼까요?"
+        body = [f"문구: {line}", *[f"검토자가 짚은 부분: {q}" for q in parts], "드러난다고 본 숨길 것:", *[f"- {h}" for h in items]]
+        options = [{"label": keep, "description": "이 문구를 그대로 둔다. 상대가 이것을 알아채도 괜찮다"},
+                   {"label": change, "description": "이 문구를 고친다. 고친 문구는 다시 검토를 받는다"}]
+    else:
+        ask = f"{doc.name}: the reviewer found that this line on {slide_place(n, lang)} gives away what must stay hidden. Send it as it is?"
+        body = [f"Line: {line}", *[f"Quoted: {q}" for q in parts], "What it gives away:", *[f"- {h}" for h in items]]
+        options = [{"label": keep, "description": "Keep the line as it is: the audience may learn this"},
+                   {"label": change, "description": "Change the line; the new line gets a review"}]
+    return {"header": EXPOSED_HEADER, "question": ask + NL + NL + NL.join(body), "options": options, "multiSelect": False}
+
+
+def exposed_cards(doc: Path, job: dict, sk: dict) -> list[tuple[dict, int, str, list[str]]]:
+    """The exposed cards still to ask, one per shown line an exposed finding waits on: (card, slide, line, items)."""
+    lang = language(confirmed(job)) if confirmed(job) else "en"
+    return [(exposed_question(doc, n, line, items, parts, lang), n, line, items)
+            for n, line, items, parts in by_line(exposed_findings(doc, job, sk)[0], sk)]
+
+
+def exposed_block(doc: Path, job: dict, sk: dict) -> list[str]:
+    """What next shows while an exposed finding on a shown line waits for the person: the exact cards to ask."""
+    cards = [c for c, _, _, _ in exposed_cards(doc, job, sk)]
+    if not cards:
+        return []
+    keep = EXPOSED_LABELS[language(confirmed(job))][0]
+    out = [f"{len(cards)} shown line(s) carry an exposed finding (F7): the reviewer found that the audience can infer a hidden item",
+           "from them. A resolved reason does not close such a finding. Change the line so that it gives nothing away (the new",
+           "copy then needs a review, F6), or let the person decide: ask with AskUserQuestion, exactly this input (at most 4",
+           f"questions per call). Only {keep!r} keeps a line, and only these words; the card-answer hook records it, and the stamp,",
+           "verify and next name it for the report."]
+    for i in range(0, len(cards), 4):
+        out.append(json.dumps({"questions": cards[i:i + 4]}, ensure_ascii=False, indent=1))
+    return out + [""]
+
+
+def answer_exposed_card(docs, question: str, answer: str, root: Path | None = None) -> str:
+    """Record the person's answer to an exposed card. Called in process by the card-answer hook, the only caller: no
+    command keeps an exposed line. The card must be, word for word, a card next prints for a line that waits."""
+    said = lt.flat(answer)
+    found = []
+    for d in docs:
+        try:
+            job = read_job(paths(d)[0])
+            if job["stage"] != "review" or not is_external(job) or not confirmed(job) or not paths(d)[1].is_file():
+                continue
+            sk = lt.load_skeleton(paths(d)[1])
+        except (lt.BadInput, OSError):
+            continue
+        found += [(d, job, n, line, items) for card, n, line, items in exposed_cards(d, job, sk)
+                  if lt.flat(card["question"]) == lt.flat(question)]
+    if len(found) != 1:
+        return ("exposed: nothing recorded, because " + ("no open deck for people outside has a shown line whose exposed card is this "
+                                                         "one, word for word" if not found else "the card fits more than one shown line")
+                + f". Ask the card that next prints. The person answered: {said!r}.")
+    d, job, n, line, items = found[0]
+    pairs = [exposed_hash(line, h) for h in items]
+    if said not in EXPOSED_KEEP:
+        record(d, "exposed-declined", pairs=pairs)
+        return (f"exposed: {line!r} on {slide_place(n, 'en')} of {display(d, root)} is not kept: the person answered {said!r}. Change the line so "
+                f"that it gives nothing away; the new copy then needs a review (F6). Then: {ME} check {sh(d)}")
+    recs = [r for r in (job.get("exposed") if isinstance(job.get("exposed"), list) else []) if not (isinstance(r, dict) and r.get("hash") in pairs)]
+    job["exposed"] = recs + [{"hash": exposed_hash(line, h), "slide": n, "line": line, "hidden": h, "at": now(), "by": "card"} for h in items]
+    save_job(d, job)
+    record(d, "exposed-kept", pairs=pairs)
+    return (f"exposed: the person keeps {line!r} on {slide_place(n, 'en')} of {display(d, root)} as it is. The stamp records it (exposed_kept), "
+            f"and verify and next name it for the report. Changing the line asks the card again. Continue: {ME} next {sh(d)}")
+
+
+def kept_groups(doc: Path, job: dict, sk: dict) -> list[tuple[int, str, list[str], list[str]]]:
+    """The shown lines of a deck for people outside that the person kept on the exposed card, grouped as by_line does."""
+    return by_line(exposed_findings(doc, job, sk)[1], sk)
+
+
+def kept_lines(doc: Path, job: dict, sk: dict) -> list[str]:
+    """For a deck for people outside: each shown line the person kept on the exposed card, for the report."""
+    kept = kept_groups(doc, job, sk)
+    if not kept:
+        return []
+    return [f"Shown lines the person kept on the exposed card although the reviewer found that they give a hidden item away "
+            f"(exposed_kept={len(kept)}). Name each in the report:",
+            *[f"  - {slide_place(n, 'en')}: {line!r}, which the reviewer found gives away: {' / '.join(items)!r}" for n, line, items, _ in kept]]
+
+
 def source_file_faults(doc: Path, sk: dict) -> list[tuple[str, str]]:
     """E7: a source_file the skeleton names is a file, relative to the document's folder, that the reviewer is handed."""
     f = sk.get("source_file")
@@ -721,6 +892,16 @@ def job_problem(doc: Path, job: dict, sk: dict) -> str:
             unread = shown_problem(doc, job, sk)
             if unread:
                 return "The stamp matches, but it carries shown copy no review read (F6). " + unread
+            # F7: a stamp written before the exposed card existed has no exposed_kept, and keeps none
+            waiting = exposed_findings(doc, job, sk)[0]
+            if waiting:
+                return (f"The stamp matches, but {doc.name} shows {waiting[0][2]!r} on {slide_place(waiting[0][1], 'en')}, which an exposed "
+                        "finding quotes, and the person did not keep it on the exposed card that the log confirms (F7). A resolved "
+                        "reason does not close it.")
+            kept = len(kept_groups(doc, job, sk))
+            if stamp.get("exposed_kept", 0) != kept:
+                return (f"The stamp of {doc.name} records exposed_kept={stamp.get('exposed_kept', 0)}, but its job holds {kept} shown "
+                        "line(s) the person kept on the exposed card that the log confirms (F7), so the stamp is not backed by them.")
         fails = lt.check_purpose(sk, conf)
         if fails:
             return fails[0][1]
@@ -968,15 +1149,21 @@ def open_findings(doc: Path, job: dict) -> list[dict]:
     the findings file closes nothing."""
     body = lt.norm(lt.read_doc(doc)) if doc.is_file() else ""
     lines = shown_now(doc, job)
+    # F7: an exposed finding whose line the audience still sees closes only by the person's exposed card, never by resolved
+    waiting, kept = exposed_findings(doc, job, lt.load_skeleton(paths(doc)[1])) if lines is not None else ([], [])
+    wait = {finding_key(f) for f, _, _ in waiting}
+    card = wait | {finding_key(f) for f, _, _ in kept}
     reasons = {finding_key(f) for f in lt.load_findings(paths(doc)[2]) if lt.is_resolved(f)} if paths(doc)[2].is_file() else set()
     return [f for f in recorded_findings(doc, job)
-            if lt.quote_present(f.get("quote"), body, lines) and not lt.is_resolved(f) and finding_key(f) not in reasons]
+            if finding_key(f) in wait or (finding_key(f) not in card and lt.quote_present(f.get("quote"), body, lines)
+                                          and not lt.is_resolved(f) and finding_key(f) not in reasons)]
 
 
 CLOSE = ("A finding closes when its quoted words are no longer in the document. If you dealt with it and the quoted words stay "
          "(you added text elsewhere, or the quote is the question itself), add 'resolved': '<what you changed, or why the finding is wrong>' "
          "to it in the findings file (add the finding back if the file no longer holds it). The reason must be "
-         + lt.RESOLVED_HOW + ". Deleting a finding or the file closes nothing.")
+         + lt.RESOLVED_HOW + ". Deleting a finding or the file closes nothing. On a deck for people outside, an exposed finding on a "
+         "line the audience sees closes only when the line changes or the person keeps it on the exposed card next prints (F7).")
 
 
 def list_open(found: list[dict]) -> list[str]:
@@ -1166,6 +1353,7 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                       + f". Open findings: {len(found)}. The last review read "
                       + ("this text." if current else "an earlier text (the document or the skeleton changed since)."),
                       *list_open(found), *(["Deal with each finding in the document. " + CLOSE] if found else []),
+                      *exposed_block(doc, job, sk),
                       *([f"From the shown copy alone the reviewer inferred that you want: {reviews[-1]['inferred']['wants']!r}",
                          f"and plan: {reviews[-1]['inferred']['plans']!r}. Compare it with hidden: what it got right, the slides give away.",
                          "A missing finding is answered by asking the person on the added card, never by adding a slide alone: a slide",
@@ -1194,9 +1382,12 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                 else:
                     lines += [f"No further review round is accepted ({limit} in total)."]
         return "\n".join(lines)
-    status = deck_status(doc, job, lt.load_skeleton(sk_path)) if sk_path.is_file() else ""
+    sk = lt.load_skeleton(sk_path) if sk_path.is_file() else {}
+    status = deck_status(doc, job, sk) if sk else ""
+    kept = kept_lines(doc, job, sk) if sk else []
     return "\n".join([head, *([status, "This deck is for people outside: the storyline is the presenter's and is never sent. The job is",
                                "not finished until the deck file that will be sent passes the deck check.", ""] if status else []),
+                      *([*kept, ""] if kept else []),
                       "Stamped. Report against the purpose above: what this document now makes possible, and what still has to",
                       "happen for the end state to be reached. Then report which gates ran, the stamp's reviewed value, and the assumed inputs.",
                       f"Any edit voids the stamp. After an edit run: {ME} check {d}",
@@ -1466,9 +1657,17 @@ def cmd_stamp(a) -> int:
     elif not current_reviews(doc, job):
         fails.append(("F1", purpose_changed(doc)))
     else:
-        found = open_findings(doc, job)
+        waiting = exposed_findings(doc, job, lt.load_skeleton(sk_path))[0] if sk_path.is_file() else []
+        wait = {finding_key(f) for f, _, _ in waiting}
+        found = [f for f in open_findings(doc, job) if finding_key(f) not in wait]
         if found:
             fails.append(("F1", f"{len(found)} review finding(s) are open." + NL + NL.join(list_open(found)) + NL + CLOSE))
+        if waiting:
+            fails.append(("F7", f"{len(waiting)} exposed finding(s) quote a line the audience will see, and only the person closes them: a "
+                                "resolved reason does not." + NL
+                          + NL.join(f"  {slide_place(n, 'en')}: {line!r}" for n, line, _, _ in by_line(waiting, lt.load_skeleton(sk_path))) + NL
+                          + f"Change the line so that it gives nothing away (the new copy then needs a review, F6), or ask the exposed "
+                            f"card that {ME} next {sh(doc)} prints."))
         unread = shown_problem(doc, job, lt.load_skeleton(sk_path)) if is_external(job) else ""
         if unread:
             fails.append(("F6", unread + ("" if limit_rounds(doc, job) < max_reviews(job) else
@@ -1490,14 +1689,17 @@ def cmd_stamp(a) -> int:
     exposure = lt.exposure_of(job["inputs"]) if spec.get("output") == "deck" else None
     if exposure:
         claims["exposure"] = exposure
+    if exposure == "external":
+        claims["exposed_kept"] = len(kept_groups(doc, job, sk))
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     job["stage"] = "stamped"
     save_job(doc, job)
     record(doc, "stamp", ok=True, reviewed=reviewed, rounds=rounds, assumed=len(assumed))
     print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={rounds} "
           f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'} purpose=card"
-          + (f" exposure={exposure}" if exposure else ""))
-    print(f"The stamp is stored in {sk_path.name}. Any later edit to the document, the skeleton or the stamp voids it.")
+          + (f" exposure={exposure}" if exposure else "") + (f" exposed_kept={claims['exposed_kept']}" if "exposed_kept" in claims else ""))
+    print(NL.join([f"The stamp is stored in {sk_path.name}. Any later edit to the document, the skeleton or the stamp voids it.",
+                   *kept_lines(doc, job, sk)]))
     return 0
 
 
@@ -1792,7 +1994,8 @@ def cmd_verify(a) -> int:
     print("PASS (stamped)")
     job_path, sk_path, _ = paths(doc)
     if job_path.is_file():
-        status = deck_status(doc, read_job(job_path), lt.load_skeleton(sk_path))
+        job, sk = read_job(job_path), lt.load_skeleton(sk_path)
+        status = NL.join([deck_status(doc, job, sk), *kept_lines(doc, job, sk)]).strip()
         if status:
             print(status)
     return 0

@@ -43,6 +43,7 @@
 | F4 | review | On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add |
 | F5 | gate | The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: what the presenter wants and plans |
 | F6 | gate | An external deck is stamped only with shown copy a review read: each review records the shown layer, and the stamped one differs from the last review's only by deleted lines or slides. Hidden-layer and storyline edits stay reviewed: before-edit |
+| F7 | gate | On an external deck an exposed finding whose quote is still on a shown line closes only when the line changes or the person keeps it on the exposed card, which shows the line and the hidden items word for word and which only the card-answer hook records, tied to that line and those items and to the log; a resolved reason does not close it. The stamp records exposed_kept, and verify and next name each kept line |
 | O1 | gate | The skeleton passes before the document has text, unless the job records that it adopted an existing one |
 | O2 | gate | The person confirmed the purpose on a card before the skeleton: no job passes intake without it |
 | G1 | gate | Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped |

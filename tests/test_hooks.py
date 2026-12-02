@@ -599,6 +599,47 @@ def added_card_through_the_hook(expect) -> None:
                and '"added-approved"' in log, f"the hook process did not record the Korean approval of a new slide: {said[-300:]} {err[-200:]} {added}")
 
 
+def exposed_card_through_the_hook(expect) -> None:
+    """F7: the person's Korean keep of a shown line an exposed finding quotes reaches the job through the hook process
+    itself, under a console that is not UTF-8, tied to the line and the hidden item it showed, and logged."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import logicstack as ls
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ())
+        doc = t / "deck.md"
+        fixtures = ROOT / "tests" / "fixtures"
+        sk = json.loads((fixtures / "proposal.logic.json").read_text(encoding="utf-8"))
+        goal = sk["hidden"][2]
+        engine("start", "slides", doc)
+        confirm(t, doc, sk["purpose"])
+        for k, v in (("audience", "x y"), ("goal", goal), ("length", "x y"), ("material", "x y")):
+            engine("answer", doc, k, "--source", "user", "--value", v)
+        for header, answer in (("exposure", "외부"), ("hidden", sk["hidden"][0] + " " + sk["hidden"][1])):
+            card(t, header, f"deck.md: {header}", answer)
+        engine("check", doc)
+        doc.with_suffix(".logic.json").write_text(json.dumps(sk, ensure_ascii=False), encoding="utf-8")
+        engine("check", doc)
+        shutil.copy(fixtures / "proposal.md", doc)
+        engine("check", doc)
+        engine("next", doc)
+        doc.with_suffix(".findings.json").write_text(json.dumps([
+            {"rule": "inferred", "wants": "허브 정원을 들여놓게 하려는 것 같다", "plans": "다음 미팅에서 설치를 제안할 것 같다"},
+            {"rule": "exposed", "quote": "다음 메뉴에 올릴 허브는?", "why": "다음 미팅을 잡으려는 질문으로 읽힌다", "fix": "질문을 뺀다",
+             "hidden": goal}], ensure_ascii=False), encoding="utf-8")
+        engine("review", doc)
+        out = engine_out("next", doc)
+        start = out.find('{\n "questions"', out.find("carry an exposed finding"))
+        qs = json.loads(out[start:out.find("\n}", start) + 2])["questions"] if start >= 0 and "carry an exposed finding" in out else []
+        legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
+        code, said, err = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": qs},
+                                               "tool_response": {"questions": qs, "answers": {q["question"]: "둔다" for q in qs}}}, legacy)
+        kept = [r.get("hash") for r in job_of(doc).get("exposed") or []]
+        log = (t / ".logicstack" / "log.jsonl").read_text(encoding="utf-8")
+        expect(len(qs) == 1 and code == 0 and "Traceback" not in err and kept == [ls.exposed_hash("다음 메뉴에 올릴 허브는?", goal)]
+               and '"exposed-kept"' in log and engine("stamp", doc) == 0,
+               f"the hook process did not record the Korean keep of an exposed line: {len(qs)} card(s) {said[-300:]} {err[-200:]} {kept}")
+
+
 def post_edit_reports_an_unreadable_skeleton(expect) -> None:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -620,7 +661,8 @@ def main() -> int:
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
                     card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton,
-                    old_slides_stamp_ends_the_turn, exposure_card_through_the_hook, added_card_through_the_hook):
+                    old_slides_stamp_ends_the_turn, exposure_card_through_the_hook, added_card_through_the_hook,
+                    exposed_card_through_the_hook):
         try:
             section(expect)
         except Exception as e:

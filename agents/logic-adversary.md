@@ -44,7 +44,7 @@ Output a JSON array only, one object per finding:
 
 `{"rule": "...", "quote": "exact text copied from the document", "why": "one sentence", "fix": "one sentence"}`
 
-A `missing` finding also carries `"purpose_part"`: words copied from the purpose's `achieve` or `state` part. For a deck for people outside, the array starts with the `inferred` object.
+A `missing` finding also carries `"purpose_part"`: words copied from the purpose's `achieve` or `state` part. An `exposed` finding also carries `"hidden"`: the hidden item it gives away, copied from the hidden list; the person is shown it with the line and decides whether the line goes out. For a deck for people outside, the array starts with the `inferred` object.
 
 Rules for you:
 

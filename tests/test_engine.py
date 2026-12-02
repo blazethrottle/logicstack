@@ -1741,6 +1741,88 @@ def short_shown_lines_are_quoted(c: Case) -> None:
     c.expect(code == 1 and "다음 미팅 요청" in out, f"an external deck was stamped with an open finding on its short cover line: {out.strip()[-300:]}")
 
 
+def printed_input(out: str, marker: str) -> dict:
+    """The AskUserQuestion input {"questions": [...]} that next prints after a marker line, or {}."""
+    start = out.find('{\n "questions"', out.find(marker)) if marker in out else -1
+    end = out.find("\n}", start)
+    return json.loads(out[start:end + 2]) if start >= 0 and end > start else {}
+
+
+def exposed_needs_the_persons_card(c: Case, proven: set) -> None:
+    """F-3, F7: on an external deck an exposed finding whose quoted line is still shown closes only by the person's keep
+    answer on the exposed card, one card per shown line, which only the card-answer hook records, tied to the line and the
+    hidden items it showed and confirmed by the log. A resolved reason the writer wrote fails the stamp; the stamp carries
+    exposed_kept, and verify and the stamped next name the line."""
+    t = c.new()
+    d = t / "exposed.md"
+    external_job(d)
+    sk, md = json.loads(json.dumps(PROPOSAL_SK)), PROPOSAL_MD
+    sk["slides"][0]["shown"]["headline"] = "다음 미팅 요청"
+    md = md.replace("1. 주방 옆에서 자라는 허브", "1. 다음 미팅 요청")
+    write_skeleton(d, sk)
+    call("check", d)
+    d.write_text(md, encoding="utf-8")
+    call("check", d)
+    call("next", d)
+    inferred = {"rule": "inferred", "wants": "한 번 더 만나기를 바란다", "plans": "다음 미팅에서 시범 설치를 제안할 것"}
+    ask = {"rule": "exposed", "quote": "다음 미팅 요청", "why": "표지가 한 번 더 만나자는 요청을 드러낸다", "fix": "표지에서 요청을 뺀다",
+           "hidden": GOAL}
+    numbered = {**ask, "quote": "1. 다음 미팅 요청", "why": "shown이 찍은 그대로 옮긴 같은 표지 줄"}   # the same line, as shown prints it
+    findings(d, inferred, ask, numbered)
+    code, out = call("review", d)
+    c.expect(code == 0 and len((job_of(d)["reviews"] or [{}])[-1].get("findings") or []) == 2,
+             f"the review with two exposed findings on the cover was not recorded: {out.strip()[-300:]}")
+    findings(d, inferred, {**ask, "resolved": "의도한 표현이다"}, {**numbered, "resolved": "의도한 표현이다"})   # the writer's word only
+    code, out = call("stamp", d)
+    f7 = code == 1 and "FAIL F7" in out and "다음 미팅 요청" in out
+    c.expect(f7, f"F7: an exposed finding on a shown line was closed by the writer's resolved reason: {out.strip()[-300:]}")
+    out = call("next", d)[1]
+    qs = printed_input(out, "shown line(s) carry an exposed finding").get("questions") or [{}]
+    q = qs[0]
+    labels = [o.get("label") for o in q.get("options") or []]
+    c.expect(len(qs) == 1 and q.get("header") == "exposed" and "다음 미팅 요청" in q.get("question", "") and GOAL in q.get("question", "")
+             and labels == ["둔다", "고친다"] and d.name in q.get("question", ""),
+             f"next does not print one exposed card for the line, with the line, the hidden item word for word and the two labels: {qs}")
+    c.expect(ls.EXPOSED_LABELS["en"] == ("Keep it", "Change it"), f"the English exposed labels are not Keep it / Change it: {ls.EXPOSED_LABELS}")
+    keep, change = (labels + ["", ""])[:2]
+    note = card_answer(t, [q], {q["question"]: change})
+    c.expect(not job_of(d).get("exposed") and events(d, "exposed-declined") and call("stamp", d)[0] == 1,
+             f"the change label kept the exposed line: {note[-200:]}")
+    other = {**q, "question": q["question"].replace(GOAL, GOAL[:10])}
+    note = card_answer(t, [other], {other["question"]: keep})
+    c.expect(not job_of(d).get("exposed") and "nothing recorded" in note, f"a card that is not the printed one kept the line: {note[-200:]}")
+    # a keep written into the job file by hand is not in the log
+    pair = ls.exposed_hash("다음 미팅 요청", GOAL)
+    job = job_of(d)
+    job["exposed"] = [{"hash": pair, "by": "card", "at": "x"}]
+    ls.save_job(d, job)
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "FAIL F7" in out, f"F7: a keep written into the job file by hand closed the exposed finding: {out.strip()[-300:]}")
+    job["exposed"] = []
+    ls.save_job(d, job)
+    note = card_answer(t, [q], {q["question"]: keep})
+    c.expect([r.get("hash") for r in job_of(d).get("exposed") or []] == [pair] and (events(d, "exposed-kept") or [{}])[-1].get("pairs") == [pair],
+             f"the keep label on the printed card was not recorded once, tied to the line and the hidden item, and logged: {note[-200:]} "
+             f"{job_of(d).get('exposed')}")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and "exposure=external exposed_kept=1" in out and stamp_of(d).get("exposed_kept") == 1 and "다음 미팅 요청" in out,
+             f"a line the person kept on the exposed card did not stamp with exposed_kept=1 and name the line: {out.strip()[-300:]} {stamp_of(d)}")
+    code, out = call("verify", d)
+    nxt = call("next", d)[1]
+    c.expect(code == 0 and "다음 미팅 요청" in out and "exposed_kept=1" in out and GOAL in out and "다음 미팅 요청" in nxt and "exposed_kept=1" in nxt,
+             f"verify and the stamped next do not name the line the person kept: {out.strip()[-300:]} {nxt[-400:]!r}")
+    saved = d.with_suffix(".job.json").read_text(encoding="utf-8")
+    job = job_of(d)
+    job["exposed"] = []
+    ls.save_job(d, job)
+    code, out = call("verify", d)
+    c.expect(code == 1 and "F7" in out, f"verify passed a stamp whose kept exposed line has no card in its job: {out.strip()[-300:]}")
+    d.with_suffix(".job.json").write_text(saved, encoding="utf-8")
+    c.expect(call("verify", d)[0] == 0, "verify failed once the job's keep was restored")
+    if f7 and stamp_of(d).get("exposed_kept") == 1:
+        proven.add("F7")
+
+
 def a_slide_shows_one_table(c: Case) -> None:
     """R-7: shown prints a slide's table rows, and the example builder puts the cells in the slide file, where the deck
     check reads them as the slide's own text."""
@@ -1957,7 +2039,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, short_shown_lines_are_quoted, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, short_shown_lines_are_quoted, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

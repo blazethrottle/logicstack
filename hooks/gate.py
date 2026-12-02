@@ -13,7 +13,9 @@ card-answer   : after AskUserQuestion, record the person's answer to a purpose c
                 an input that exactly one open job has, when that job's purpose was confirmed before this card and the job
                 still waits for the input (no value yet, or only an assumed one). An input the spec marks by: card (a
                 deck's exposure and hidden) is recorded in process (answer_card_input), the only way it is recorded, and a
-                later card answer replaces an earlier one. It looks for jobs in the project that
+                later card answer replaces an earlier one. The added card (a slide the source deck lacks) and the exposed card
+                (a shown line an exposed finding quotes) are recorded in process too (answer_added_card, answer_exposed_card),
+                the only way the person's approval or keep is recorded. It looks for jobs in the project that
                 holds the working directory, like stop; outside a project, only in the working directory itself.
 stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
                 or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
@@ -324,6 +326,10 @@ def card_answer(data: dict) -> int:
         if header == ls.ADDED_HEADER:
             # The person's approval of a slide the source deck lacks: only this records it. Jobs are read again inside.
             notes.append(ls.answer_added_card([sibling(f, ".job.json", ".md") for f, _ in found], str(q.get("question") or ""), value, root))
+            continue
+        if header == ls.EXPOSED_HEADER:
+            # The person's keep of a shown line an exposed finding quotes (F7): only this records it. Jobs are read again inside.
+            notes.append(ls.answer_exposed_card([sibling(f, ".job.json", ".md") for f, _ in found], str(q.get("question") or ""), value, root))
             continue
         if near_card_header(header):
             # A purpose card under another header confirms nothing; say so, or the agent takes the answer as recorded.
