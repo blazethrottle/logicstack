@@ -1028,21 +1028,38 @@ def layer_hash(layer: dict) -> str:
     return hashlib.sha256(json.dumps(layer, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
+def _matched(read: dict, now: dict) -> tuple[list[list[str]], list[int | None]]:
+    """The slides of read, and for each slide of now the read slide it is, in order, with some lines left out, or None
+    when it is no such slide: copy the review that recorded read did not see."""
+    old = [[x for x in s if isinstance(x, str)] for s in read.get("slides") or [] if isinstance(s, list)]
+    match, at = [], 0
+    for lines in now.get("slides") or []:
+        i = next((k for k in range(at, len(old)) if _subsequence(lines, old[k])), None)
+        match.append(i)
+        at = at if i is None else i + 1
+    return old, match
+
+
 def unread_lines(read: dict, now: dict) -> list[str]:
     """The shown lines of now that the review which recorded read did not see, or [] when now is read with lines or
     slides deleted and nothing else: each slide of now is, in order, a slide of read with some lines left out."""
-    old = [[x for x in s if isinstance(x, str)] for s in read.get("slides") or [] if isinstance(s, list)]
-    out, at = [], 0
-    for lines in now.get("slides") or []:
-        i = next((k for k in range(at, len(old)) if _subsequence(lines, old[k])), None)
+    old, match = _matched(read, now)
+    seen = {x for s in old for x in s}
+    out = []
+    for lines, i in zip(now.get("slides") or [], match):
         if i is None:
-            seen = {x for s in old for x in s}
             out += [x for x in lines if x not in seen] or [x for x in lines[:1]]
-        else:
-            at = i + 1
     if now.get("footer") and now.get("footer") != read.get("footer"):
         out.append(now["footer"])
     return out
+
+
+def unread_slides(read, now: dict) -> list[int]:
+    """The numbers of the slides of now whose shown copy the review which recorded read did not see (the slides that
+    unread_lines draws from): every slide when read records no shown layer."""
+    if not isinstance(read, dict) or not isinstance(read.get("slides"), list):
+        return list(range(1, len(now.get("slides") or []) + 1))
+    return [n for n, i in enumerate(_matched(read, now)[1], 1) if i is None]
 
 
 def _subsequence(small: list, big: list) -> bool:

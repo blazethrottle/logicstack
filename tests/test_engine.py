@@ -1669,6 +1669,9 @@ def shown_copy_is_reviewed(c: Case, proven: set) -> None:
     task = out[out.find("later round"):] if "later round" in out else ""
     c.expect(task and f"shown {ls.sh(d.resolve())} --hidden" in task and "Do not start another review" not in out
              and "only" in task and "3" in out, f"next does not hand out the cheap later-round review of the final shown copy: {out[-900:]!r}")
+    # F-2: the rewritten slide is named, with what its from claims, and that no source file is there to check it against
+    c.expect("slide 5 (source pages 5)" in task and "off-stage" in task and "No readable source_file" in task,
+             f"the later round's task does not name the rewritten slide: {task[:900]!r}")
     code, out = call("shown", d, "--hidden")
     c.expect(code == 0 and PROPOSAL_SK["hidden"][0] in out and "주방 허브 정원을 들여놓게 하려는 것 같다" in out and "다음 메뉴의 허브는?" not in out,
              f"shown --hidden does not print the hidden list and the last inference alone: {out[:500]!r}")
@@ -1743,6 +1746,54 @@ def short_shown_lines_are_quoted(c: Case) -> None:
              f"a finding on a short shown line did not close once the line left the slide, or the cover's did: {open_now}")
     code, out = call("stamp", d)
     c.expect(code == 1 and "다음 미팅 요청" in out, f"an external deck was stamped with an open finding on its short cover line: {out.strip()[-300:]}")
+
+
+def a_later_round_checks_changed_slides(c: Case) -> None:
+    """F-2: a slide added after the first review round is not in the shown layer that round read. The later round's task
+    then names it with what its from claims, hands over the source deck with the command that prints a .pptx, and says
+    that unsourced and off-stage apply to it; shown --hidden tells the reviewer the same, with the confirmed purpose.
+    pages prints a .pptx page by page and says why it cannot read another file."""
+    t = c.new()
+    d = t / "later.md"
+    external_job(d)
+    make_pptx(t / "source.pptx", [[s["shown"]["headline"], *s["shown"]["body"]] for s in PROPOSAL_SK["slides"]],
+              alt={3: "벽면 허브 정원 사진"})
+    src = ls.sh((t / "source.pptx").resolve())
+    sk = {**json.loads(json.dumps(PROPOSAL_SK)), "source_file": "source.pptx"}
+    write_skeleton(d, sk)
+    call("check", d)
+    d.write_text(PROPOSAL_MD, encoding="utf-8")
+    call("check", d)
+    out = call("next", d)[1]
+    c.expect(f"pages {src}" in out and "unsourced" in out, f"the first round's task does not give the command that prints the source deck: {out[-600:]!r}")
+    findings(d, {"rule": "inferred", "wants": "주방 옆 허브 정원을 들여놓게 하려는 것 같다", "plans": "시범 설치를 제안하려는 것 같다"})
+    code, out = call("review", d)
+    c.expect(code == 0, f"the first review round was not recorded: {out.strip()[-300:]}")
+    # a track-record slide added after the first round, claiming page 4 of the source deck, which does not have it
+    sk["slides"].append({**json.loads(json.dumps(SLIDE6)), "from": [4]})
+    write_skeleton(d, sk)
+    d.write_text(MD6, encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "review", f"the deck with a slide added after the first round did not pass check: {out.strip()[-300:]}")
+    out = call("next", d)[1]
+    task = out[out.find("later round"):] if "later round" in out else ""
+    c.expect(task and "slide 6 (source pages 4)" in task and "slide 5 (" not in task and "unsourced" in task and "off-stage" in task
+             and f"pages {src}" in task, f"the later round's task does not name the added slide, its from, the source deck and the rules "
+                                         f"that apply to it: {task[:1200]!r}")
+    code, out = call("shown", d, "--hidden")
+    c.expect(code == 0 and "slide 6 (source pages 4)" in out and "off-stage" in out and f"pages {src}" in out
+             and PROPOSAL_SK["purpose"]["state"] in out and PROPOSAL_SK["purpose"]["achieve"] in out,
+             f"shown --hidden does not give the later reviewer the changed slide, the source deck and the confirmed purpose: {out[-900:]!r}")
+    # pages prints the source deck the reviewer is handed, and says why it cannot read another file
+    code, out = call("pages", t / "source.pptx")
+    c.expect(code == 0 and "Page 4:" in out and "   설치 하루, 관리는 모라잎" in out and "alt text: 벽면 허브 정원 사진" in out and "Not read" in out,
+             f"pages does not print the source deck page by page: {out[:600]!r}")
+    (t / "source.pdf").write_bytes(b"%PDF-1.4 not a slide file")
+    code, out = call("pages", t / "source.pdf")
+    c.expect(code == 1 and "not a .pptx" in out, f"pages does not say why it cannot read a PDF: exit {code} {out.strip()[-200:]}")
+    (t / "broken.pptx").write_bytes(b"not a zip package")
+    code, out = call("pages", t / "broken.pptx")
+    c.expect(code == 2 and "zip" in out, f"pages does not say why it cannot read a broken .pptx: exit {code} {out.strip()[-200:]}")
 
 
 def printed_input(out: str, marker: str) -> dict:
@@ -2043,7 +2094,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, short_shown_lines_are_quoted, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, short_shown_lines_are_quoted, a_later_round_checks_changed_slides, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

@@ -21,6 +21,7 @@ No engine command confirms a purpose.
   verify <doc.md>                                fail unless an engine stamp matches the current text and its job is stamped
   shown <doc.md>                                 print only what the audience of a deck for people outside will see
   deck <doc.md> <file.pptx>                      check the slide file of a stamped deck against its stamp (enforced for an external deck)
+  pages <file.pptx>                              print the text of a .pptx page by page (a source deck, for the reviewer), or say why not
   migrate <doc.md>                               rewrite an old-format engine stamp that still matches into the current format
   drop <doc.md>                                  abandon a job and remove its stamp. The files stay; the hooks stop asking for a stamp
   status [dir]                                   list the jobs under a folder and their stage
@@ -694,6 +695,57 @@ def source_path(doc: Path, sk: dict) -> Path | None:
     return path if path.is_absolute() else doc.parent / path
 
 
+def source_handover(doc: Path, sk: dict) -> list[str]:
+    """The lines of a review task that hand the reviewer the source deck the skeleton names, with the command that prints
+    a .pptx, or [] when no readable source_file is named."""
+    source = source_path(doc, sk)
+    if source is None or not source.is_file():
+        return []
+    return [f"Also give it the source deck the skeleton names: {sh(source.resolve())}."
+            + (f" It prints that deck's pages with {ME} pages {sh(source.resolve())}." if source.suffix.lower() == ".pptx" else "")]
+
+
+def changed_slides(doc: Path, job: dict, sk: dict) -> list[int]:
+    """F-2: on a deck for people outside, the slides whose shown copy is not in the shown layer the last review recorded
+    (the slides F6 finds unread), or [] for any other job and before a first review."""
+    reviews = current_reviews(doc, job) if is_external(job) else []
+    return lt.unread_slides(reviews[-1].get("shown"), lt.shown_layer(sk)) if reviews else []
+
+
+def claimed_from(sk: dict, n: int) -> str:
+    """What slide n says about where its content comes from, for a later review round."""
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    f = slides[n - 1].get("from") if 0 < n <= len(slides) and isinstance(slides[n - 1], dict) else None
+    if lt.source_count(sk) is None:
+        return "no source deck is named"
+    if f == lt.NEW:
+        return "new, approved by the person on the added card"
+    return f"source pages {', '.join(map(str, f))}" if isinstance(f, list) and f else "no source pages"
+
+
+def changed_lines(doc: Path, job: dict, sk: dict, changed: list[int], to_reviewer: bool = False) -> list[str]:
+    """What a later review round is told about the slides that changed since the last review: which they are, what each
+    claims in from, that unsourced and off-stage apply to them, and the source deck. The review task tells the writer;
+    shown --hidden tells the reviewer (to_reviewer)."""
+    if not changed:
+        return []
+    listed = "; ".join(f"slide {n} ({claimed_from(sk, n)})" for n in changed)
+    source = source_path(doc, sk)
+    readable = source is not None and source.is_file()
+    who = "also report" if to_reviewer else "the reviewer also reports"
+    if not readable:
+        src = [("No readable source_file is named" if lt.source_count(sk) is not None else "No source deck is named (source_slides: null)")
+               + ", so nobody checks these slides against a source deck" + ("." if to_reviewer else ": say so when you report.")]
+    elif to_reviewer:
+        src = [f"The source deck: {sh(source.resolve())}."
+               + (f" Print its pages with {ME} pages {sh(source.resolve())}." if source.suffix.lower() == ".pptx" else "")]
+    else:
+        src = source_handover(doc, sk)
+    return [f"Slides that changed since the last review, so that no review read them: {listed}. On these slides {who}",
+            "content that does not serve the confirmed purpose at this stage (off-stage) and, with the source deck, shown copy that is",
+            "not on the pages its from claims (unsourced).", *src]
+
+
 def card_inputs_disagree(doc: Path, job: dict, version: int) -> str:
     """Why a card-only answer in the job file is not one the log shows the person giving on a card since the job started,
     or "". Only the card-answer hook logs those answers, so one written into the job file by hand does not match. With no
@@ -1316,8 +1368,7 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
         external = is_external(job)
         lines = [head, *added_block(doc, job), *source_note(doc, job)]
         sk = lt.load_skeleton(sk_path) if sk_path.is_file() else {}
-        source = source_path(doc, sk) if external else None
-        handed = ["The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
+        handed =["The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
                   "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
         task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
@@ -1326,15 +1377,20 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                    "It runs it first and, before it opens either path, writes down what it believes the presenter wants and plans",
                    "({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...} in its array; review refuses an array without it, F5)."]
                   if external else []),
-                *([f"Also give it the source deck the skeleton names: {sh(source.resolve())}. It reads the pages each slide claims in",
-                   "from and reports a slide whose shown copy is not on them (unsourced)."] if source is not None and source.is_file() else []),
+                *([*source_handover(doc, sk), "It reads the pages each slide claims in from and reports a slide whose shown copy is not",
+                   "on them (unsourced)."] if external and source_handover(doc, sk) else []),
                 *handed]
-        # A later round on a deck for people outside reads the shown copy only, so it costs little: the first round read the rest.
-        later = [f"give it only these two commands, not the paths of the document or the skeleton. First {ME} shown {sh(doc.resolve())}:",
+        # A later round on a deck for people outside reads the shown copy, so it costs little: the first round read the rest.
+        # Slides whose shown copy no review read yet (added or rewritten since) also get the source deck and the purpose (F-2).
+        changed = changed_slides(doc, job, sk) if external else []
+        later = [f"give it only these commands{', and the source deck below' if changed and source_handover(doc, sk) else ''}, not the "
+                 f"paths of the document or the skeleton. First {ME} shown {sh(doc.resolve())}:",
                  "from that alone it writes its inference ({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...}, F5). Only then",
-                 f"{ME} shown {sh(doc.resolve())} --hidden, which prints the hidden list and the last round's inference. It reads",
-                 "nothing else, and reports shown lines that give a hidden item away (exposed), explain instead of landing (wordy) or",
-                 "read as ungrammatical or machine-written (broken). Do not review your own text.",
+                 f"{ME} shown {sh(doc.resolve())} --hidden, which prints the hidden list and the last round's inference"
+                 + (", then the confirmed purpose and the slides that changed, each with what its from claims." if changed else "."),
+                 "It reads nothing else, and reports shown lines that give a hidden item away (exposed), explain instead of landing",
+                 "(wordy) or read as ungrammatical or machine-written (broken). Do not review your own text.",
+                 *changed_lines(doc, job, sk, changed),
                  f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}", *handed]
         if not reviews and rounds >= limit:
             lines += [f"This document already had {rounds} review rounds in earlier jobs (the log counts them across jobs), and the limit "
@@ -1919,11 +1975,17 @@ def cmd_shown(a) -> int:
         names = [n for n in sk.get("names") or [] if isinstance(n, str)] if isinstance(sk.get("names"), list) else []
         job = read_job(paths(doc)[0]) if paths(doc)[0].is_file() else None
         last = next((r.get("inferred") for r in reversed(current_reviews(doc, job) if job else []) if isinstance(r.get("inferred"), dict)), None)
+        # F-2: slides whose shown copy no review read yet are checked against the source deck and the purpose too
+        changed = changed_slides(doc, job, sk) if job else []
+        conf = confirmed(job) if job else None
         print(NL.join(["Hidden: what the audience must not learn from the shown copy.", *[f"- {s}" for s in sentences],
                        *[f"- never shown: {x}" for x in literals], "",
                        "Names the audience may see: " + (", ".join(names) or "none"), "",
                        *(["What the last round inferred from the shown copy alone:", f"- wants: {last.get('wants')}",
-                          f"- plans: {last.get('plans')}"] if last else ["No earlier round inferred anything."])]))
+                          f"- plans: {last.get('plans')}"] if last else ["No earlier round inferred anything."]),
+                       *(["", *changed_lines(doc, job, sk, changed, to_reviewer=True)] if changed else []),
+                       *(["", "The confirmed purpose, which off-stage is judged by:",
+                          *[f"- {k}: {conf[k]}" for k in PARTS]] if changed and conf else [])]))
         return 0
     lines = []
     for n, s in enumerate(slides, 1):
@@ -1933,6 +1995,27 @@ def cmd_shown(a) -> int:
     if isinstance(sk.get("footer"), str) and sk["footer"].strip():
         lines.append(lt.SHOWN_FOOTER + sk["footer"])
     print(NL.join(lines))
+    return 0
+
+
+def cmd_pages(a) -> int:
+    """Print the text of a .pptx page by page, for a reviewer who checks slides against the source deck they claim in from,
+    or say why it cannot. It reads what deck reads (lt.read_pptx): each slide's paragraphs, speaker notes and alt text."""
+    f = Path(a.file)
+    if not f.is_file():
+        raise Refused(f"No file: {f.as_posix()}")
+    if f.suffix.lower() != ".pptx":
+        raise Refused(f"{f.name} is not a .pptx file, and pages prints only the text of a .pptx. Read it with a tool that opens "
+                      f"{f.suffix or 'such'} files, or save the source deck as .pptx and name that file.")
+    slides = lt.read_pptx(f)
+    out = [f"{f.name}: {len(slides)} page(s). Each page's paragraphs, then its speaker notes and the alt text of its shapes and pictures."]
+    for n, s in enumerate(slides, 1):
+        out.append(f"Page {n}:")
+        out += [f"   {t}" for t in s["texts"]] or ["   (no text the engine can read on this page)"]
+        out += [f"   notes: {t}" for t in s["notes"]] + [f"   alt text: {t}" for t in s["alt"]]
+    out += ["Not read: text on the slide master and layouts, in charts, SmartArt and embedded objects, and text inside pictures. A",
+            "page whose content sits there prints little or nothing: look at that page itself before you call a slide unsourced."]
+    print(NL.join(out))
     return 0
 
 
@@ -2093,6 +2176,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)
     p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")
     p = sub.add_parser("deck"); p.add_argument("doc"); p.add_argument("file")
+    sub.add_parser("pages", help="print the text of a .pptx page by page, such as a source deck, or say why it cannot").add_argument("file")
     for name in ("status", "log"):
         sub.add_parser(name).add_argument("dir", nargs="?", default=".")
     a = ap.parse_args(argv)
