@@ -1401,6 +1401,10 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
     c.expect("E4" in out, f"E4 did not fire on a polite ending found in the deck file: {out.strip()[-300:]}")
     code, out = call("deck", d, make_pptx(t / "plan.pptx", fails["the presenter's plan"]))
     c.expect("E6" in out, f"E6 did not fire on a hidden literal found in the deck file: {out.strip()[-300:]}")
+    # R-6: a polite ending split across runs of one paragraph, or hidden by a zero-width character, is still one
+    for label, para in (("split across runs", ["제안드립", "니다"]), ("a zero-width space", "제안드립" + chr(0x200B) + "니다")):
+        code, out = call("deck", d, make_pptx(t / f"runs-{len(label)}.pptx", [*shown[:4], [*shown[4], para]]))
+        c.expect(code == 1 and "FAIL E4" in out, f"E4 did not fire on a polite ending {label} in the deck file: {out.strip()[-300:]}")
     code, out = call("deck", d, make_pptx(t / "notes.pptx", good, notes={4: "여기서 시범 설치 이야기를 꺼낸다"}))
     fired &= code == 1 and "E9" in out and "notes" in out
     c.expect(code == 1 and "speaker notes" in out, f"E9: a deck file with a speaker note passed: exit {code} {out.strip()[-300:]}")
@@ -1419,8 +1423,8 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
     code, out = call("verify", d)
     c.expect(code == 0 and "passed the check" in out and digest[:16] in out, f"verify does not say the deck file passed: {out.strip()[-300:]}")
     # R-3a: one record per file hash, and verify lists every file checked: a pass does not hide a failure
-    # eight files were checked; bad-13 was written twice, and polite and plan share their bytes with two bad files
-    c.expect(len(recs) == 6 and all(f"{n}.pptx" in out for n in ("send", "notes", "polite", "plan")) and "failed the check" in out,
+    # ten files were checked; bad-13 was written twice, and polite and plan share their bytes with two bad files
+    c.expect(len(recs) == 8 and all(f"{n}.pptx" in out for n in ("send", "notes", "polite", "plan")) and "failed the check" in out,
              f"verify does not list every deck file checked against this stamp with its result: {len(recs)} records, {out.strip()[-700:]}")
     # R-3c: a record the log does not show does not count
     saved = d.with_suffix(".job.json").read_text(encoding="utf-8")

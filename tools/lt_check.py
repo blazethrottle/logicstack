@@ -63,7 +63,8 @@ RULES = {
     "E3": ("lint", "A shown headline is short. Provisional limit, set in the slides spec: 30 characters without spaces when it holds "
                    "Hangul, otherwise 12 words"),
     "E4": ("lint", "No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, "
-                   "해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes"),
+                   "해요, 예요, 이에요 and their variants), at its end or before a connective or more text (입니다만, 합니다. ...), "
+                   "with zero-width characters dropped; a proper name listed in names is exempt; a line that ends in a noun or a phrase passes"),
     "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together "
                    "120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not "
                    "body lines)"),
@@ -657,8 +658,9 @@ HANGUL = re.compile(r"[가-힣]")
 # E4: a Korean sentence that ends in a polite or written form: the -ㅂ니다 family (입니다, 습니다, 합니다, 됩니다, 드립니다),
 # its question (-ㅂ니까), the imperative and propositive (십시오, 하시오, 갑시다) and the -요 forms (세요, 해요, 예요, 이에요,
 # 어요, 죠 ...). The ending must close the word: a noun that ends in 요 (필요, 중요, 수요, 주요, 개요) is not one of them.
-POLITE = re.compile(r"(?:니다|니까|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요|나요|까요|게요|걸요|데요"
-                    r"|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
+# A form before a connective (입니다만, 습니다마는) is one too, wherever it stands in the line.
+POLITE = re.compile(r"(?:(?:니다|니까)(?:만|마는)?|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요|나요|까요|게요"
+                    r"|걸요|데요|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
 # E6 compares content words: function words are dropped, and a Korean word loses one verb ending and then one particle,
 # so that 투자를 and 투자, 요청드립니다 and 요청 are one word. A one-syllable stem loses a particle too when the particle
 # fits it (번을 -> 번, but 가을 and 사과 stay). Both sides are reduced the same way. Short words such as one, more, 한,
@@ -686,13 +688,13 @@ WORD = re.compile(r"[0-9a-z가-힣]+")
 
 def squash(text) -> str:
     """Text without whitespace, in compatibility form and lower case: how a literal or a deck file's text is compared."""
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(text or ""))).lower()
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", visible(text))).lower()
 
 
 def content_words(text: str) -> list[str]:
     """The content words of a text, in order, each reduced as E6 compares them."""
     out = []
-    for w in WORD.findall(unicodedata.normalize("NFKC", str(text or "")).lower()):
+    for w in WORD.findall(unicodedata.normalize("NFKC", visible(text)).lower()):
         if HANGUL.search(w):
             for e in KO_ENDINGS:
                 if w.endswith(e) and len(w) > len(e):
@@ -774,8 +776,14 @@ def gives_away(line: str, sentences, literals, names=(), audience: str = "") -> 
     return ""
 
 
-def polite_ending(line: str) -> str:
-    m = POLITE.search(str(line or ""))
+def polite_ending(line: str, names=()) -> str:
+    """The written polite form in a line, or "": at its end or before more text, with invisible characters dropped first
+    (제안드립​니다 is 제안드립니다). A proper name the audience may see (names) is left out of the search, so a
+    product called 다해요 does not count."""
+    text = visible(line)
+    for n in sorted((n for n in names if isinstance(n, str) and n.strip()), key=len, reverse=True):
+        text = text.replace(visible(n).strip(), " ")
+    m = POLITE.search(text)
     return m.group(0) if m else ""
 
 
@@ -805,13 +813,13 @@ def check_shown(sk: dict, limits: dict) -> list[tuple[str, str]]:
                               + f" (provisional limits {cap} and {limits['body_lines']} lines; a table's cells count toward the "
                               "characters, not the lines). Cut what explains instead of landing."))
         for line in [head, *body, *cells]:
-            ending = polite_ending(line)
+            ending = polite_ending(line, names)
             if ending:
                 out.append(("E4", f"Slide {n}: {clip(line, 60)!r} ends in the written polite form {ending!r}. End on a noun or a phrase."))
             leak = gives_away(line, sentences, literals, names, purpose_for(sk))
             if leak:
                 out.append(("E6", f"Slide {n}: {clip(line, 60)!r} shows {leak}. Say it another way, or leave it out."))
-    if footer and polite_ending(footer):
+    if footer and polite_ending(footer, names):
         out.append(("E4", f"The footer {clip(footer, 60)!r} ends in a written polite form. End on a noun or a phrase."))
     leak = gives_away(footer, sentences, literals, names, purpose_for(sk)) if footer else ""
     if leak:
@@ -970,8 +978,8 @@ def check_deck(slides: list[dict], sk: dict, props: dict | None = None) -> list[
         alt = [x for x in got.get("alt") or [] if isinstance(x, str)]
         for where, texts in (("", got["texts"] + got["notes"] + comments), (" alt text", alt)):
             for t in texts:
-                if polite_ending(t):
-                    out.append(("E4", f"Slide {n} of the file{where}: {clip(t, 60)!r} ends in the written polite form {polite_ending(t)!r}."))
+                if polite_ending(t, names):
+                    out.append(("E4", f"Slide {n} of the file{where}: {clip(t, 60)!r} ends in the written polite form {polite_ending(t, names)!r}."))
                 leak = gives_away(t, sentences, literals, names, purpose_for(sk))
                 if leak:
                     out.append(("E6", f"Slide {n} of the file{where}: {clip(t, 60)!r} shows {leak}."))
@@ -979,8 +987,8 @@ def check_deck(slides: list[dict], sk: dict, props: dict | None = None) -> list[
         value = (props or {}).get(key)
         if not isinstance(value, str) or not value.strip():
             continue
-        if polite_ending(value):
-            out.append(("E4", f"The file's {key} property {clip(value, 60)!r} ends in the written polite form {polite_ending(value)!r}."))
+        if polite_ending(value, names):
+            out.append(("E4", f"The file's {key} property {clip(value, 60)!r} ends in the written polite form {polite_ending(value, names)!r}."))
         leak = gives_away(value, sentences, literals, names, purpose_for(sk))
         if leak:
             out.append(("E6", f"The file's {key} property {clip(value, 60)!r} shows {leak}. The audience sees the file's properties."))

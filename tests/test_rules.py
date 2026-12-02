@@ -202,7 +202,11 @@ SHOWN_FAIL = {
     "E4": [slide2(h) for h in ("제안드립니다", "함께합니다.", "감사합니다!", "확인해 주십시오", "연락 주세요", "같이 해요", "준비했어요",
                                 "저희 팀이에요", "좋아요", "할까요?", "그렇죠", "함께 갑시다", "요청드립니다…", "가능합니까?", "곧 연락드릴게요",
                                 "검토해 주시면 됩니다)", "새 메뉴예요.")]
-          + [slide2(body=["주 1회 방문합니다"]), slide2(footer="모라잎이 함께합니다"), slide2(table=[["관리", "주 1회 방문합니다"]])],
+          + [slide2(body=["주 1회 방문합니다"]), slide2(footer="모라잎이 함께합니다"), slide2(table=[["관리", "주 1회 방문합니다"]])]
+          # R-6: a polite form before a connective or more text, and one hidden by an invisible character
+          + [slide2(h) for h in ("좋습니다만 가격은 미정", "준비했습니다만", "가능합니다만, 일정은 협의", "제안합니다. 함께 가자",
+                                 "제안드립니" + chr(0x200B) + "다", "함께합" + chr(0x200D) + "니다", "확인해 주세" + chr(0xFEFF) + "요")]
+          + [slide2("다해요 허브 정원", names=["벨로아 호텔"])],                                          # not a name: still a polite ending
     "E5": [slide2(body=["바질", "민트", "타임", "로즈마리", "세이지"]),                                    # five body lines
            slide2(body=["허브 정원 " * 29]),                                                              # 124 characters with Hangul
            slide2("Herbs beside the kitchen", body=["fresh basil mint and thyme picked every single morning by the cooks themselves"] * 3),
@@ -221,6 +225,7 @@ SHOWN_FAIL = {
            slide2("공동 판매 시작", hidden=["나중에 공동판매를 시작한다"]),                                  # split on the slide
            slide2(body=["레퍼런스매장 확보"]),
            slide2("다음 단계: 구독 서비스", hidden=["다음 단계로 재배 관리 구독 서비스를 판다"]),             # a label does not shield the rest
+           slide2(body=["레퍼런스 매" + chr(0x200B) + "장 확보"]), slide2("Ready for Seri" + chr(0x200C) + "es A", hidden=["x y z", {"literal": "Series A"}]),  # invisible characters
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=[]),
            slide2("Veloa Hotel, one restaurant", hidden=[EN_GOAL], names=["Veloa Hotel"]),                # names do not hide the ask
            slide2(footer="시리즈 A 준비 중")],
@@ -229,7 +234,9 @@ SHOWN_PASS = {
     "E3": [slide2("주방 바로 옆에서 매일 아침 자라는 신선한 허브 정원을 만나는 첫 번째 제안"),             # exactly 30
            slide2("Fresh herbs grow every morning right beside your kitchen in one wall")],              # exactly 12 words
     "E4": [slide2(h) for h in ("주방 옆 허브 정원", "필요한 것만", "중요한 이유", "수요 증가", "주요 고객", "개요", "다음 메뉴에 올릴 허브는?",
-                                "향 30% 감소", "한국 가요 차트", "고요한 주방", "매일 아침 수확", "Thank you for your time")],
+                                "향 30% 감소", "한국 가요 차트", "고요한 주방", "매일 아침 수확", "Thank you for your time")]
+          + [slide2("다해요 허브 정원", names=["벨로아 호텔", "모라잎", "다해요"]),                       # R-6: a name the audience sees
+             slide2("카페 어서오세요 × 모라잎", names=["카페 어서오세요", "모라잎"])],
     "E5": [slide2(body=["바질", "민트", "타임", "로즈마리"]),
            slide2(body=["바질", "민트"], table=[["허브", "향"], ["바질", "강함"], ["민트", "보통"], ["타임", "약함"], ["세이지", "보통"]])],  # rows are not body lines
     "E6": [slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=["벨로아 호텔", "모라잎"]),             # the names the audience sees
