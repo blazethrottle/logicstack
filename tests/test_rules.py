@@ -176,9 +176,12 @@ FAULTS = json.loads((ROOT / "tests/fixtures/proposal-faults.logic.json").read_te
 FAULTS_DOC = (ROOT / "tests/fixtures/proposal-faults.md").read_text(encoding="utf-8")
 
 
-def slide2(headline="물 없이 자라는 허브", body=(), hidden=None, names=None, footer=None, table=None):
-    """The corrected fixture with slide 2 showing other words, and optionally a table, another hidden list, names or footer."""
+def slide2(headline="물 없이 자라는 허브", body=(), hidden=None, names=None, footer=None, table=None, audience=None):
+    """The corrected fixture with slide 2 showing other words, and optionally a table, another hidden list, names, footer
+    or purpose for part (audience)."""
     def mut(s):
+        if audience is not None:
+            s["purpose"]["for"] = audience
         s["slides"][1]["shown"] = {"headline": headline, "body": list(body)}
         if table is not None:
             s["slides"][1]["shown"]["table"] = table
@@ -211,7 +214,13 @@ SHOWN_FAIL = {
            slide2("Ready for Series A", hidden=["x y z", {"literal": "Series A"}]),
            slide2(body=["레퍼런스 매장 확보"]),                                                            # fault 5: the plan in plain words
            slide2(table=[["다음", "레퍼런스 매장 확보"]]),                                                   # the same words in a table cell
-           slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=[]),                                    # without names, a name pair counts
+           slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=[], audience="첫 제안을 들고 가는 대표"),     # without names, a name pair counts
+           # R-5: spaces removed and particles stripped from one-syllable stems; a run of 2+ content words and 4+ syllables
+           slide2("한 번을 요청", hidden=["식음료 총괄에게 미팅을 한 번 요청한다"]),
+           slide2("공동판매 제안", hidden=["나중에 공동 판매를 제안한다"]),                                  # joined on the slide
+           slide2("공동 판매 시작", hidden=["나중에 공동판매를 시작한다"]),                                  # split on the slide
+           slide2(body=["레퍼런스매장 확보"]),
+           slide2("다음 단계: 구독 서비스", hidden=["다음 단계로 재배 관리 구독 서비스를 판다"]),             # a label does not shield the rest
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=[]),
            slide2("Veloa Hotel, one restaurant", hidden=[EN_GOAL], names=["Veloa Hotel"]),                # names do not hide the ask
            slide2(footer="시리즈 A 준비 중")],
@@ -225,7 +234,15 @@ SHOWN_PASS = {
            slide2(body=["바질", "민트"], table=[["허브", "향"], ["바질", "강함"], ["민트", "보통"], ["타임", "약함"], ["세이지", "보통"]])],  # rows are not body lines
     "E6": [slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=["벨로아 호텔", "모라잎"]),             # the names the audience sees
            slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=["Veloa Hotel", "Morayip herb wall"]),
-           slide2("다음 메뉴에 올릴 허브는?", hidden=[KO_GOAL]), slide2("Our sound, your stage", hidden=["our real aim is to license our sound engine"])],
+           slide2("다음 메뉴에 올릴 허브는?", hidden=[KO_GOAL]), slide2("Our sound, your stage", hidden=["our real aim is to license our sound engine"]),
+           # R-5: what must still pass with the looser Korean comparison
+           slide2("다음 단계", hidden=["상대가 다음 단계를 먼저 묻게 만든다"]),                                  # a section label on its own
+           slide2("Next steps", hidden=["Agree the next steps for a paid trial"]),
+           slide2("한 번", hidden=[KO_GOAL]),                                                             # two syllables: below the floor
+           slide2("식음료 총괄", hidden=[KO_GOAL]),                                                        # words of the purpose's for part
+           slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=[]),                                    # the same, through for
+           slide2("가을 메뉴", hidden=["가을에 구독 서비스를 판다"]),                                     # 가을 is not 가 + 을
+           slide2("매일 아침 수확", body=["사과 한 상자"], hidden=["사람들이 사는 곳에 매장을 연다"])],
 }
 # The five faults the owner named, each with the rule and the slide that must catch it in the fault fixture.
 FIVE_FAULTS = {"1: the cover is one long polite sentence that states the ask": [("E3", "Slide 1:"), ("E4", "Slide 1:"), ("E6", "Slide 1:")],

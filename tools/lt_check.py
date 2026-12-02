@@ -67,8 +67,10 @@ RULES = {
     "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline, body and the one table's cells together "
                    "120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (table rows are not "
                    "body lines)"),
-    "E6": ("lint", "No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the "
-                   "independent reviewer does the real check"),
+    "E6": ("lint", "No shown line shows a hidden literal or a run of a hidden sentence: two content words in a row in English, or in "
+                   "Korean a run of 2 or more content words and 4 or more syllables compared without spaces and particles. A run made "
+                   "only of the purpose's for words, the names and section labels does not count. A cheap net: the independent "
+                   "reviewer does the real check"),
     "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none: then nothing is "
                    "compared). With a source deck, every slide declares in from the pages its content comes from, within the source deck, "
                    "or new; a new slide needs the person's approval on the added card, which only the card-answer hook records, tied to "
@@ -658,8 +660,9 @@ HANGUL = re.compile(r"[가-힣]")
 POLITE = re.compile(r"(?:니다|니까|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요|나요|까요|게요|걸요|데요"
                     r"|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
 # E6 compares content words: function words are dropped, and a Korean word loses one verb ending and then one particle,
-# so that 투자를 and 투자, 요청드립니다 and 요청 are one word. Both sides are reduced the same way. Short words such as
-# one, more, 한, 번, 더 stay: "one more meeting" is how an ask is worded.
+# so that 투자를 and 투자, 요청드립니다 and 요청 are one word. A one-syllable stem loses a particle too when the particle
+# fits it (번을 -> 번, but 가을 and 사과 stay). Both sides are reduced the same way. Short words such as one, more, 한,
+# 번, 더 stay: "one more meeting" is how an ask is worded.
 STOP_EN = set("a an the and or but nor of to in on at by for with from into onto about as than then so if is are was were be "
               "been being am do does did have has had will would shall should can could may might must we our ours us you your "
               "yours they their them it its this that these those i my me he him his she her there here which who whom what not no".split())
@@ -671,6 +674,13 @@ KO_ENDINGS = sorted(["드리겠습니다", "하겠습니다", "하였습니다",
                      "드린다", "드리는", "드려", "드림", "이다", "이며", "이고", "였다", "는다", "이라는", "라는"], key=len, reverse=True)
 KO_PARTICLES = sorted(["에서는", "으로는", "에게서", "에서", "에게", "한테", "까지", "부터", "처럼", "보다", "으로", "이나", "에는", "과의",
                        "와의", "로는", "은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "로", "도", "만", "께"], key=len, reverse=True)
+# The particles that tell, by their form, whether the word before them ends in a consonant (True) or a vowel (False):
+# only these are taken off a one-syllable stem, and only when they fit it.
+FITTING = {"은": True, "을": True, "이": True, "과": True, "는": False, "를": False, "가": False, "와": False}
+# Words that only label a part of a deck. A run made only of these, the names and the purpose's for words gives
+# nothing away on its own ("다음 단계", "Next steps").
+SECTION_WORDS = {"다음", "단계", "개요", "목차", "요약", "소개", "질문", "결론", "배경", "제안", "현황", "next", "step", "agenda",
+                 "summary", "overview", "question", "introduction", "background", "proposal"}
 WORD = re.compile(r"[0-9a-z가-힣]+")
 
 
@@ -689,8 +699,9 @@ def content_words(text: str) -> list[str]:
                     w = w[:-len(e)]
                     break
             for p in KO_PARTICLES:
-                if w.endswith(p) and len(w) - len(p) >= 2:
-                    w = w[:-len(p)]
+                stem = w[:-len(p)]
+                if w.endswith(p) and stem and (len(stem) >= 2 or (p in FITTING and has_final(stem[-1]) == FITTING[p])):
+                    w = stem
                     break
             if w in STOP_KO:
                 continue
@@ -702,20 +713,64 @@ def content_words(text: str) -> list[str]:
     return out
 
 
-def gives_away(line: str, sentences, literals, names=()) -> str:
-    """What a shown line gives away, or "": a hidden literal it contains, or two content words in a row it shares with a
-    hidden sentence. A pair made only of words from names (the proper names the audience may see) does not count."""
+def has_final(syllable: str) -> bool:
+    """Whether a Hangul syllable ends in a consonant (has a final, 받침)."""
+    return "가" <= syllable <= "힣" and (ord(syllable) - 0xAC00) % 28 != 0
+
+
+def purpose_for(sk: dict) -> str:
+    """The for part of the purpose the skeleton carries: whom the work serves. Its words alone give nothing away."""
+    purpose = sk.get("purpose") if isinstance(sk.get("purpose"), dict) else {}
+    return purpose.get("for") if isinstance(purpose.get("for"), str) else ""
+
+
+def korean_run(line_words: list[str], hidden_words: list[str], free: set) -> str:
+    """The first run of a hidden sentence's Korean content words that the shown line holds with its spaces removed (공동
+    판매 and 공동판매 alike), or "": the run covers 2 or more content words on either side and 4 or more syllables, and it
+    is not made only of free words (the purpose's for words, the names, section labels)."""
+    cat, owner = "", []
+    for k, w in enumerate(line_words):
+        cat += w
+        owner += [k] * len(w)
+    for i in range(len(hidden_words)):
+        run = ""
+        for j in range(i, len(hidden_words)):
+            run += hidden_words[j]
+            if len(run) > len(cat):
+                break
+            if len(HANGUL.findall(run)) < 4:
+                continue
+            at = cat.find(run)
+            while at >= 0:
+                covered = sorted(set(owner[at:at + len(run)]))
+                words = hidden_words[i:j + 1]
+                if (max(len(words), len(covered)) >= 2 and not all(w in free for w in words)
+                        and not all(line_words[k] in free for k in covered)):
+                    return " ".join(words)
+                at = cat.find(run, at + 1)
+    return ""
+
+
+def gives_away(line: str, sentences, literals, names=(), audience: str = "") -> str:
+    """What a shown line gives away, or "": a hidden literal it contains, or a run it shares with a hidden sentence: two
+    content words in a row of other scripts (English), or in Korean a run of 2 or more content words and 4 or more
+    syllables compared without spaces (korean_run). A run made only of free words does not count: the proper names the
+    audience may see (names), the words of the purpose's for part (audience) and section labels such as 다음 단계."""
     for lit in literals:
         if squash(lit) and squash(lit) in squash(line):
             return f"the hidden literal {lit!r}"
-    named = {w for n in names if isinstance(n, str) for w in content_words(n)}
+    free = {w for n in [*names, audience] if isinstance(n, str) for w in content_words(n)} | SECTION_WORDS
     words = content_words(line)
-    pairs = [(a, b) for a, b in zip(words, words[1:]) if not (a in named and b in named)]
+    pairs = [(a, b) for a, b in zip(words, words[1:])
+             if not HANGUL.search(a + b) and not (a in free and b in free)]
     for s in sentences:
         sw = content_words(s)
         hit = next((p for p in pairs if p in set(zip(sw, sw[1:]))), None)
         if hit:
             return f"'{hit[0]} {hit[1]}' from the hidden sentence {clip(s, 60)!r}"
+        run = korean_run(words, sw, free)
+        if run:
+            return f"'{run}' from the hidden sentence {clip(s, 60)!r}"
     return ""
 
 
@@ -753,13 +808,14 @@ def check_shown(sk: dict, limits: dict) -> list[tuple[str, str]]:
             ending = polite_ending(line)
             if ending:
                 out.append(("E4", f"Slide {n}: {clip(line, 60)!r} ends in the written polite form {ending!r}. End on a noun or a phrase."))
-            leak = gives_away(line, sentences, literals, names)
+            leak = gives_away(line, sentences, literals, names, purpose_for(sk))
             if leak:
                 out.append(("E6", f"Slide {n}: {clip(line, 60)!r} shows {leak}. Say it another way, or leave it out."))
     if footer and polite_ending(footer):
         out.append(("E4", f"The footer {clip(footer, 60)!r} ends in a written polite form. End on a noun or a phrase."))
-    if footer and gives_away(footer, sentences, literals, names):
-        out.append(("E6", f"The footer {clip(footer, 60)!r} shows {gives_away(footer, sentences, literals, names)}."))
+    leak = gives_away(footer, sentences, literals, names, purpose_for(sk)) if footer else ""
+    if leak:
+        out.append(("E6", f"The footer {clip(footer, 60)!r} shows {leak}."))
     return out
 
 
@@ -916,7 +972,7 @@ def check_deck(slides: list[dict], sk: dict, props: dict | None = None) -> list[
             for t in texts:
                 if polite_ending(t):
                     out.append(("E4", f"Slide {n} of the file{where}: {clip(t, 60)!r} ends in the written polite form {polite_ending(t)!r}."))
-                leak = gives_away(t, sentences, literals, names)
+                leak = gives_away(t, sentences, literals, names, purpose_for(sk))
                 if leak:
                     out.append(("E6", f"Slide {n} of the file{where}: {clip(t, 60)!r} shows {leak}."))
     for key in CHECKED_PROPS:
@@ -925,7 +981,7 @@ def check_deck(slides: list[dict], sk: dict, props: dict | None = None) -> list[
             continue
         if polite_ending(value):
             out.append(("E4", f"The file's {key} property {clip(value, 60)!r} ends in the written polite form {polite_ending(value)!r}."))
-        leak = gives_away(value, sentences, literals, names)
+        leak = gives_away(value, sentences, literals, names, purpose_for(sk))
         if leak:
             out.append(("E6", f"The file's {key} property {clip(value, 60)!r} shows {leak}. The audience sees the file's properties."))
     return out
