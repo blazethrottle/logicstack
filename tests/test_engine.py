@@ -14,6 +14,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1255,6 +1256,106 @@ def external_review(c: Case, proven: set, d: Path) -> None:
     s = stamp_of(d)
     c.expect(code == 0 and s.get("exposure") == "external" and s.get("spec_version") == 2 and "exposure=external" in out,
              f"the external deck's stamp does not record exposure=external: {out.strip()[-300:]} {s}")
+    deck_file_check(c, proven, d)
+
+
+def make_pptx(path: Path, slides: list[list[str]], notes: dict | None = None) -> Path:
+    """A small .pptx written by hand: one text paragraph per item, slide files numbered in the reverse of the presentation
+    order (the order comes from presentation.xml), and a notes page per slide that carries the slide-number field."""
+    from xml.sax.saxutils import escape
+    ns = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+          'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    def shape(paras, ph=None, field=None):
+        body = "".join(f"<a:p><a:r><a:t>{escape(x)}</a:t></a:r></a:p>" for x in paras)
+        if field:
+            body += f'<a:p><a:fld id="{{0}}" type="slidenum"><a:t>{field}</a:t></a:fld></a:p>'
+        kind = f'<p:ph type="{ph}"/>' if ph else ""
+        return f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr>{kind}</p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/>{body}</p:txBody></p:sp>'
+
+    n = len(slides)
+    parts = {"[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'}
+    ids = "".join(f'<p:sldId id="{256 + i}" r:id="rId{i + 1}"/>' for i in range(n))
+    parts["ppt/presentation.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><p:presentation {ns}><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>'
+    parts["ppt/_rels/presentation.xml.rels"] = (f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="{rel_ns}">'
+                                                + "".join(f'<Relationship Id="rId{i + 1}" Type="{office}/slide" Target="slides/slide{n - i}.xml"/>'
+                                                          for i in range(n)) + "</Relationships>")
+    for i, texts in enumerate(slides):
+        f = n - i
+        parts[f"ppt/slides/slide{f}.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?><p:sld {ns}><p:cSld><p:spTree>'
+                                             + shape(texts) + shape([], ph="sldNum", field=str(i + 1)) + "</p:spTree></p:cSld></p:sld>")
+        parts[f"ppt/slides/_rels/slide{f}.xml.rels"] = (f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="{rel_ns}">'
+                                                        f'<Relationship Id="rId9" Type="{office}/notesSlide" Target="../notesSlides/notesSlide{f}.xml"/>'
+                                                        "</Relationships>")
+        note = (notes or {}).get(i + 1)
+        parts[f"ppt/notesSlides/notesSlide{f}.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?><p:notes {ns}><p:cSld><p:spTree>'
+                                                       + shape([], ph="sldImg") + shape([note] if note else [], ph="body")
+                                                       + shape([], ph="sldNum", field=str(i + 1)) + "</p:spTree></p:cSld></p:notes>")
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in parts.items():
+            z.writestr(name, data.encode("utf-8"))
+    return path
+
+
+def deck_file_check(c: Case, proven: set, d: Path) -> None:
+    """X-6: the deck file of a stamped external deck must show only its stamped shown layer and carry no speaker notes."""
+    t = d.parent
+    shown = [[s["shown"]["headline"], *s["shown"]["body"]] for s in PROPOSAL_SK["slides"]]
+    out = call("verify", d)[1]
+    c.expect("Deck file: not checked" in out and "deck " in out, f"verify does not say the deck file was not checked: {out.strip()[-300:]}")
+    out = call("next", d)[1]
+    c.expect("not finished until the deck file" in out, f"next at the stamped stage does not say the job waits for the deck check: {out[:600]!r}")
+    good = [list(x) for x in shown]
+    good[0] = ["주방 옆에서", "자라는 허브", *shown[0][1:]]                           # a headline the designer broke across two lines
+    good[2] = good[2] + ["3 / 5"]                                                   # a page number is allowed
+    fails = {"an extra line": [*shown[:2], [*shown[2], "가격은 미팅에서 알려 드립니다"], *shown[3:]],
+             "a missing headline": [shown[0], shown[1][1:], *shown[2:]],
+             "a sixth slide": [*shown, ["매장 12곳 실적"]],
+             "the presenter's plan": [*shown[:3], [*shown[3], "시리즈 A 준비 중"], shown[4]]}
+    fired = True
+    for label, slides in fails.items():
+        code, out = call("deck", d, make_pptx(t / f"bad-{len(label)}.pptx", slides))
+        fired &= code == 1 and "E9" in out
+        c.expect(code == 1 and "E9" in out, f"E9: a deck file with {label} passed: exit {code} {out.strip()[-300:]}")
+    code, out = call("deck", d, make_pptx(t / "polite.pptx", fails["an extra line"]))
+    c.expect("E4" in out, f"E4 did not fire on a polite ending found in the deck file: {out.strip()[-300:]}")
+    code, out = call("deck", d, make_pptx(t / "plan.pptx", fails["the presenter's plan"]))
+    c.expect("E6" in out, f"E6 did not fire on a hidden literal found in the deck file: {out.strip()[-300:]}")
+    code, out = call("deck", d, make_pptx(t / "notes.pptx", good, notes={4: "여기서 시범 설치 이야기를 꺼낸다"}))
+    fired &= code == 1 and "E9" in out and "notes" in out
+    c.expect(code == 1 and "speaker notes" in out, f"E9: a deck file with a speaker note passed: exit {code} {out.strip()[-300:]}")
+    code, out = call("verify", d)
+    c.expect(code == 0 and "failed the check" in out, f"verify does not report a failed deck check: {out.strip()[-300:]}")
+    sent = make_pptx(t / "send.pptx", good)
+    code, out = call("deck", d, sent)
+    c.expect(code == 0 and "PASS (deck file checked)" in out, f"a deck file that shows only the stamped shown layer failed: {out.strip()[-400:]}")
+    digest = hashlib.sha256(sent.read_bytes()).hexdigest()
+    rec = job_of(d).get("deck", {})
+    c.expect(rec.get("ok") is True and rec.get("sha256") == digest and rec.get("stamp") == stamp_of(d)["sha256"]
+             and events(d, "deck") and events(d, "deck")[-1].get("file") == digest[:16],
+             f"the deck check is not recorded in the job and the log with the file's hash: {rec}")
+    code, out = call("verify", d)
+    c.expect(code == 0 and "passed the check" in out and digest[:16] in out, f"verify does not say the deck file passed: {out.strip()[-300:]}")
+    # not a .pptx, and no valid stamp: refused
+    (t / "not.pptx").write_text("plain text", encoding="utf-8")
+    code, out = clean("deck", d, t / "not.pptx")
+    c.expect(code == 2 and "not.pptx" in out, f"a file that is not a .pptx was not refused by name: exit {code} {out.strip()[-200:]}")
+    d.write_text(PROPOSAL_MD + "\n편집\n", encoding="utf-8")
+    code, out = call("deck", d, sent)
+    c.expect(code == 1 and "valid stamp" in out, f"deck ran without a valid stamp: exit {code} {out.strip()[-200:]}")
+    d.write_text(PROPOSAL_MD, encoding="utf-8")
+    if fired:
+        proven.add("E9")
+    # an internal deck's file is only reported
+    o = c.new()
+    for f in (ROOT / "examples" / "slides").glob("second-agent.*"):
+        shutil.copy(f, o / f.name)
+    code, out = call("deck", o / "second-agent.md", make_pptx(o / "x.pptx", [["Anything at all"], ["입니다"]], notes={1: "talk"}))
+    c.expect(code == 0 and "nothing is enforced" in out and "slides with speaker notes: 1" in out,
+             f"the deck check of an internal deck did more than report: exit {code} {out.strip()[-300:]}")
 
 
 def old_slides_stamps_still_verify(c: Case) -> None:

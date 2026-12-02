@@ -23,9 +23,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import re
 import sys
 import unicodedata
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 RESPONSES = {"understand", "feedback", "decide", "act"}
@@ -79,6 +82,8 @@ RULES = {
     "D7": ("lint", "No flat list has more than 5 items"),
     "D8": ("lint", "A stated count ('three reasons') matches the table or list that follows it"),
     "W1": ("lint", "A waiver carries a reason"),
+    "E9": ("gate", "The deck file of an external deck shows only its stamped shown layer: the same number of slides, every stamped "
+                   "headline, no other text (page numbers and the declared footer aside), and no speaker notes"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
@@ -716,6 +721,114 @@ def check_shown(sk: dict, limits: dict) -> list[tuple[str, str]]:
         out.append(("E4", f"The footer {clip(footer, 60)!r} ends in a written polite form. End on a noun or a phrase."))
     if footer and gives_away(footer, sentences, literals, names):
         out.append(("E6", f"The footer {clip(footer, 60)!r} shows {gives_away(footer, sentences, literals, names)}."))
+    return out
+
+
+OOXML = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+         "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+         "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+         "rel": "http://schemas.openxmlformats.org/package/2006/relationships"}
+# A notes page holds a picture of the slide, its number and the header, footer and date as placeholders. None of them is a note.
+NOT_NOTES = {"sldImg", "sldNum", "hdr", "ftr", "dt"}
+PAGE = re.compile(r"\d{1,3}(?:\s*(?:/|of|-)\s*\d{1,3})?|-\s*\d{1,3}\s*-", re.I)
+
+
+def _rels(z, part: str) -> dict[str, tuple[str, str]]:
+    """The relationships of a package part: id -> (type, the target's part name)."""
+    where = posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+    if where not in z.namelist():
+        return {}
+    out = {}
+    for r in ET.fromstring(z.read(where)).findall("rel:Relationship", OOXML):
+        target = r.get("Target", "")
+        if r.get("TargetMode") == "External":
+            continue
+        name = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(part), target))
+        out[r.get("Id", "")] = (r.get("Type", ""), name)
+    return out
+
+
+def _paragraph(p, fields: bool = True) -> str:
+    """The text of one paragraph: its runs joined, a line break as a space; a field (a slide number) only when asked."""
+    parts = []
+    for child in p:
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag == "r" or (tag == "fld" and fields):
+            parts.append(child.findtext("a:t", "", OOXML))
+        elif tag == "br":
+            parts.append(" ")
+    return "".join(parts).strip()
+
+
+def read_pptx(path: Path) -> list[dict]:
+    """Each slide of a .pptx in presentation order: {part, texts (one per paragraph), notes (the speaker notes' paragraphs)}.
+    Standard library only. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not
+    in the slide part and is not read."""
+    try:
+        z = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError) as e:
+        raise BadInput(f"{path.as_posix()}: not a .pptx file (a .pptx is a zip package): {e}") from None
+    try:
+        with z:
+            names = set(z.namelist())
+            order = []
+            if "ppt/presentation.xml" in names:
+                rels = _rels(z, "ppt/presentation.xml")
+                for sid in ET.fromstring(z.read("ppt/presentation.xml")).iterfind("p:sldIdLst/p:sldId", OOXML):
+                    rid = sid.get(f"{{{OOXML['r']}}}id")
+                    if rid in rels:
+                        order.append(rels[rid][1])
+            if not order:
+                order = sorted((n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                               key=lambda n: int(re.search(r"(\d+)\.xml$", n).group(1)))
+            slides = []
+            for part in order:
+                if part not in names:
+                    raise BadInput(f"{path.as_posix()}: the presentation lists {part}, which is not in the file.")
+                texts = [t for t in (_paragraph(p) for p in ET.fromstring(z.read(part)).iter(f"{{{OOXML['a']}}}p")) if t]
+                notes = []
+                for kind, target in _rels(z, part).values():
+                    if kind.endswith("/notesSlide") and target in names:
+                        root = ET.fromstring(z.read(target))
+                        for shape in [*root.iter(f"{{{OOXML['p']}}}sp"), *root.iter(f"{{{OOXML['p']}}}graphicFrame")]:
+                            ph = shape.find("p:nvSpPr/p:nvPr/p:ph", OOXML)
+                            if ph is not None and ph.get("type") in NOT_NOTES:
+                                continue
+                            notes += [t for t in (_paragraph(p, fields=False) for p in shape.iter(f"{{{OOXML['a']}}}p")) if t]
+                slides.append({"part": part, "texts": texts, "notes": notes})
+            return slides
+    except (ET.ParseError, KeyError, zipfile.BadZipFile) as e:
+        raise BadInput(f"{path.as_posix()}: a part of the .pptx cannot be read ({e}).") from None
+
+
+def check_deck(slides: list[dict], sk: dict) -> list[tuple[str, str]]:
+    """E9, with E4 and E6 on every text found: the deck file of an external deck shows only its stamped shown layer."""
+    want = [s for s in sk.get("slides") or [] if isinstance(s, dict)]
+    out = []
+    if len(slides) != len(want):
+        out.append(("E9", f"The file has {len(slides)} slides and the stamped deck {len(want)}. Send exactly the stamped slides."))
+    footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
+    sentences, literals = hidden_items(sk)
+    names = sk.get("names") if isinstance(sk.get("names"), list) else []
+    for n, (got, s) in enumerate(zip(slides, want), 1):
+        allowed = [squash(l) for l in shown_lines(s)]
+        head = (s.get("shown") or {}).get("headline", "") if isinstance(s.get("shown"), dict) else ""
+        if squash(head) and squash(head) not in squash(" ".join(got["texts"])):
+            out.append(("E9", f"Slide {n}: the stamped headline {clip(head, 60)!r} is not on the slide."))
+        for t in got["texts"]:
+            q = squash(t)
+            if not (any(q in a for a in allowed) or (footer and q in squash(footer)) or PAGE.fullmatch(t.strip())):
+                out.append(("E9", f"Slide {n} shows {clip(t, 60)!r}, which is not in its stamped shown layer. Take it off the slide, or "
+                                  "change the skeleton and stamp again."))
+        if got["notes"]:
+            out.append(("E9", f"Slide {n} has speaker notes ({clip(' '.join(got['notes']), 50)!r}). The file itself is sent, so its notes "
+                              "are shown: move the talk track to a separate file."))
+        for t in got["texts"] + got["notes"]:
+            if polite_ending(t):
+                out.append(("E4", f"Slide {n} of the file: {clip(t, 60)!r} ends in the written polite form {polite_ending(t)!r}."))
+            leak = gives_away(t, sentences, literals, names)
+            if leak:
+                out.append(("E6", f"Slide {n} of the file: {clip(t, 60)!r} shows {leak}."))
     return out
 
 

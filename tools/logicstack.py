@@ -20,6 +20,7 @@ No engine command confirms a purpose.
   stamp <doc.md>                                 stamp a reviewed document
   verify <doc.md>                                fail unless an engine stamp matches the current text and its job is stamped
   shown <doc.md>                                 print only what the audience of a deck for people outside will see
+  deck <doc.md> <file.pptx>                      check the slide file of a stamped deck against its stamp (enforced for an external deck)
   migrate <doc.md>                               rewrite an old-format engine stamp that still matches into the current format
   drop <doc.md>                                  abandon a job and remove its stamp. The files stay; the hooks stop asking for a stamp
   status [dir]                                   list the jobs under a folder and their stage
@@ -901,7 +902,10 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
             else:
                 lines += [f"No further review round is accepted ({MAX_REVIEWS} in total)."]
         return "\n".join(lines)
-    return "\n".join([head, "Stamped. Report against the purpose above: what this document now makes possible, and what still has to",
+    status = deck_status(doc, job, lt.load_skeleton(sk_path)) if sk_path.is_file() else ""
+    return "\n".join([head, *([status, "This deck is for people outside: the storyline is the presenter's and is never sent. The job is",
+                               "not finished until the deck file that will be sent passes the deck check.", ""] if status else []),
+                      "Stamped. Report against the purpose above: what this document now makes possible, and what still has to",
                       "happen for the end state to be reached. Then report which gates ran, the stamp's reviewed value, and the assumed inputs.",
                       f"Any edit voids the stamp. After an edit run: {ME} check {d}",
                       f"If the purpose turns out to be wrong, register a new one ({ME} purpose {d} ...): it clears the confirmation",
@@ -1241,6 +1245,62 @@ def cmd_migrate(a) -> int:
     return 0
 
 
+def deck_status(doc: Path, job: dict, sk: dict) -> str:
+    """For a stamped deck for people outside: whether the deck file was checked against this stamp, and how it went."""
+    stamp = sk.get("stamp") or {}
+    if stamp.get("exposure") != "external":
+        return ""
+    rec = job.get("deck") if isinstance(job.get("deck"), dict) else None
+    if not rec or rec.get("stamp") != stamp.get("sha256"):
+        return (f"Deck file: not checked against this stamp. The job is not finished until the file that will be sent passes: "
+                f"{ME} deck {sh(doc)} <file.pptx>")
+    if not rec.get("ok"):
+        return f"Deck file: {rec.get('file')} (sha256 {str(rec.get('sha256'))[:16]}) failed the check. Fix the file and run: {ME} deck {sh(doc)} <file.pptx>"
+    return (f"Deck file: {rec.get('file')} (sha256 {str(rec.get('sha256'))[:16]}) passed the check. Send exactly that file: a file "
+            f"changed after the check is not covered.")
+
+
+def cmd_deck(a) -> int:
+    """Check the slide file of a stamped deck. For a deck for people outside it fails unless the file shows only the stamped
+    shown layer and has no speaker notes (E9, with E4 and E6 on every text found); for an internal deck it only reports.
+    The result and the file's hash go into the job and the log."""
+    doc, deck = Path(a.doc), Path(a.file)
+    job = load_job(doc)
+    if spec_of(job).get("output") != "deck":
+        raise Refused(f"deck checks the slide file of a slides job, and {doc.name} is a {job['task']} job.")
+    why = unverified(doc)
+    if why:
+        raise Refused(f"deck checks a file against a valid stamp, and {doc.name} has none: {why}")
+    if not deck.is_file():
+        raise Refused(f"No file: {deck.as_posix()}")
+    sk = lt.load_skeleton(paths(doc)[1])
+    stamp = sk["stamp"]
+    external = stamp.get("exposure") == "external"
+    slides = lt.read_pptx(deck)
+    digest = hashlib.sha256(deck.read_bytes()).hexdigest()
+    fails = lt.check_deck(slides, sk) if external else []
+    job["deck"] = {"file": deck.name, "sha256": digest, "stamp": stamp.get("sha256"), "ok": not fails, "slides": len(slides),
+                   "exposure": "external" if external else "internal", "at": now()}
+    save_job(doc, job)
+    record(doc, "deck", ok=not fails, file=digest[:16], slides=len(slides), exposure=job["deck"]["exposure"])
+    if fails:
+        lt.report(fails)
+        print(f"The deck file is not ready to send. Fix it and run again: {ME} deck {sh(doc)} {sh(deck)}", file=sys.stderr)
+        return 1
+    if external:
+        print(f"PASS (deck file checked) {deck.name} sha256={digest[:16]}: {len(slides)} slides, only the stamped shown layer, no "
+              "speaker notes. Send exactly this file.")
+        return 0
+    titles = [str(s.get("title") or s.get("point") or "") for s in sk.get("slides") or [] if isinstance(s, dict)]
+    text = lt.squash(" ".join(t for s in slides for t in s["texts"]))
+    absent = [t for t in titles if lt.squash(t) and lt.squash(t) not in text]
+    print(NL.join([f"REPORT (internal deck: nothing is enforced) {deck.name} sha256={digest[:16]}",
+                   f"  slides in the file: {len(slides)}, in the stamped storyline: {len(titles)}",
+                   f"  stamped titles not found as written: {len(absent)}", *[f"    - {t[:90]}" for t in absent],
+                   f"  slides with speaker notes: {sum(1 for s in slides if s['notes'])}"]))
+    return 0
+
+
 def cmd_shown(a) -> int:
     """Print the shown layer of a deck for people outside, and nothing else: every word the audience will see, slide by
     slide. The reviewer reads this before the skeleton and the storyline, which hold the hidden logic."""
@@ -1315,10 +1375,16 @@ def unverified(doc: Path) -> str:
 
 
 def cmd_verify(a) -> int:
-    why = unverified(Path(a.doc))
+    doc = Path(a.doc)
+    why = unverified(doc)
     if why:
         return lt.report([("G1", why)])
     print("PASS (stamped)")
+    job_path, sk_path, _ = paths(doc)
+    if job_path.is_file():
+        status = deck_status(doc, read_job(job_path), lt.load_skeleton(sk_path))
+        if status:
+            print(status)
     return 0
 
 
@@ -1411,6 +1477,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("answer"); p.add_argument("doc"); p.add_argument("id")
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)
     p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")
+    p = sub.add_parser("deck"); p.add_argument("doc"); p.add_argument("file")
     for name in ("status", "log"):
         sub.add_parser(name).add_argument("dir", nargs="?", default=".")
     a = ap.parse_args(argv)

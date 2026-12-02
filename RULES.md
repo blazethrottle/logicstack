@@ -36,6 +36,7 @@
 | D7 | lint | No flat list has more than 5 items |
 | D8 | lint | A stated count ('three reasons') matches the table or list that follows it |
 | W1 | lint | A waiver carries a reason |
+| E9 | gate | The deck file of an external deck shows only its stamped shown layer: the same number of slides, every stamped headline, no other text (page numbers and the declared footer aside), and no speaker notes |
 | F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
 | F3 | gate | A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
