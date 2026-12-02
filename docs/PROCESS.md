@@ -61,11 +61,33 @@ The stamp is stored in the skeleton file and says what it can prove:
 - `skeleton_first: true` or `false`: true only when the skeleton passed before the document had text. It is false for an adopted document, when text appeared before the skeleton passed, and when an earlier job for the same document had text.
 - `assumed_inputs`: the inputs the agent guessed. Treat them as unverified.
 - `purpose: "card"` and `purpose_confirmed`: the person confirmed the purpose on a card, and when. The skeleton the hash covers carries that purpose.
+- `spec_version`: the version of the task spec the job was judged by. A stamp without it was written before the spec had versions and is judged by version 1: `verify` does not ask it for an input added later (a deck's `exposure` and `hidden`). Every job that is not stamped is judged by the current spec, so an old stamped job meets the new inputs as soon as it is edited (`check` reopens it) or its purpose is reset.
+- `exposure: external` or `internal`, for a deck: the person's answer. `verify` refuses a stamp whose `exposure` differs from the answer the job holds.
 - `format: 2` and `engine: true`. The hash covers the document, the skeleton and every field of the stamp, so editing a claim voids it.
 
 The job file and the event log are checked against each other. Each `ENGINE review` logs how many findings it kept and a short hash of them. `ENGINE stamp` (F1) and `ENGINE verify` (G1) refuse when the job's review records do not match the reviews logged for the document since its last `start`, in number, kept count or hash. `verify` also refuses a stamped job with no review record, or none recorded since the person confirmed its current purpose, with inputs that fail intake, or without the purpose the person confirmed (a confirmed purpose in the job, the stamp's `purpose: "card"` and its time, the same purpose in the skeleton, and a matching `purpose-confirmed` event), unless the stamp says `migrated: true`. `check` reopens such a job, and the Stop hook reports it. When the log holds no `start` for the document (a fresh clone, a deleted log), there is nothing to compare, and the job file is checked alone.
 
 A document stamped by the previous engine version needs `ENGINE migrate <doc>` once: its stamp has no `format` field, and `verify` refuses it. `migrate` rewrites the stamp, marks it `migrated: true` and `purpose: "none (migrated)"` (no person confirmed a purpose for it) and logs the change. `ENGINE next` on such a job says it is stamped and that a purpose must be confirmed only before the next edit, because registering one removes the stamp. It does so only when the old stamp still matches the files, its claims match the job file, the job is stamped with a review record and inputs that pass intake, and the event log holds an ok `stamp` event for the document after its last `start`. Otherwise it refuses and says to start again with `ENGINE start <task> <doc> --adopt`.
+
+### A deck for people outside
+
+Takeaway: when the person answers that people outside will see a deck, its hidden logic and the words the audience sees are kept apart, checked, and checked again in the slide file before it is sent.
+
+A slides job asks two more inputs, and only the person answers them, on a card: `exposure` (will people outside your own organisation see this deck?) and, for an external deck, `hidden` (what must the audience not learn: your real aim, your ask, your plan, your strategy?). The card-answer hook records them in process; `ENGINE answer` refuses them, an assumed or document answer fails intake (E1), and an answer written into the job file by hand does not match the log. The engine reads exposure from the first word of the answer: `external`, `internal`, `외부` or `내부`, followed by a space, punctuation or the end. Any other answer fails intake. No flag, skeleton field or command turns the external rules on or off.
+
+| layer | what it holds | what checks it |
+|---|---|---|
+| hidden | each slide's `point` (its claim as a sentence), `hidden` (the person's hidden answer and the goal, word for word, plus other sentences and `{"literal": ...}` phrases), the storyline document | L1, L2 on `point`; E2; the reviewer |
+| shown | each slide's `shown`: `headline` and `body`, every word the audience will see; an optional `footer` | E3 headline short, E4 no Korean written polite ending, E5 little text per slide, E6 no two words in a row of a hidden sentence and no hidden literal |
+| scope | `source_slides` (the source deck's slide count, or null) and `added` (`{slide, approved_by: "user", why}` per slide beyond it) | E7 |
+| storyline | the presenter's document: says so in its first three lines, lists every hidden item before slide 1, numbers the shown headlines, keeps each slide's body lines and its point (on a line marked hidden) under it | L3, E8 |
+| slide file | the .pptx that will be sent | `ENGINE deck <doc> <file.pptx>`: E9, with E4 and E6 on every text found |
+
+The limits of E3 and E5 are provisional and kept in `specs/slides/spec.json` (`shown_limits`): a headline of at most 30 characters without spaces when it holds Hangul, otherwise 12 words; a slide of at most 120 characters without spaces or 40 words, and at most 4 body lines. E6 compares content words (function words dropped, a Korean word without one verb ending and one particle) and is a cheap net. `names` lists the proper names the audience may see; a pair of words taken only from them does not count, and the reviewer treats any other entry as a finding.
+
+The review of an external deck starts with `ENGINE shown <doc>`, which prints only the shown copy. The reviewer writes down what it believes the presenter wants and plans before it reads anything else; `ENGINE review` refuses an array without that `inferred` object (F5) and keeps it in the job, and `next` shows it to the writer. Its findings add `exposed` (a hidden item can be inferred from the shown copy), `wordy` and `off-stage`. On every job with a confirmed purpose, a `missing` finding that does not name the part of the purpose it serves (`purpose_part`) is dropped (F4).
+
+After the stamp, `ENGINE deck <doc> <file.pptx>` reads each slide's text and speaker notes (standard library, slide order from `presentation.xml`). It needs a valid stamp. For an external deck it fails when the file has another number of slides, misses a stamped headline, shows text that is not in that slide's stamped shown layer (page numbers and the declared footer aside) or carries speaker notes: the file itself is sent, so its notes are seen. It records the result and the file's hash in the job and the log. `verify` and `next` say whether the file was checked against the current stamp; the job is not finished until it passes. For an internal deck, `deck` only reports.
 
 ### What the stamp does not prove
 
@@ -78,6 +100,9 @@ A document stamped by the previous engine version needs `ENGINE migrate <doc>` o
 - That the review count is complete. Renaming the document or deleting the event log (it is not committed) starts a new history: the two-round limit and the cross-checks start again.
 - That a copy sent elsewhere is the stamped text. A write through a connector or an artifact leaves no local file, and no hook sees it.
 - That a change claim carries an amount. D4 accepts any number, so a date or a year ("in 2024", "by 6 May") passes it.
+- That the person approved a slide added beyond the source deck, or that `source_slides` is the source deck's real count. Both are the writer's declaration in the skeleton (E7).
+- That the file sent is the file `deck` checked. The job records its hash; the engine cannot see what is sent. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not read.
+- That nothing shown gives a hidden item away. E6 catches two words in a row of a hidden sentence and listed literals, not a paraphrase; the reviewer's `exposed` check is the real one, and it is probabilistic. The limits of E3 and E5 are provisional.
 
 `python tools/lt_check.py stamp <doc>` writes a standalone stamp (`engine: false`) for a harness that cannot run the engine. It records only that the S and D rules passed. `lt_check.py verify` accepts it and says it is not an engine stamp; `logicstack.py verify`, the `Stop` hook and the CI recipe below refuse it. To bring such a document under the engine: `ENGINE start <task> <doc> --adopt`.
 
@@ -88,7 +113,7 @@ Takeaway: the further down the table, the harder to skip.
 | point | what enforces it | can it be skipped |
 |---|---|---|
 | deciding to open a job | the session-start note and the skill descriptions | yes, both are text |
-| the purpose | only the Claude Code card-answer hook records the person's confirmation; the engine refuses intake without it (O2) and a skeleton whose purpose differs (S15) | not through the engine; in a harness without the hook no job passes intake |
+| the purpose | only the Claude Code card-answer hook records the person's confirmation, and a deck's exposure and hidden answers; the engine refuses intake without them (O2, E1) and a skeleton whose purpose differs (S15) | not through the engine; in a harness without the hook no job passes intake |
 | the order of the steps | the engine refuses a command the current stage does not accept | not through the engine; an agent that never opens a job is not in it |
 | before a write | Claude Code `PreToolUse` hook refuses a `Write`, `Edit` or `MultiEdit` of a markdown file in a deliverables folder that has no job, whose job was dropped, or whose skeleton has not passed | yes: outside the folders named in `.logicstack.json`, and by any other tool (a shell command, a connector, an artifact), which the hook never sees |
 | right after a write | Claude Code `PostToolUse` hook runs the document rules after a `Write`, `Edit` or `MultiEdit` of a document that has a skeleton | yes: by having no skeleton, or by writing with another tool |
@@ -126,7 +151,8 @@ A task is `specs/<task>/spec.json` (the inputs, the question types, the form) an
 ## 7. What a report says about the gates
 
 - Against the confirmed purpose: what the document now makes possible, and what still has to happen for the end state to be reached.
-- The stamp line as the engine printed it: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs, `purpose=card`.
+- The stamp line as the engine printed it: the task, `reviewed`, the review rounds, `skeleton_first`, the assumed inputs, `purpose=card`, and for a deck `exposure`.
+- For a deck for people outside: whether the slide file that will be sent passed `deck`, with its hash.
 - How many waivers the document carries, and their reasons.
 - Which findings were marked resolved without a change, and why.
 - What is unverified.

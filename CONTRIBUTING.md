@@ -41,7 +41,7 @@ A task is a folder under `specs/`: `spec.json` holds the inputs the work needs f
 
 ## Add a language
 
-Extend the word lists in `tools/lt_check.py`: `VAGUE`, `CHANGE`, `SEQ`, `TAKEAWAY`, `NUM` (number words with their value) and `COUNT_NOUNS` (what a count counts), and for slide titles `TOPIC` and `VERB`. `CHANGE`, `SEQ` and `VERB` are regular expressions. The D8 count pattern is built from `NUM` and `COUNT_NOUNS`, so a number word needs no other entry.
+Extend the word lists in `tools/lt_check.py`: `VAGUE`, `CHANGE`, `SEQ`, `TAKEAWAY`, `NUM` (number words with their value) and `COUNT_NOUNS` (what a count counts), and for slide titles `TOPIC` and `VERB`. For a deck for people outside: `POLITE` (the Korean written polite endings of E4), and for E6 `STOP_EN`, `STOP_KO`, `KO_ENDINGS` and `KO_PARTICLES`, which decide what counts as a content word. `CHANGE`, `SEQ` and `VERB` are regular expressions. The D8 count pattern is built from `NUM` and `COUNT_NOUNS`, so a number word needs no other entry.
 
 Add one mutation per list in that language to `DOC_MUTATIONS` in `tests/test_rules.py`. Match whole words, not parts of words: for every word that a longer correct word contains (in Korean, 개선 inside 개선안), add the correct sentence to `MUST_PASS`.
 

@@ -12,6 +12,7 @@ Agents write fluent documents that bury the answer, recommend without criteria, 
 - The engine then lists what the work needs from the person. The agent fills what it can from the conversation and asks only for the rest.
 - The agent writes a **skeleton** before any prose: the question, the conclusion, the groups of grounds, and for a choice the full option x criterion grid. A script rejects a skeleton with holes in it.
 - The document is checked against the skeleton: conclusion first, one heading per group, numbers on every claimed change, no vague conditions, no work log.
+- A **deck that people outside will see** keeps two layers: the hidden logic, and the few words each slide shows. Nothing shown may state your aim, ask, plan or strategy, no Korean written polite ending reaches a slide, and the slide file is checked against the stamp before it is sent.
 - An **independent agent** that did not write the document tries to break its reasoning. A finding survives only if it quotes the document exactly.
 - A **stamp** records that all of this passed for exactly this document and skeleton, and whether the review read the final text. Its hash covers the text and every claim the stamp makes. Edit the document, the skeleton or the stamp and the stamp is void.
 - In Claude Code, **hooks** tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job, or a file in a deliverables folder, has no stamp.
@@ -90,6 +91,7 @@ Takeaway: the higher the row, the harder it is to skip.
 | inputs | the task spec, rule S13 | starting without knowing who decides, by when, or what is fixed |
 | type | the skeleton rules | a conclusion that does not answer the question, one-option "choices", judgments without criteria, a plan with no owner or date, no stated risk |
 | lint | the document rules | buried conclusion, vague conditions, changes without numbers, work logs, long flat lists |
+| exposure | the person's exposure answer, rules E1 to E9 | a deck for people outside that shows your aim, ask, plan or strategy, explains at length, uses written polite endings, adds slides to the source deck without the person's say, or whose slide file differs from the stamp |
 | review | `logic-adversary`, quote check | overlap, gaps, leaps, claims beyond the data |
 | gate | stamp, hooks, CI | reporting a draft as done, calling an edited text "reviewed" |
 
@@ -106,7 +108,11 @@ Known limits:
 - The job file, the findings file and the event log are plain files that an agent with file access can edit, and the stamp's hash has no secret key. `stamp` and `verify` check the job's reviews against the log, so a false stamp takes two forged files instead of one edit; that makes it harder, not impossible. In a folder without job files (for example a repository that does not commit them), a stamp computed by hand passes `verify`.
 - A document stamped by the previous engine version needs `logicstack.py migrate` once before `verify` accepts it. The migrated stamp says `purpose: "none (migrated)"`: no person confirmed a purpose for it. A stamp from before the purpose step that was not migrated does not count; open the job again.
 - The `Stop` hook looks at the whole project, so it also reports another session's unstamped job in the same repository.
-- The deck task stamps the storyline document. It does not check a slide file: many decks keep titles in plain text boxes, where a script cannot tell which text is the title.
+- A deck's exposure (external or internal) and what must stay hidden are the person's answers on a card, recorded only by the card-answer hook; like the purpose, a made-up card answer piped into the hook cannot be told apart.
+- For a deck for people outside, the limits on headline length and text per slide (E3, E5) are provisional, kept in `specs/slides/spec.json` to be tuned. E6 is a cheap net: it catches two words in a row of a hidden sentence or a listed literal, not a paraphrase; the reviewer does the real check.
+- The person's approval of a slide added beyond the source deck is the writer's declaration in the skeleton (E7): the engine cannot see the card. The source deck's slide count is declared too.
+- `logicstack.py deck` checks the .pptx it is given and records its hash; it cannot see that the file sent is that file. It reads the text in the slide parts: text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not read. For an internal deck it only reports.
+- A slides job stamped before the exposure inputs existed keeps verifying: its stamp records no `spec_version`. Once it is edited or its purpose changes, the current rules apply and the person answers the exposure card.
 - The word lists cover English and Korean, and they lean towards missing a case rather than blocking correct prose. D4 accepts any number as the amount of a change, so a date or a year satisfies it.
 - Tested so far on a small number of real documents. Expect false positives; waive them on the line with a reason and open an issue.
 
