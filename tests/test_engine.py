@@ -1774,8 +1774,14 @@ def examples_carry_engine_stamps(c: Case) -> None:
         waits = (code == 1 and "no review read" in out and any(doc.name in l and "waits for a review of its final shown copy" in l
                                                                 for l in readme.splitlines()))
         c.expect(code == 0 or waits, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
-        # The deck file of an external example is not shipped: its builder must make the very file the deck check recorded.
+        # The deck file of an external example is not shipped: its builder must make the very file the deck check recorded
+        # against the current stamp. A record from an earlier stamp stays in the job, but that text is gone, so it cannot
+        # be rebuilt; verify ignores it too.
+        sk = doc.with_suffix(".logic.json")
+        stamp = (json.loads(sk.read_text(encoding="utf-8")).get("stamp") or {}).get("sha256") if sk.is_file() else None
         for rec in (ls.deck_records(job_of(doc)).values() if doc.with_suffix(".job.json").is_file() else []):
+            if rec.get("stamp") != stamp:
+                continue
             built = c.new() / rec["file"]
             run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(doc), str(built)],
                                  capture_output=True, text=True)
