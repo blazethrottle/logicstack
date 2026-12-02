@@ -1207,6 +1207,11 @@ def external_deck_has_two_layers(c: Case, proven: set) -> None:
     write_skeleton(d, internal)
     code, out = call("check", d)
     c.expect(code == 1 and "E2" in out and "E7" in out, f"an external deck passed with an internal deck's skeleton: {out.strip()[-300:]}")
+    # the same task run again with the five faults: the skeleton stage refuses it, one rule per fault
+    write_skeleton(d, json.loads((FIXTURES / "proposal-faults.logic.json").read_text(encoding="utf-8")))
+    code, out = call("check", d)
+    c.expect(code == 1 and all(f"FAIL {r} " in out for r in ("E3", "E4", "E5", "E6", "E7")) and job_of(d)["stage"] == "skeleton",
+             f"the first proposal with the five faults passed the skeleton stage: {out.strip()[-400:]}")
     write_skeleton(d, PROPOSAL_SK)
     code, out = call("check", d)
     c.expect(code == 0 and job_of(d)["stage"] == "draft", f"the corrected first proposal did not pass the skeleton stage: {out.strip()[-300:]}")
