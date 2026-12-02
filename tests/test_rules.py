@@ -332,6 +332,15 @@ def main():
         {"rule": "gap", "quote": "One person writes every issue", "why": ""}], DOC)
     if len(kept) != 1 or len(dropped) != 2:
         bad.append("F1: a finding without proof survived")
+    # F4: on a job with a confirmed purpose, a finding that asks to add content names the part of the purpose it serves
+    gap = {"rule": "missing", "quote": "There are 800 subscribers", "why": "a complete plan would list the cost of each option"}
+    f4 = {"no purpose part": ([gap], True, 0), "a part that is not one of the four": ([{**gap, "purpose_part": "completeness"}], True, 0),
+          "the end state named": ([{**gap, "purpose_part": "state"}], True, 1), "MISSING in capitals": ([{**gap, "rule": "MISSING"}], True, 0),
+          "no confirmed purpose (lt_check alone)": ([gap], False, 1),
+          "another rule": ([{"rule": "gap", "quote": "There are 800 subscribers", "why": "the count has no date"}], True, 1)}
+    wrong_f4 = [k for k, (fs, purpose, want) in f4.items() if len(lt.check_findings(fs, DOC, purpose=purpose)[0]) != want]
+    bad += [f"F4: a finding with {k} was {'dropped' if f4[k][2] else 'kept'}" for k in wrong_f4]
+    f4_proven = {"F4"} if not wrong_f4 else set()
     # a zero-width character inside the quoted sentence does not hide it from the quote check
     ko = "2월 15일까지 가입이 80건 미만이면 200건에 못 미칠 수 있습니다."
     hidden = ko[:12] + chr(0x200B) + ko[12:]
@@ -465,7 +474,7 @@ def main():
     bad += external_bad
     engine_proven, engine_bad = test_engine.run()   # S13, S15, T1, O1, O2, F2 fire only through the engine's stages
     bad += engine_bad
-    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | extra | engine_proven
+    proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | extra | engine_proven | f4_proven
     # L1 and L2 are already proven on internal decks; the external cases above must pass too, but prove nothing new.
     proven |= external_proven - {"L1", "L2"}
     for rule in lt.RULES:

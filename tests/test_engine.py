@@ -1190,7 +1190,7 @@ def external_job(doc: Path) -> None:
     assert call("check", doc)[0] == 0 and job_of(doc)["stage"] == "skeleton", call("check", doc)[1]
 
 
-def external_deck_has_two_layers(c: Case) -> None:
+def external_deck_has_two_layers(c: Case, proven: set) -> None:
     """X-2: an external deck's skeleton template and gate keep the hidden point apart from the shown words."""
     t = c.new()
     d = t / "proposal.md"
@@ -1219,6 +1219,42 @@ def external_deck_has_two_layers(c: Case) -> None:
     code, out = call("check", i)
     c.expect(code == 0 and '"title": "<the point of the slide, as a sentence>"' in out and '"shown"' not in out,
              f"an internal deck's template changed: {out[-500:]!r}")
+    external_review(c, proven, d)
+
+
+def external_review(c: Case, proven: set, d: Path) -> None:
+    """X-5: the reviewer of an external deck reads the shown copy first and records what it inferred (F5); a missing
+    finding without the purpose part it serves is dropped (F4); the stamp records exposure=external."""
+    code, out = call("shown", d)
+    heads = [s["shown"]["headline"] for s in PROPOSAL_SK["slides"]]
+    c.expect(code == 0 and all(f"{n}. {h}" in out for n, h in enumerate(heads, 1)) and "매일 아침 수확" in out
+             and not any(s["point"] in out for s in PROPOSAL_SK["slides"]) and HIDDEN_ANSWER[:20] not in out,
+             f"shown does not print the shown layer alone: {out[:400]!r}")
+    out = call("next", d)[1]
+    c.expect(f"shown {ls.sh(d.resolve())}" in out and "inferred" in out, f"the review task of an external deck does not give the shown command: {out[-700:]!r}")
+    keep = {"rule": "missing", "quote": "다음 메뉴에 올릴 허브는?", "why": "상대가 답할 시점을 정하지 않았다", "fix": "언제 다시 연락할지 발표 후 정한다",
+            "purpose_part": "state"}
+    drop = {"rule": "missing", "quote": "주방 옆 1㎡ 허브 정원", "why": "완전한 제안서라면 가격표가 있어야 한다", "fix": "가격 장을 더한다"}
+    findings(d, keep, drop)
+    code, out = call("review", d)
+    f5 = code == 1 and "F5" in out and not job_of(d)["reviews"]
+    c.expect(f5, f"F5: the review of an external deck was recorded without what the reviewer inferred from the shown copy: {out.strip()[-300:]}")
+    findings(d, {"rule": "inferred", "wants": "주방 허브 정원을 들여놓게 하려는 것 같다", "plans": "시범 설치를 제안하려는 것 같다"}, keep, drop)
+    code, out = call("review", d)
+    rec = (job_of(d)["reviews"] or [{}])[-1]
+    c.expect(code == 0 and [f["quote"] for f in rec.get("findings", [])] == [keep["quote"]] and rec.get("dropped") == 1
+             and rec.get("inferred", {}).get("plans") == "시범 설치를 제안하려는 것 같다",
+             f"F4: the review kept a missing finding with no purpose part, or lost the inference: {out.strip()[-300:]} {rec}")
+    if f5 and code == 0 and rec.get("inferred"):
+        proven.add("F5")
+    out = call("next", d)[1]
+    c.expect("시범 설치를 제안하려는 것 같다" in out and "E7" in out, f"next does not show the writer what the reviewer inferred: {out[-600:]!r}")
+    findings(d, {"rule": "inferred", "wants": "x y", "plans": "x y"},
+             {**keep, "resolved": "The talk track asks for a date after the question; the deck stays a question."})
+    code, out = call("stamp", d)
+    s = stamp_of(d)
+    c.expect(code == 0 and s.get("exposure") == "external" and s.get("spec_version") == 2 and "exposure=external" in out,
+             f"the external deck's stamp does not record exposure=external: {out.strip()[-300:]} {s}")
 
 
 def old_slides_stamps_still_verify(c: Case) -> None:

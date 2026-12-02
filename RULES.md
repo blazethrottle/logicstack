@@ -39,6 +39,8 @@
 | F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
 | F3 | gate | A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
+| F4 | review | On a job with a confirmed purpose, a missing finding survives only when it names the part of the purpose (why, for, achieve or state) that cannot be reached without what it asks to add |
+| F5 | gate | The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: what the presenter wants and plans |
 | O1 | gate | The skeleton passes before the document has text, unless the job records that it adopted an existing one |
 | O2 | gate | The person confirmed the purpose on a card before the skeleton: no job passes intake without it |
 | G1 | gate | Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped |

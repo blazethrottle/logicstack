@@ -19,6 +19,7 @@ No engine command confirms a purpose.
   review <doc.md> [findings.json]                record an independent review of the text the review task was handed out for
   stamp <doc.md>                                 stamp a reviewed document
   verify <doc.md>                                fail unless an engine stamp matches the current text and its job is stamped
+  shown <doc.md>                                 print only what the audience of a deck for people outside will see
   migrate <doc.md>                               rewrite an old-format engine stamp that still matches into the current format
   drop <doc.md>                                  abandon a job and remove its stamp. The files stay; the hooks stop asking for a stamp
   status [dir]                                   list the jobs under a folder and their stage
@@ -864,6 +865,11 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
         lines = [head]
         task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
+                *(["This deck is for people outside. Also give the reviewer this command, which prints only what the audience sees:",
+                   f"  {ME} shown {sh(doc.resolve())}",
+                   "It runs it first and, before it opens either path, writes down what it believes the presenter wants and plans",
+                   "({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...} in its array; review refuses an array without it, F5)."]
+                  if is_external(job) else []),
                 "The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
                 "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
         if not reviews and rounds >= MAX_REVIEWS:
@@ -882,6 +888,10 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                       + f". Open findings: {len(found)}. The last review read "
                       + ("this text." if current else "an earlier text (the document or the skeleton changed since)."),
                       *list_open(found), "Deal with each finding in the document. " + CLOSE,
+                      *([f"From the shown copy alone the reviewer inferred that you want: {reviews[-1]['inferred']['wants']!r}",
+                         f"and plan: {reviews[-1]['inferred']['plans']!r}. Compare it with hidden: what it got right, the slides give away.",
+                         "Do not add a slide beyond the source deck to answer a finding unless the person approves it (E7)."]
+                        if is_external(job) and isinstance(reviews[-1].get("inferred"), dict) else []),
                       f"Then stamp: {ME} stamp {d}",
                       "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is."]
             if rounds < MAX_REVIEWS:
@@ -1102,11 +1112,24 @@ def cmd_review(a) -> int:
     if not findings_path.is_file():
         raise Refused(f"No findings file: {findings_path.as_posix()}. Save the reviewer's JSON array there (an empty array is a valid review).")
     findings = lt.load_findings(findings_path)
+    # An external deck's review opens with what the reviewer inferred from the shown copy alone (F5). It is not a finding.
+    inferred = [f for f in findings if f.get("rule") == "inferred"]
+    findings = [f for f in findings if f.get("rule") != "inferred"]
+    external = is_external(job)
+    if external and not (len(inferred) == 1 and lt.real_text(inferred[0].get("wants")) and lt.real_text(inferred[0].get("plans"))):
+        lt.report([("F5", "This deck is for people outside, so its review opens with what the reviewer inferred from the shown copy "
+                          f"alone ({ME} shown {sh(doc)}), before reading anything else: one object "
+                          '{"rule": "inferred", "wants": "<what the presenter wants from the audience>", "plans": "<what the presenter '
+                          'plans to do next>"} in the array. Ask the reviewer again with its brief; this review was not recorded.')])
+        return 1
     take_reasons(doc, job)
     if findings_path.resolve() != own_findings.resolve():
-        write_json(own_findings, findings, indent=1)
-    kept, dropped = lt.check_findings(findings, lt.read_doc(doc))
-    job["reviews"].append({"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)})
+        write_json(own_findings, inferred + findings, indent=1)
+    kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=bool(confirmed(job)))
+    review = {"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)}
+    if external:
+        review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}
+    job["reviews"].append(review)
     save_job(doc, job)
     record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept))
     print(json.dumps({"round": rounds + 1, "kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
@@ -1215,6 +1238,29 @@ def cmd_migrate(a) -> int:
     print(f"PASS (stamp migrated) task={job['task']} reviewed={expect['reviewed']} review_rounds={len(reviews)} "
           f"skeleton_first={expect['skeleton_first']} assumed_inputs={expect['assumed_inputs'] or 'none'} migrated=true "
           f"purpose=none (migrated)")
+    return 0
+
+
+def cmd_shown(a) -> int:
+    """Print the shown layer of a deck for people outside, and nothing else: every word the audience will see, slide by
+    slide. The reviewer reads this before the skeleton and the storyline, which hold the hidden logic."""
+    doc = Path(a.doc)
+    sk_path = paths(doc)[1]
+    if not sk_path.is_file():
+        raise Refused(f"No skeleton file: {sk_path.name}, so there is no shown layer to print.")
+    sk = lt.load_skeleton(sk_path)
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    if not any(lt.shown_lines(s) for s in slides):
+        raise Refused(f"The skeleton of {doc.name} has no shown layer: only a deck for people outside keeps one.")
+    lines = []
+    for n, s in enumerate(slides, 1):
+        shown = s.get("shown") if isinstance(s.get("shown"), dict) else {}
+        head = shown.get("headline") if isinstance(shown.get("headline"), str) else ""
+        lines.append(f"{n}. {head}")
+        lines += [f"   {b}" for b in (shown.get("body") if isinstance(shown.get("body"), list) else []) if isinstance(b, str)]
+    if isinstance(sk.get("footer"), str) and sk["footer"].strip():
+        lines.append(f"On every slide: {sk['footer']}")
+    print(NL.join(lines))
     return 0
 
 
@@ -1356,7 +1402,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tasks")
     p = sub.add_parser("start"); p.add_argument("task"); p.add_argument("doc"); p.add_argument("--adopt", action="store_true")
-    for name in ("next", "check", "stamp", "verify", "drop", "migrate"):
+    for name in ("next", "check", "stamp", "verify", "drop", "migrate", "shown"):
         sub.add_parser(name).add_argument("doc")
     p = sub.add_parser("purpose", help="register the purpose as a proposal; only the person's card answer makes it the purpose")
     p.add_argument("doc")

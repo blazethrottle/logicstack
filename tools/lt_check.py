@@ -82,6 +82,10 @@ RULES = {
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
+    "F4": ("review", "On a job with a confirmed purpose, a missing finding survives only when it names the part of the purpose (why, for, "
+                     "achieve or state) that cannot be reached without what it asks to add"),
+    "F5": ("gate", "The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: "
+                   "what the presenter wants and plans"),
     "O1": ("gate", "The skeleton passes before the document has text, unless the job records that it adopted an existing one"),
     "O2": ("gate", "The person confirmed the purpose on a card before the skeleton: no job passes intake without it"),
     "G1": ("gate", "Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped"),
@@ -342,7 +346,7 @@ def load_findings(path: Path) -> list:
     for i, f in enumerate(findings):
         if not isinstance(f, dict):
             raise BadInput(f"{path.as_posix()}: finding {i} must be an object {{rule, quote, why}}, not {_kind(f)}.")
-        for k in ("rule", "quote", "why"):
+        for k in ("rule", "quote", "why", "purpose_part", "wants", "plans"):
             if f.get(k) is not None and not isinstance(f[k], str):
                 raise BadInput(f"{path.as_posix()}: finding {i}: {k} must be text, not {_kind(f[k])}.")
     return findings
@@ -1004,11 +1008,19 @@ def well_formed(f: dict) -> bool:
     return bool(f.get("rule")) and len(norm(str(f.get("quote") or ""))) >= 8 and bool((f.get("why") or "").strip())
 
 
-def check_findings(findings: list, text: str) -> tuple[list, list]:
+def grounded(f: dict) -> bool:
+    """F4: a missing finding asks to add content, so it names the part of the confirmed purpose that cannot be reached
+    without it. Any other finding is grounded as it is."""
+    return str(f.get("rule") or "").strip().lower() != "missing" or f.get("purpose_part") in PURPOSE_PARTS
+
+
+def check_findings(findings: list, text: str, purpose: bool = False) -> tuple[list, list]:
+    """The findings that survive: a rule, a reason and an exact quote (F1), and on a job with a confirmed purpose (purpose
+    true) a purpose part for a missing finding (F4). The rest are dropped."""
     body = norm(text)
     kept, dropped = [], []
     for f in findings:
-        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body
+        ok = well_formed(f) and norm(str(f.get("quote") or "")) in body and (not purpose or grounded(f))
         (kept if ok else dropped).append(f)
     return kept, dropped
 
