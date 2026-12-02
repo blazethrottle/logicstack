@@ -1,6 +1,6 @@
 {
   "task": "slides",
-  "stage": "stamped",
+  "stage": "review",
   "adopted": false,
   "inputs": {
     "audience": {
@@ -88,7 +88,7 @@
     },
     "corrections": []
   },
-  "review_target": "c521a058ef9485aa005f7089004607618905592f35cab7d3d970e9f37454e62f",
+  "review_target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
   "deck": {
     "file": "grocer-proposal.pptx",
     "sha256": "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f",

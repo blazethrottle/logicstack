@@ -108,6 +108,9 @@
       "point": "Marrow Lane's chilled orders can reach the door cold with no single-use box left to throw away",
       "proves": "conclusion",
       "evidence": "one photo: a tote handed over at a front door",
+      "from": [
+        1
+      ],
       "shown": {
         "headline": "Cold to the door. No box to bin.",
         "body": [
@@ -120,6 +123,9 @@
       "proves": "Their cost today",
       "evidence": "one large number with a small box icon",
       "source": "Marrow Lane 2025 sustainability report",
+      "from": [
+        2
+      ],
       "shown": {
         "headline": "40,000 boxes a month",
         "body": [
@@ -133,6 +139,9 @@
       "proves": "Their cost today",
       "evidence": "a ranked list of the top three complaints, the second one marked",
       "source": "Marrow Lane 2025 sustainability report, customer survey",
+      "from": [
+        3
+      ],
       "shown": {
         "headline": "Customers notice the box",
         "body": [
@@ -145,6 +154,9 @@
       "proves": "What the tote does",
       "evidence": "a temperature line over 10 hours inside the tote",
       "source": "Pellwick tote spec sheet",
+      "from": [
+        4
+      ],
       "shown": {
         "headline": "2–8 °C for 10 hours",
         "body": [
@@ -158,6 +170,9 @@
       "proves": "What the tote does",
       "evidence": "photo: six folded totes beside one box",
       "source": "Pellwick tote spec sheet",
+      "from": [
+        5
+      ],
       "shown": {
         "headline": "Folds flat to 4 cm",
         "body": [
@@ -170,6 +185,9 @@
       "proves": "What the tote does",
       "evidence": "photo: totes coming out of a crate washer",
       "source": "Pellwick tote spec sheet",
+      "from": [
+        6
+      ],
       "shown": {
         "headline": "Washes at 80 °C",
         "body": [
@@ -182,6 +200,9 @@
       "proves": "What it changes for them",
       "evidence": "one tote and one box, each marked with its trip count: about 300 and 1",
       "source": "Pellwick tote spec sheet, rated life; Marrow Lane 2025 sustainability report",
+      "from": [
+        7
+      ],
       "shown": {
         "headline": "One tote, about 300 trips",
         "body": [
@@ -194,6 +215,9 @@
       "point": "On the route it already drives, the driver hands over a full tote and takes back the last one at the same door",
       "proves": "What it changes for them",
       "evidence": "two photos: handing over a full tote, taking back a folded one",
+      "from": [
+        8
+      ],
       "shown": {
         "headline": "Swapped at the door",
         "body": [
@@ -206,6 +230,9 @@
       "point": "Asking what their own drivers would say gets them picturing the tote on their own routes",
       "proves": "The question it leaves",
       "evidence": "one question on an empty slide",
+      "from": [
+        9
+      ],
       "shown": {
         "headline": "What would your drivers say?",
         "body": []
@@ -213,7 +240,6 @@
     }
   ],
   "source_slides": 9,
-  "added": [],
   "if_not": "A first deck that states the ask or the plan gets a polite no, and the first proposal becomes the last one",
   "unverified": [
     "Whether Marrow Lane's depots run a crate washer that takes a tote of this size has not been checked",
