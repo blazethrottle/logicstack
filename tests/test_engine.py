@@ -1778,10 +1778,13 @@ def examples_carry_engine_stamps(c: Case) -> None:
         # against the current stamp. A record from an earlier stamp stays in the job, but that text is gone, so it cannot
         # be rebuilt; verify ignores it too.
         sk = doc.with_suffix(".logic.json")
-        stamp = (json.loads(sk.read_text(encoding="utf-8")).get("stamp") or {}).get("sha256") if sk.is_file() else None
-        for rec in (ls.deck_records(job_of(doc)).values() if doc.with_suffix(".job.json").is_file() else []):
-            if rec.get("stamp") != stamp:
-                continue
+        skel = json.loads(sk.read_text(encoding="utf-8")) if sk.is_file() else {}
+        stamp = (skel.get("stamp") or {}).get("sha256")
+        recs = [r for r in (ls.deck_records(job_of(doc)).values() if doc.with_suffix(".job.json").is_file() else [])
+                if r.get("stamp") == stamp]
+        c.expect(not (code == 0 and skel.get("exposure") == "external") or recs,
+                 f"example {doc.name}: an external deck stamped without a deck check against its current stamp")
+        for rec in recs:
             built = c.new() / rec["file"]
             run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(doc), str(built)],
                                  capture_output=True, text=True)
