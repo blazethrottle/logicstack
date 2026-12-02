@@ -320,7 +320,7 @@ def skeleton_shape(sk) -> str | None:
         if table is not None and (not isinstance(table, list)
                                   or not all(isinstance(r, list) and all(isinstance(c, str) for c in r) for r in table)):
             return bad(f"slides[{i}].shown.table", table, "a list of rows, each a list of the cells' text")
-    for key in ("hidden", "names", "added"):
+    for key in ("hidden", "names"):
         if sk.get(key) is not None and not isinstance(sk[key], list):
             return bad(key, sk[key], "a list [...]")
     for i, h in enumerate(sk.get("hidden") or []):
@@ -329,9 +329,6 @@ def skeleton_shape(sk) -> str | None:
     for i, n in enumerate(sk.get("names") or []):
         if not isinstance(n, str):
             return bad(f"names[{i}]", n, "text")
-    for i, x in enumerate(sk.get("added") or []):
-        if not isinstance(x, dict):
-            return bad(f"added[{i}]", x, "an object {slide, approved_by, why}")
     for i, g in enumerate(objects("groups")[0]):
         where = f"groups[{i}]"
         problem = text(g, ("title",), where, null_ok=False)
@@ -778,7 +775,7 @@ def gives_away(line: str, sentences, literals, names=(), audience: str = "") -> 
 
 def polite_ending(line: str, names=()) -> str:
     """The written polite form in a line, or "": at its end or before more text, with invisible characters dropped first
-    (제안드립​니다 is 제안드립니다). A proper name the audience may see (names) is left out of the search, so a
+    (제안드립, a zero-width space, 니다 reads as 제안드립니다). A proper name the audience may see (names) is left out of the search, so a
     product called 다해요 does not count."""
     text = visible(line)
     for n in sorted((n for n in names if isinstance(n, str) and n.strip()), key=len, reverse=True):

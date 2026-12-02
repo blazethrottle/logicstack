@@ -12,7 +12,7 @@ Agents write fluent documents that bury the answer, recommend without criteria, 
 - The engine then lists what the work needs from the person. The agent fills what it can from the conversation and asks only for the rest.
 - The agent writes a **skeleton** before any prose: the question, the conclusion, the groups of grounds, and for a choice the full option x criterion grid. A script rejects a skeleton with holes in it.
 - The document is checked against the skeleton: conclusion first, one heading per group, numbers on every claimed change, no vague conditions, no work log.
-- A **deck that people outside will see** keeps two layers: the hidden logic, and the few words each slide shows. Nothing shown may state your aim, ask, plan or strategy, no Korean written polite ending reaches a slide, and the slide file is checked against the stamp before it is sent.
+- A **deck that people outside will see** keeps two layers: the hidden logic, and the few words each slide shows. Nothing shown may state your aim, ask, plan or strategy, no Korean written polite ending reaches a slide, a slide whose content the source deck lacks needs the person's card, the stamp carries only shown copy a review read, and the slide file is checked against the stamp before it is sent.
 - An **independent agent** that did not write the document tries to break its reasoning. A finding survives only if it quotes the document exactly.
 - A **stamp** records that all of this passed for exactly this document and skeleton, and whether the review read the final text. Its hash covers the text and every claim the stamp makes. Edit the document, the skeleton or the stamp and the stamp is void.
 - In Claude Code, **hooks** tell the agent about the engine when a session starts, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job, or a file in a deliverables folder, has no stamp.
@@ -91,7 +91,7 @@ Takeaway: the higher the row, the harder it is to skip.
 | inputs | the task spec, rule S13 | starting without knowing who decides, by when, or what is fixed |
 | type | the skeleton rules | a conclusion that does not answer the question, one-option "choices", judgments without criteria, a plan with no owner or date, no stated risk |
 | lint | the document rules | buried conclusion, vague conditions, changes without numbers, work logs, long flat lists |
-| exposure | the person's exposure answer, rules E1 to E9 | a deck for people outside that shows your aim, ask, plan or strategy, explains at length, uses written polite endings, adds slides to the source deck without the person's say, or whose slide file differs from the stamp |
+| exposure | the person's exposure answer, rules E1 to E9 and F6 | a deck for people outside that shows your aim, ask, plan or strategy, explains at length, uses written polite endings, adds slides to the source deck without the person's say, carries copy no review read, or whose slide file differs from the stamp |
 | review | `logic-adversary`, quote check | overlap, gaps, leaps, claims beyond the data |
 | gate | stamp, hooks, CI | reporting a draft as done, calling an edited text "reviewed" |
 

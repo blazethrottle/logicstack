@@ -1452,11 +1452,11 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
     (t / "designer.pptx").unlink()
     old.unlink()
     # R-3d: the file's properties, a picture's alt text and comments are read too; the author fields are reported
-    props = make_pptx(t / "props.pptx", good, props={"title": "시리즈 A 준비", "description": "함께 만들어 갑니다", "creator": "Jane Roe",
-                                                     "Company": "Acme Rooftops"}, alt={2: "레퍼런스 매장 확보 사진"})
+    props = make_pptx(t / "props.pptx", good, props={"title": "시리즈 A 준비", "description": "함께 만들어 갑니다", "creator": "Deck Author One",
+                                                     "Company": "Example Supplier Co"}, alt={2: "레퍼런스 매장 확보 사진"})
     code, out = call("deck", d, props)
     c.expect(code == 1 and "FAIL E6" in out and "title" in out and "FAIL E4" in out and "description" in out and "alt text" in out
-             and "Jane Roe" in out and "Acme Rooftops" in out,
+             and "Deck Author One" in out and "Example Supplier Co" in out,
              f"the deck check did not read the file's properties and alt text, or did not report the author: {out.strip()[-700:]}")
     for modern in (False, True):
         noted = make_pptx(t / f"comment-{modern}.pptx", good, comments={3: "가격은 미팅에서 알려 드립니다"}, modern=modern)

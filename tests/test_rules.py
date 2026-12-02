@@ -159,7 +159,8 @@ EXTERNAL_FAIL = {
            lambda s: s["slides"][1].update({"from": []}),
            lambda s: s["slides"][1].update({"from": "신규"}),
            lambda s: s["slides"][1].update({"from": [1.5]}),
-           lambda s: s["slides"][1].pop("from")],
+           lambda s: s["slides"][1].pop("from"),
+           lambda s: s.update(added="the person said yes on 1 December")],               # any added the writer wrote, whatever its shape
     "L1": [lambda s: s["slides"][1].update(point="문제 현황")],
     "L2": [lambda s: s["slides"][1].pop("source")],                                      # the 30% is shown, so it needs its source
 }

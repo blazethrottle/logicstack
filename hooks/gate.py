@@ -427,7 +427,8 @@ def stop(data: dict) -> int:
     bad = unstamped(root)
     if not bad:
         return 0
-    text = ("logicstack: these deliverables have no valid engine stamp, so they are drafts:\n"
+    text = ("logicstack: these deliverables are not done (no valid engine stamp, or a slide file that has not passed), so they "
+            "are drafts:\n"
             + "\n".join(f"- {n}: {why}" for n, why in sorted(bad.items()))
             + "\nDo not report them as done. Deal with each as its line says, or tell the user which gate did not pass and why. "
               "If another session is working on one of them, leave it and say so.")

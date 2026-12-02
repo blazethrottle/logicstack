@@ -1164,7 +1164,7 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                          "whose content the source deck lacks is marked new, and the card next prints asks the person (E7)."]
                         if external and isinstance(reviews[-1].get("inferred"), dict) else [])]
             if unread and rounds < limit:
-                lines += [f"The stamp needs a review of the final shown copy (F6). {unread.split(': ' + ME)[0]}.",
+                lines += [f"F6: {unread.split(': ' + ME)[0]}.",
                           f"Get that review now, a later round ({rounds + 1} of {limit}). First run {ME} next {d} so that the engine hands",
                           "out the current text, then spawn the logic-adversary agent and " + later[0], *later[1:],
                           "Edits to the hidden layer or the storyline alone, and deleted shown lines, need no new review."]
@@ -1251,9 +1251,9 @@ def cmd_purpose(a) -> int:
         if has_text(doc) and not job.get("adopted"):
             notes.append(f"{doc.name} has text written for the old purpose, so the skeleton stage will ask you (O1) to move the file "
                          f"away before the skeleton for the new purpose passes: move it, pass the skeleton, then bring the text back. "
-                         f"Stay in this job. Reviews made before the new purpose do not count against its two rounds here, but a "
+                         f"Stay in this job. Reviews made before the new purpose do not count against its review rounds here, but a "
                          f"dropped job loses that: a job started again (also with --adopt) counts every earlier review of {doc.name}, "
-                         f"and a document that already had two rounds could then never be stamped.")
+                         f"and a document that already used its rounds could then never be stamped.")
         job["stage"] = "intake"
         job.pop("review_target", None)
         sk_path = paths(doc)[1]
