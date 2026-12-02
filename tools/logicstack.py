@@ -835,7 +835,7 @@ def current_reviews(doc: Path, job: dict) -> list[dict]:
 
 
 def limit_rounds(doc: Path, job: dict) -> int:
-    """The review rounds the two-round limit counts: every round of the document, less the rounds of this job that came
+    """The review rounds the round limit (F3) counts: every round of the document, less the rounds of this job that came
     before its current purpose. A new purpose needs a new review, so those rounds do not use up the limit."""
     return review_rounds(doc, job) - superseded(doc, job)
 
@@ -862,6 +862,20 @@ def shown_problem(doc: Path, job: dict, sk: dict) -> str:
     return (f"The shown copy of {doc.name} changed after the last review: {lt.clip(unread[0], 70)!r}{more} is not in the copy the "
             f"reviewer read, and only deleted lines or slides keep a review. The stamp needs a review of the final shown copy: "
             f"{ME} next {sh(doc)}")
+
+
+def after_the_limit(doc: Path, job: dict) -> str:
+    """What to do once the review rounds are used: stamp, unless no review of this job can back a stamp (no review of
+    its own, or F6 on a deck for people outside), and then report the document as a draft."""
+    sk_path = paths(doc)[1]
+    if not current_reviews(doc, job):
+        why = "This job has no review of its own, so it cannot be stamped."
+    else:
+        unread = shown_problem(doc, job, lt.load_skeleton(sk_path)) if is_external(job) and sk_path.is_file() else ""
+        if not unread:
+            return f"Fix or resolve what is open and stamp: {ME} stamp {sh(doc)}"
+        why = f"{unread.split(': ' + ME)[0]}, and no round is left for it, so this job cannot be stamped (F6)."
+    return f"{why} Report the document to the person as a draft and say why; do not stamp it some other way."
 
 
 def purpose_changed(doc: Path) -> str:
@@ -1243,10 +1257,14 @@ def purpose_step(doc: Path, job: dict) -> str:
         lines += ["The person corrected earlier proposals. Take the last correction in:",
                   *[f"  {c.get('at', '')}  {c['text']!r}" for c in corrections[-3:]], ""]
     prop = proposal(job)
-    deck = (["This is a deck. Its end state must not need the deck to state the presenter's own ask (not 'the deck asks for a",
-             "second meeting'): the ask is the presenter's to make in the room, and a deck for people outside hides it. Write the end",
-             "state as what can be seen once the deck has done its work, such as the audience asking the next question."]
-            if spec.get("output") == "deck" else [])
+    # The ask stays off a deck for people outside, so its end state must not need it. An internal deck may state its ask;
+    # before the person answered exposure the note says when it applies.
+    exposure = lt.exposure_of(job["inputs"]) if spec.get("output") == "deck" else "internal"
+    deck = [] if exposure == "internal" else [
+        ("This deck is for people outside. Its" if exposure == "external" else "If people outside your organisation will see this deck, its")
+        + " end state must not need the deck to state the", "presenter's own ask (not 'the deck asks for a second meeting'): the "
+        "ask is the presenter's to make in the room, and a deck for", "people outside hides it. Write the end state as what can be "
+        "seen once the deck has done its work, such as the audience", "asking the next question."]
     if not prop:
         return NL.join(lines + [
             "Draft the four parts from what the person said, in their language. Leave none blank and add nothing they did not say:",
@@ -1258,7 +1276,8 @@ def purpose_step(doc: Path, job: dict) -> str:
     yes, no = card["options"][0]["label"], card["options"][1]["label"]
     return NL.join(lines + [
         "Registered proposal (not yet the purpose):", *[f"  {k:<8} {prop[k]}" for k in PARTS], "",
-        *([*deck, "If this end state needs the deck to state the ask, register a new proposal before you ask the card.", ""] if deck else []),
+        *([*deck, ("If people outside will see it and this" if exposure != "external" else "If this")
+           + " end state needs the deck to state the ask, register a new proposal before you ask the card.", ""] if deck else []),
         "Ask the person with AskUserQuestion. Use exactly this card, as the only question of the call:",
         json.dumps(card, ensure_ascii=False, indent=1),
         f"The card-answer hook records the answer: {yes!r} confirms this purpose. {no!r}, or anything the person types, is kept",
@@ -1370,7 +1389,8 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
         sk = lt.load_skeleton(sk_path) if sk_path.is_file() else {}
         handed =["The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
                   "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
-        task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
+        task = [f"give it the paths {sh(doc.resolve())} and {sh(sk_path.resolve())}, and besides them only what this task names below;",
+                "nothing from the conversation. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
                 *(["This deck is for people outside. Also give the reviewer this command, which prints only what the audience sees:",
                    f"  {ME} shown {sh(doc.resolve())}",
@@ -1642,8 +1662,7 @@ def cmd_review(a) -> int:
     if used >= max_reviews(job):
         lt.report([("F3", f"This document already had {used} review rounds" + (" for its current purpose" if superseded(doc, job) else "")
                           + " (the log counts them across jobs, so dropping or restarting "
-                          f"a job does not reset them). Reviews of a text that keeps changing do not converge. "
-                          f"Fix or resolve what is open and stamp: {ME} stamp {sh(doc)}")])
+                          f"a job does not reset them). Reviews of a text that keeps changing do not converge. " + after_the_limit(doc, job))])
         return 1
     _, sk_path, own_findings = paths(doc)
     if not sk_path.is_file():

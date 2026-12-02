@@ -568,6 +568,9 @@ def rounds_hold_across_restarts(c: Case) -> None:
     findings(d)
     code, out = call("review", d)
     c.expect(code == 1 and "F3" in out, "F3: dropping, deleting and restarting the job reset the two-round review limit")
+    # F-6: this job has no review of its own, so the refusal sends the agent to a draft, not to the stamp
+    c.expect("stamp:" not in out and "no review of its own" in out and "draft" in out,
+             f"the refused round tells the agent to stamp a job with no review of its own: {out.strip()[-300:]}")
     c.expect(call("stamp", d)[0] == 1, "a restarted job with no review of its own was stamped")
     # A restart after one round keeps that round, and the document had text before this job's skeleton.
     t = c.new()
@@ -1700,6 +1703,9 @@ def shown_copy_is_reviewed(c: Case, proven: set) -> None:
              f"with its three rounds used, changed shown copy was stamped, or next does not say to report a draft: {out.strip()[-300:]} {nxt[-500:]!r}")
     code, out = review("x y z w")
     c.expect(code == 1 and "F3" in out, f"an external deck got a fourth review round: {out.strip()[-200:]}")
+    # F-6: where F6 blocks the stamp, the refusal of a fourth round does not send the agent to stamp but to a draft
+    c.expect("stamp:" not in out and "cannot be stamped" in out and "draft" in out and "주방 옆 작은 허브" in out,
+             f"the refused fourth round tells the agent to stamp a deck F6 blocks: {out.strip()[-400:]}")
     if f6:
         proven.add("F6")
 
@@ -1766,6 +1772,9 @@ def a_later_round_checks_changed_slides(c: Case) -> None:
     call("check", d)
     out = call("next", d)[1]
     c.expect(f"pages {src}" in out and "unsourced" in out, f"the first round's task does not give the command that prints the source deck: {out[-600:]!r}")
+    # F-6: that task hands over more than two paths, so it does not say "two paths only"
+    c.expect("two paths only" not in out and "besides them only what this task names" in out and "nothing from the conversation" in out,
+             f"the review task says two paths only while it also hands over commands and the source deck: {out[-900:]!r}")
     findings(d, {"rule": "inferred", "wants": "주방 옆 허브 정원을 들여놓게 하려는 것 같다", "plans": "시범 설치를 제안하려는 것 같다"})
     code, out = call("review", d)
     c.expect(code == 0, f"the first review round was not recorded: {out.strip()[-300:]}")
@@ -2062,6 +2071,33 @@ def docs_match_the_code(c: Case) -> None:
     call("start", "slides", k)
     out = call("next", k)[1]
     c.expect("must not need the deck to state" in out, f"the purpose step of a deck does not say its end state must not need the deck to state the ask: {out[:900]!r}")
+    # F-6: before the person answered exposure the note, and the line after the registered proposal, say when they apply
+    register(k)
+    out = call("next", k)[1]
+    c.expect("If people outside your organisation will see this deck" in out and "If people outside will see it and this end state" in out
+             and "\nIf this end state" not in out, f"the purpose step of a deck whose exposure is not answered speaks as if it were external: {out[:1200]!r}")
+    # F-6: an internal deck may state its ask, so its purpose step (here after a new proposal sent it back to intake) has no note
+    i = c.new() / "purpose-internal.md"
+    slides_intake(i, exposure="Internal")
+    register(i, why="the team must pick one of two launch dates this week")
+    out = call("next", i)[1]
+    c.expect("PURPOSE FIRST" in out and "own ask" not in out and "must not need the deck" not in out,
+             f"the purpose step of an internal deck carries the note for a deck for people outside: {out[:900]!r}")
+    # F-6: the docs state the round limit as it is, and the review task does not say "two paths only" while it names more
+    gate_skill = docs[ROOT / "skills/logic-gate/SKILL.md"]
+    c.expect("refuses a third." not in gate_skill and "a fourth for a deck for people outside" in gate_skill
+             and "two-round limit" not in docs[ROOT / "docs/PROCESS.md"] and "two-round limit" not in Path(ls.__file__).read_text(encoding="utf-8"),
+             "the docs still state a two-round limit, or that the engine refuses a third round, for a deck that gets three")
+    for name in ("skills/logic-gate/SKILL.md", "docs/PROCESS.md"):
+        c.expect("and the skeleton path, and nothing else" not in docs[ROOT / name] and "skeleton and nothing else:" not in docs[ROOT / name],
+                 f"{name} says the reviewer gets the two paths and nothing else, while the external review task names more")
+    # F-6: the who-catches tables say that no reviewer reads the slide file and name the file fields deck does not read
+    for name in ("specs/slides/guide.md", "docs/PROCESS.md"):
+        row = next((l for l in (ROOT / name).read_text(encoding="utf-8").splitlines() if l.lower().startswith("| words only the slide file")), "")
+        cells = row.split("|")
+        c.expect(len(cells) == 6 and "no reviewer reads the slide file" in cells[3]
+                 and all(w in cells[4] for w in ("paraphrase", "title", "alt text", "category", "hyperlink tooltips", "shape names", "file name")),
+                 f"{name}: the who-catches table does not say that no reviewer reads the slide file, or does not list the fields deck does not read: {row!r}")
     style = next((l for l in brief.splitlines() if l.startswith("- No style")), "")
     c.expect("| `broken` |" in brief and "| `unsourced` |" in brief and "shown copy" in style and "hidden layer" in style,
              f"the reviewer brief has no broken rule, or its ban on wording comments still covers the shown copy: {style!r}")

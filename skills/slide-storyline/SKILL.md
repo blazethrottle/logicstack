@@ -87,6 +87,7 @@ Takeaway: the code catches the words it can match; only the reviewer catches the
 | Your aim, plan or strategy in plain text | a run of a hidden sentence or a hidden literal (E6) | a paraphrase that gives it away (`exposed`) | a paraphrase the reviewer misses, and anything left out of `hidden` |
 | Ungrammatical or machine-written copy | nothing | `broken` | a broken line the reviewer misses |
 | Copy rewritten after the review | shown copy the last review did not record (F6) | nothing more | that a reviewer really read it: an agent can write a review itself |
+| Words only the slide file carries | E4 and E6 on what `deck` reads: each slide's text, speaker notes and comments, the alt text and titles of shapes and pictures, and the file's title, subject, keywords and description (E9) | nothing: no reviewer reads the slide file, only the shown copy and the storyline | a paraphrase of your ask, aim or plan in the file's title, its alt text or any other field `deck` reads; any text in the fields `deck` does not read: the category property, hyperlink tooltips, shape names and the file name |
 
 ### What to do at each stage
 
@@ -137,6 +138,6 @@ Add a `slides` list to the skeleton. The gate reads it.
 
 - It does not judge layout, colour or chart styling.
 - For an internal deck, `deck` only reports what it finds in the file.
-- `deck` reads the text of each slide, its speaker notes, its comments, the alt text of its shapes and pictures, and the file's title, subject, keywords and description; it reports the author, last editor, company and manager it finds. It does not read the slide master and layouts, charts, SmartArt, embedded objects or text inside a picture: look at those yourself.
+- `deck` reads the text of each slide, its speaker notes, its comments, the alt text of its shapes and pictures, and the file's title, subject, keywords and description; it reports the author, last editor, company and manager it finds. It does not read the slide master and layouts, charts, SmartArt, embedded objects, text inside a picture, the category property, hyperlink tooltips, shape names or the file name: look at those yourself. No reviewer reads the slide file either.
 - It cannot see that the file sent is the file checked. `deck` records each file's hash; send exactly a file that passed. While a .pptx beside the storyline has not passed against the current stamp, the turn does not end without saying so.
 - It cannot see that a slide's `from` is true, or that `source_slides` is the source deck's real count: the writer declares both, and only the reviewer, handed the `source_file`, checks `from`.
