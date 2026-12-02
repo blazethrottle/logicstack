@@ -16,10 +16,12 @@
 | S14 | type | A how-question lists the method: who does what by when |
 | S15 | type | The skeleton carries the purpose in four parts (why, for, achieve, state), equal to the purpose the person confirmed |
 | T1 | type | The question type, the expected response and the form fit the task's spec |
-| L1 | lint | A slide title states its point as a sentence, not a topic label such as 'Market overview' |
+| L1 | lint | A slide title (an external deck: the slide's hidden point) states its point as a sentence, not a topic label such as 'Market overview' |
 | L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
-| L3 | lint | The storyline document lists the skeleton's slide titles as numbered items, in the same order |
+| L3 | lint | The storyline document lists the skeleton's slide titles (an external deck: the shown headlines) as numbered items, in the same order |
 | E1 | type | A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; exposure starts with the word external or internal (외부 or 내부) |
+| E2 | type | An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word |
+| E7 | type | An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it records the person's approval and reason. The approval is declared by the writer: the engine cannot see it |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |
 | D3 | lint | No vague conditions (as needed, as appropriate, depending on the situation) |

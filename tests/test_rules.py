@@ -114,12 +114,89 @@ MUST_PASS = {
 }
 
 
+PROPOSAL = json.loads((ROOT / "tests/fixtures/proposal.logic.json").read_text(encoding="utf-8"))
+PROPOSAL_DOC = (ROOT / "tests/fixtures/proposal.md").read_text(encoding="utf-8")
+# What the engine makes the hidden list carry: the person's hidden answer (the first two sentences) and the goal input.
+HIDE = [("person's hidden answer", PROPOSAL["hidden"][0] + " " + PROPOSAL["hidden"][1]), ("goal input", PROPOSAL["hidden"][2])]
+
+
+def ext(mut):
+    s = copy.deepcopy(PROPOSAL)
+    mut(s)
+    return s
+
+
+def extra_slide(s, **added):
+    s["slides"].append({"point": "지난 2년 동안 매장 12곳에 설치한 실적이 우리를 믿을 근거다", "proves": "우리가 주는 것",
+                        "evidence": "매장 12곳 목록", "source": "모라잎 설치 기록",
+                        "shown": {"headline": "매장 12곳 실적", "body": []}})
+    if added:
+        s["added"] = [added]
+
+
+# External deck rules: each mutation of the corrected fixture must fire its rule, and each text must pass.
+EXTERNAL_FAIL = {
+    "E2": [lambda s: s.pop("exposure"),
+           lambda s: s["slides"][0].update(title=s["slides"][0].pop("point")),          # a title is taken for on-slide text
+           lambda s: s["slides"][1]["shown"].pop("headline"),
+           lambda s: s["slides"][1].pop("shown"),
+           lambda s: s["slides"][1]["shown"].update(body=[""]),
+           lambda s: s["hidden"].pop(2),                                                 # the goal is not in the hidden list
+           lambda s: s.update(hidden=[]),
+           lambda s: s["hidden"].insert(0, s["hidden"].pop(1))],                         # the person's answer, reordered
+    "E7": [lambda s: s.pop("source_slides"),
+           lambda s: s.update(source_slides="5 slides"),
+           lambda s: s.update(source_slides=0),
+           lambda s: extra_slide(s),                                                     # fault 4: a slide the source deck did not have
+           lambda s: extra_slide(s, slide=6, approved_by="agent", why="a complete deck has a track record"),
+           lambda s: extra_slide(s, slide=6, approved_by="user", why="ok"),
+           lambda s: extra_slide(s, slide=9, approved_by="user", why="the person asked for it on 1 December")],
+    "L1": [lambda s: s["slides"][1].update(point="문제 현황")],
+    "L2": [lambda s: s["slides"][1].pop("source")],                                      # the 30% is shown, so it needs its source
+}
+EXTERNAL_PASS = {
+    "E2": [lambda s: s.update(hidden=[HIDE[0][1], HIDE[1][1]])],                         # the answer kept as one sentence
+    "E7": [lambda s: extra_slide(s, slide=6, approved_by="user", why="the person asked for one price slide on 1 December"),
+           lambda s: (extra_slide(s), s.update(source_slides=None))],                    # the material names no source deck
+}
+
+
+def external_rules() -> tuple[set, list]:
+    proven, bad = set(), []
+    checks = {"E2": lambda s: lt.check_layers(s, HIDE), "E7": lt.check_added, "L1": lambda s: lt.check_slides(s, True),
+              "L2": lambda s: lt.check_slides(s, True)}
+    base = {r for check in checks.values() for r, _ in check(PROPOSAL)}
+    if base or lt.check_skeleton(PROPOSAL) or lt.check_doc(PROPOSAL_DOC, PROPOSAL) or lt.check_storyline(PROPOSAL_DOC, PROPOSAL, True):
+        bad.append(f"the corrected external fixture does not pass: {sorted(base)}")
+    for rule, muts in EXTERNAL_FAIL.items():
+        hits = [rule in {r for r, _ in checks[rule](ext(m))} for m in muts]
+        if all(hits):
+            proven.add(rule)
+        bad += [f"{rule}[{i}]: did not fire on its external-deck mutation" for i, h in enumerate(hits) if not h]
+    for rule, muts in EXTERNAL_PASS.items():
+        for i, m in enumerate(muts):
+            hit = [msg for r, msg in checks[rule](ext(m)) if r == rule]
+            if hit:
+                bad.append(f"{rule} fired on a correct external deck {i}: {hit[0]}")
+    # L3: the numbered items of an external storyline are the shown headlines, not the hidden points
+    points = PROPOSAL_DOC
+    for s in PROPOSAL["slides"]:
+        points = points.replace(s["shown"]["headline"] + "\n", s["point"] + "\n", 1)
+    if "L3" not in {r for r, _ in lt.check_storyline(points, PROPOSAL, True)}:
+        bad.append("L3: an external storyline that numbers the hidden points instead of the shown headlines passed")
+    return proven, bad
+
+
 def shape_never_crashes():
     """Every field of a skeleton set to every wrong JSON type is either refused by the loader or checked: never a traceback."""
     base = sk(lambda s: s.update(slides=[{"title": "One writer cannot sustain a weekly issue", "proves": "question",
-                                          "evidence": "x", "source": "y"}],
+                                          "evidence": "x", "source": "y"},
+                                         {"point": "One writer cannot sustain a weekly issue", "proves": "question", "evidence": "x",
+                                          "shown": {"headline": "One writer", "body": ["800 words", "weekly"]}}],
                                  method=[{"who": "a", "what": "b", "by": "c"}],
-                                 purpose={"why": "w", "for": "f", "achieve": "a", "state": "s"}))
+                                 purpose={"why": "w", "for": "f", "achieve": "a", "state": "s"},
+                                 exposure="external", hidden=["our real aim", {"literal": "Series A"}], names=["Acme"],
+                                 source_slides=1, added=[{"slide": 2, "approved_by": "user", "why": "asked for it"}], footer="Acme"))
     spec = {"task": "decision", "question_types": ["which"], "responses": ["decide"], "form": "explain"}
     wrong = [None, 42, 1.5, True, "x", "", [], {}, ["x"], [{}], [None], {"a": 1}, [["x"]]]
 
@@ -141,6 +218,7 @@ def shape_never_crashes():
                 if lt.skeleton_shape(s) is None:
                     lt.check_skeleton(s), lt.check_doc(DOC, s), lt.check_slides(s), lt.check_storyline(DOC, s), lt.check_task(s, spec)
                     lt.check_purpose(s, base["purpose"])
+                    lt.check_slides(s, True), lt.check_storyline(DOC, s, True), lt.check_layers(s, [("goal", "x y")]), lt.check_added(s)
             except Exception as e:  # the point of the test: any exception here is the bug
                 bad.append(f"skeleton field {list(p)} = {w!r} crashed the checker: {e!r}")
                 break
@@ -299,9 +377,13 @@ def main():
         extra.add("L2")
     if "L3" in {r for r, _ in lt.check_storyline(f"1. {titles[1]}" + NL + f"2. {titles[0]}" + NL, deck)}:
         extra.add("L3")
+    external_proven, external_bad = external_rules()
+    bad += external_bad
     engine_proven, engine_bad = test_engine.run()   # S13, S15, T1, O1, O2, F2 fire only through the engine's stages
     bad += engine_bad
     proven = set(SKELETON_MUTATIONS) | set(DOC_MUTATIONS) | {"F1", "G1"} | extra | engine_proven
+    # L1 and L2 are already proven on internal decks; the external cases above must pass too, but prove nothing new.
+    proven |= external_proven - {"L1", "L2"}
     for rule in lt.RULES:
         if rule not in proven:
             bad.append(f"{rule}: no test proves it fires")

@@ -602,8 +602,14 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     fails = ([("O2", purpose)] if purpose else []) + input_faults(doc, job) + lt.check_purpose(sk, confirmed(job))
     fails += lt.check_skeleton(sk) + lt.check_task(sk, spec)
     deck = spec.get("output") == "deck"
+    external = is_external(job)
     if deck:
-        fails += lt.check_slides(sk)
+        fails += lt.check_slides(sk, external)
+        if external:
+            fails += lt.check_layers(sk, must_hide(job)) + lt.check_added(sk)
+        elif sk.get("exposure") not in (None, "internal"):
+            fails.append(("E2", f"The skeleton says exposure: {sk.get('exposure')!r}, but the person's answer reads "
+                                f"{lt.exposure_of(job['inputs']) or 'nothing yet'}. Only the person's answer sets it."))
     if stage == "skeleton":
         if has_text(doc) and not job.get("adopted"):
             fails.append(("O1", f"{doc.name} already has text, but the skeleton has not passed. Move the text away, pass the skeleton, "
@@ -612,10 +618,22 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     if not has_text(doc):
         return fails + [("G1", f"{doc.name} is empty. Write it from the skeleton.")]
     text = lt.read_doc(doc)
-    return fails + lt.check_doc(text, sk) + (lt.check_storyline(text, sk) if deck else [])
+    return fails + lt.check_doc(text, sk) + (lt.check_storyline(text, sk, external) if deck else [])
 
 
-def template(spec: dict, purpose: dict) -> str:
+def is_external(job: dict) -> bool:
+    """A deck for people outside: the task is a deck and the person's exposure answer reads external. Nothing else turns the
+    external rules on or off: no flag, no skeleton field, no command."""
+    return spec_of(job).get("output") == "deck" and lt.exposure_of(job["inputs"]) == "external"
+
+
+def must_hide(job: dict) -> list[tuple[str, str]]:
+    """What the hidden list of an external deck must carry word for word: the person's hidden answer and the goal."""
+    return [(what, job["inputs"][k]["value"]) for what, k in (("person's hidden answer", "hidden"), ("goal input", "goal"))
+            if k in job["inputs"]]
+
+
+def template(spec: dict, purpose: dict, inputs: dict | None = None) -> str:
     """A skeleton to fill in, shaped for the task and carrying the confirmed purpose, so the agent does not have to look
     the format up."""
     qtypes = spec["question_types"]
@@ -636,7 +654,23 @@ def template(spec: dict, purpose: dict) -> str:
                                {"text": "<a judgment>", "kind": "judgment", "criterion": "<what it rests on>"}]}]
     if "how" in qtypes:
         sk["method"] = [{"who": "<one owner>", "what": "<one action>", "by": "<date or observable event>"}]
-    if spec.get("output") == "deck":
+    if spec.get("output") == "deck" and lt.exposure_of(inputs or {}) == "external":
+        inputs = inputs or {}
+        sk["exposure"] = "external"
+        sk["hidden"] = [inputs[k]["value"] for k in ("hidden", "goal") if k in inputs] + [
+            "<any other sentence the audience must not learn>", {"literal": "<optional: a phrase or number that must never appear>"}]
+        sk["names"] = ["<optional: proper names the audience may see (theirs, ours, the product): a run made only of these words "
+                       "does not count as giving a hidden sentence away>"]
+        sk["slides"] = [{"point": "<the point of the slide, as a sentence: hidden logic, never put on the slide>",
+                         "proves": "<a group title, question or conclusion>", "evidence": "<the one chart, table or few lines>",
+                         "source": "<needed when there is a number>",
+                         "shown": {"headline": "<every word of the headline the audience sees: short, no polite ending>",
+                                   "body": ["<each other line the audience sees, a table row as 'a | b'; [] when none>"]}}]
+        sk["source_slides"] = "<the number of slides in the source deck the material names, or null when it names none>"
+        sk["added"] = [{"slide": "<number of a slide beyond the source deck; added is [] when there is none>", "approved_by": "user",
+                        "why": "<the reason the person gave when they approved it>"}]
+        sk["footer"] = "<optional: the footer text on every slide>"
+    elif spec.get("output") == "deck":
         sk["slides"] = [{"title": "<the point of the slide, as a sentence>", "proves": "<a group title, question or conclusion>",
                          "evidence": "<the one chart, table or few lines>", "source": "<needed when there is a number>"}]
     sk.update(risks=["<needed when the response is decide or act>"], if_not="<what happens if nothing is done>",
@@ -801,7 +835,12 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                            "and leave out options, criteria, matrix, choice and because."),
                           "An item is a fact with a source, a judgment with a criterion, or an unknown with find (how it could be found out).",
                           "purpose is the purpose the person confirmed: keep it word for word (S15).",
-                          template(spec, conf),
+                          *(["The person answered that people outside will see this deck. Each slide has two layers: point, the hidden claim",
+                             "that makes the argument, and shown, every word the audience will see on the slide (E2). hidden lists what the",
+                             "audience must not learn; it starts with the person's hidden answer and the goal, word for word. Nothing in shown",
+                             "may give a hidden item away (E6). Declare source_slides, and add no slide beyond the source deck without the",
+                             "person's approval (E7)."] if is_external(job) else []),
+                          template(spec, conf, job["inputs"]),
                           f"Read the task guide: {sh(spec['guide'])}",
                           (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])

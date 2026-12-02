@@ -109,11 +109,11 @@ def confirm(doc: Path, purpose=None) -> None:
     assert "confirmed" in note and ls.confirmed(ls.read_job(doc.with_suffix(".job.json"))), note
 
 
-def begin(doc: Path, *flags, task="decision") -> None:
+def begin(doc: Path, *flags, task="decision", purpose=None) -> None:
     """Open a job and have its purpose confirmed."""
     code, out = call("start", task, doc, *flags)
     assert code == 0, out
-    confirm(doc)
+    confirm(doc, purpose)
 
 
 def to_review(doc: Path) -> None:
@@ -1113,10 +1113,10 @@ def card(doc: Path, header: str, answer: str) -> str:
 
 
 def slides_intake(doc: Path, exposure: str | None = "external: sent to the partner company", hidden="our real aim stays with us",
-                  goal: str = "x") -> None:
+                  goal: str = "x", purpose=None) -> None:
     """A slides job with its purpose confirmed and its inputs answered: the four ordinary ones by command, exposure and
     hidden on cards."""
-    begin(doc, task="slides")
+    begin(doc, task="slides", purpose=purpose)
     for k, v in {**SLIDE_INPUTS, "goal": goal}.items():
         assert call("answer", doc, k, "--source", "user", "--value", v)[0] == 0
     if exposure is not None:
@@ -1176,6 +1176,49 @@ def exposure_is_the_persons(c: Case, proven: set) -> None:
     c.expect(not wrong, f"exposure is not read from the first word as documented: {wrong}")
     if fired and not wrong:
         proven.add("E1")
+
+
+PROPOSAL_SK = json.loads((FIXTURES / "proposal.logic.json").read_text(encoding="utf-8"))
+PROPOSAL_MD = (FIXTURES / "proposal.md").read_text(encoding="utf-8")
+HIDDEN_ANSWER = PROPOSAL_SK["hidden"][0] + " " + PROPOSAL_SK["hidden"][1]
+GOAL = PROPOSAL_SK["hidden"][2]
+
+
+def external_job(doc: Path) -> None:
+    """The fixture's first proposal as a job: purpose confirmed, inputs answered, exposure external, at the skeleton stage."""
+    slides_intake(doc, exposure="외부: 벨로아 호텔에 보낸다", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
+    assert call("check", doc)[0] == 0 and job_of(doc)["stage"] == "skeleton", call("check", doc)[1]
+
+
+def external_deck_has_two_layers(c: Case) -> None:
+    """X-2: an external deck's skeleton template and gate keep the hidden point apart from the shown words."""
+    t = c.new()
+    d = t / "proposal.md"
+    slides_intake(d, exposure="외부: 벨로아 호텔에 보낸다", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
+    code, out = call("check", d)
+    template = out[out.find('{\n "purpose"'):]
+    c.expect(code == 0 and all(w in template for w in ('"point"', '"shown"', '"headline"', '"source_slides"', '"added"',
+                                                       json.dumps(HIDDEN_ANSWER, ensure_ascii=False), json.dumps(GOAL, ensure_ascii=False)))
+             and '"title": "<the point' not in template,
+             f"the external deck's template does not carry the two layers and the person's hidden answer: {template[:600]!r}")
+    internal = {k: v for k, v in PROPOSAL_SK.items() if k not in ("exposure", "hidden", "source_slides", "added", "names")}
+    internal["slides"] = [{"title": s["point"], **{k: v for k, v in s.items() if k not in ("point", "shown")}} for s in PROPOSAL_SK["slides"]]
+    write_skeleton(d, internal)
+    code, out = call("check", d)
+    c.expect(code == 1 and "E2" in out and "E7" in out, f"an external deck passed with an internal deck's skeleton: {out.strip()[-300:]}")
+    write_skeleton(d, PROPOSAL_SK)
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "draft", f"the corrected first proposal did not pass the skeleton stage: {out.strip()[-300:]}")
+    d.write_text(PROPOSAL_MD, encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 0 and job_of(d)["stage"] == "review", f"the corrected storyline did not pass the draft stage: {out.strip()[-300:]}")
+    # an internal deck keeps its title template and its rules (its own project: with two open slides jobs in one project
+    # the card-answer hook cannot tell which job asked, and records nothing)
+    i = c.new() / "internal.md"
+    slides_intake(i, exposure="internal: the leadership team")
+    code, out = call("check", i)
+    c.expect(code == 0 and '"title": "<the point of the slide, as a sentence>"' in out and '"shown"' not in out,
+             f"an internal deck's template changed: {out[-500:]!r}")
 
 
 def old_slides_stamps_still_verify(c: Case) -> None:
@@ -1285,7 +1328,7 @@ def truth(proven: set | None = None) -> list[str]:
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
-                    exposure_is_the_persons, old_slides_stamps_still_verify,
+                    exposure_is_the_persons, old_slides_stamps_still_verify, external_deck_has_two_layers,
                     examples_carry_engine_stamps,
                     docs_match_the_code):
         try:

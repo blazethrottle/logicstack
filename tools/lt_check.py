@@ -50,11 +50,15 @@ RULES = {
     "S14": ("type", "A how-question lists the method: who does what by when"),
     "S15": ("type", "The skeleton carries the purpose in four parts (why, for, achieve, state), equal to the purpose the person confirmed"),
     "T1": ("type", "The question type, the expected response and the form fit the task's spec"),
-    "L1": ("lint", "A slide title states its point as a sentence, not a topic label such as 'Market overview'"),
+    "L1": ("lint", "A slide title (an external deck: the slide's hidden point) states its point as a sentence, not a topic label such as 'Market overview'"),
     "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
-    "L3": ("lint", "The storyline document lists the skeleton's slide titles as numbered items, in the same order"),
+    "L3": ("lint", "The storyline document lists the skeleton's slide titles (an external deck: the shown headlines) as numbered items, in the same order"),
     "E1": ("type", "A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; "
                    "exposure starts with the word external or internal (외부 or 내부)"),
+    "E2": ("type", "An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, "
+                   "every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word"),
+    "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it "
+                   "records the person's approval and reason. The approval is declared by the writer: the engine cannot see it"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
     "D2": ("lint", "Every group title appears as a heading"),
     "D3": ("lint", "No vague conditions (as needed, as appropriate, depending on the situation)"),
@@ -264,6 +268,35 @@ def skeleton_shape(sk) -> str | None:
             problem = problem or text(x, fields, f"{key}[{i}]") or (key in ("options", "criteria") and ident(x, f"{key}[{i}]")) or None
         if problem:
             return problem
+    # The two layers of a deck for people outside (E2). Their content is the rules' business; only a shape the rules
+    # cannot read is refused here.
+    problem = text(sk, ("footer", "exposure"), "")
+    if problem:
+        return problem
+    for i, s in enumerate(objects("slides")[0]):
+        shown = s.get("shown")
+        if shown is None:
+            continue
+        if not isinstance(shown, dict):
+            return bad(f"slides[{i}].shown", shown, "an object {headline, body}")
+        problem = text(shown, ("headline",), f"slides[{i}].shown")
+        if problem:
+            return problem
+        body = shown.get("body")
+        if body is not None and (not isinstance(body, list) or not all(isinstance(b, str) for b in body)):
+            return bad(f"slides[{i}].shown.body", body, "a list of the lines the audience sees, as text")
+    for key in ("hidden", "names", "added"):
+        if sk.get(key) is not None and not isinstance(sk[key], list):
+            return bad(key, sk[key], "a list [...]")
+    for i, h in enumerate(sk.get("hidden") or []):
+        if not isinstance(h, str) and not (isinstance(h, dict) and isinstance(h.get("literal"), str)):
+            return bad(f"hidden[{i}]", h, "a sentence (text) or {\"literal\": text}")
+    for i, n in enumerate(sk.get("names") or []):
+        if not isinstance(n, str):
+            return bad(f"names[{i}]", n, "text")
+    for i, x in enumerate(sk.get("added") or []):
+        if not isinstance(x, dict):
+            return bad(f"added[{i}]", x, "an object {slide, approved_by, why}")
     for i, g in enumerate(objects("groups")[0]):
         where = f"groups[{i}]"
         problem = text(g, ("title",), where, null_ok=False)
@@ -483,38 +516,128 @@ def check_task(sk: dict, spec: dict) -> list[tuple[str, str]]:
     return out
 
 
-def check_slides(sk: dict) -> list[tuple[str, str]]:
-    """L1, L2: the deck is planned in the skeleton, one entry per slide."""
+def shown_lines(slide) -> list[str]:
+    """Every line the audience sees on a slide of an external deck: the shown headline, then the shown body lines."""
+    shown = slide.get("shown") if isinstance(slide, dict) else None
+    if not isinstance(shown, dict):
+        return []
+    head, body = shown.get("headline"), shown.get("body")
+    return ([head] if isinstance(head, str) and head.strip() else []) + [b for b in (body if isinstance(body, list) else [])
+                                                                          if isinstance(b, str) and b.strip()]
+
+
+def hidden_items(sk: dict) -> tuple[list[str], list[str]]:
+    """The hidden list of an external deck: its sentences (text items) and its literals ({literal: text} items)."""
+    items = sk.get("hidden") if isinstance(sk.get("hidden"), list) else []
+    return ([h for h in items if isinstance(h, str) and h.strip()],
+            [h["literal"] for h in items if isinstance(h, dict) and isinstance(h.get("literal"), str) and h["literal"].strip()])
+
+
+def check_slides(sk: dict, external: bool = False) -> list[tuple[str, str]]:
+    """L1, L2: the deck is planned in the skeleton, one entry per slide. An external deck states each slide's point in
+    point, the hidden layer, and its number check covers the shown layer too."""
     slides = sk.get("slides")
+    key = "point" if external else "title"
     if not isinstance(slides, list) or not slides:
-        return [("L2", "A deck needs a slides list in the skeleton: [{title, proves, evidence, source}].")]
+        return [("L2", f"A deck needs a slides list in the skeleton: [{{{key}, proves, evidence, source{', shown' if external else ''}}}].")]
     out = []
     anchors = {norm(g.get("title", "")) for g in sk.get("groups") or []} | {"question", "conclusion"}
     for n, s in enumerate(slides, 1):
-        title, evidence = str(s.get("title", "")).strip(), str(s.get("evidence", "")).strip()
+        title, evidence = str(s.get(key, "")).strip(), str(s.get("evidence", "")).strip()
         if topic_label(title):
-            out.append(("L1", f"Slide {n} title {title!r} names a topic. Write the point of the slide as a sentence."))
+            out.append(("L1", f"Slide {n} {key} {title!r} names a topic. Write the point of the slide as a sentence."))
         if norm(str(s.get("proves", ""))) not in anchors:
             out.append(("L2", f"Slide {n}: proves must be a group title, 'question' or 'conclusion', not {s.get('proves')!r}."))
         if not evidence:
-            out.append(("L2", f"Slide {n}: name the evidence, the one chart, table or few lines that prove the title."))
-        if re.search(r"\d", title + evidence) and not str(s.get("source", "")).strip():
+            out.append(("L2", f"Slide {n}: name the evidence, the one chart, table or few lines that prove the {key}."))
+        shown = " ".join(shown_lines(s)) if external else ""
+        if re.search(r"\d", title + evidence + shown) and not str(s.get("source", "")).strip():
             out.append(("L2", f"Slide {n} carries a number. Name its source."))
     return out
 
 
-def check_storyline(text: str, sk: dict) -> list[tuple[str, str]]:
-    """L3: the numbered items of the document are the slide titles, in order."""
-    want = [norm(str(s.get("title", ""))) for s in sk.get("slides") or []]
+def check_layers(sk: dict, must_hide=()) -> list[tuple[str, str]]:
+    """E2: an external deck keeps the hidden logic and the words the audience sees apart. must_hide holds (what, text)
+    pairs the hidden list must carry word for word (the engine passes the person's hidden answer and the goal)."""
+    out = []
+    if sk.get("exposure") != "external":
+        out.append(("E2", "The person answered that people outside will see this deck, so the skeleton says exposure: \"external\"."))
+    sentences, literals = hidden_items(sk)
+    if not sentences:
+        out.append(("E2", "hidden must list, as sentences, what the audience must not learn: the person's hidden answer and the goal, "
+                          "word for word, and anything else that must not show. Add {\"literal\": \"...\"} for a phrase or number that must never appear."))
+    carried = norm("".join(sentences))
+    for what, value in must_hide:
+        if norm(value) and norm(value) not in carried:
+            out.append(("E2", f"hidden does not carry the {what} word for word: {clip(value)!r}. Copy it in; you may split it into "
+                              "sentences, in order."))
+    for n, s in enumerate(sk.get("slides") if isinstance(sk.get("slides"), list) else [], 1):
+        if not isinstance(s, dict):
+            continue
+        if "title" in s:
+            out.append(("E2", f"Slide {n} has a title. In a deck for people outside, the slide's claim is point (hidden), and every word "
+                              "the audience sees is in shown. Rename title to point and write shown."))
+        shown = s.get("shown")
+        head = shown.get("headline") if isinstance(shown, dict) else None
+        body = shown.get("body") if isinstance(shown, dict) else None
+        if not isinstance(head, str) or not head.strip():
+            out.append(("E2", f"Slide {n} needs shown.headline: the words of the headline the audience sees."))
+        if not isinstance(body, list) or not all(isinstance(b, str) and b.strip() for b in body):
+            out.append(("E2", f"Slide {n}: shown.body is the list of every other line the audience sees on the slide, one line each "
+                              "(a table row as 'a | b | c'); [] when there is none."))
+    return out
+
+
+def clip(text, size: int = 80) -> str:
+    text = flat(text)
+    return text if len(text) <= size else text[:size - 3] + "..."
+
+
+def check_added(sk: dict) -> list[tuple[str, str]]:
+    """E7: an external deck declares the slide count of the source deck the material names, and every slide beyond it
+    carries the person's approval. The engine cannot see the approval: it checks the declaration only."""
+    if "source_slides" not in sk:
+        return [("E7", "Declare source_slides: the number of slides in the source deck the material names, or null when it names none.")]
+    n, slides, added = sk.get("source_slides"), sk.get("slides"), sk.get("added", [])
+    count = len(slides) if isinstance(slides, list) else 0
+    out = []
+    whole = isinstance(n, int) and not isinstance(n, bool)
+    if n is not None and (not whole or n < 1):
+        out.append(("E7", f"source_slides must be the number of slides in the source deck (1 or more), or null when there is none, not {n!r}."))
+    if not isinstance(added, list):
+        return out + [("E7", "added must be a list of {slide, approved_by: \"user\", why}.")]
+    approved = set()
+    for i, a in enumerate(added):
+        slide = a.get("slide") if isinstance(a, dict) else None
+        if (not isinstance(a, dict) or a.get("approved_by") != "user" or not real_text(a.get("why"))
+                or not isinstance(slide, int) or isinstance(slide, bool) or not 1 <= slide <= count):
+            out.append(("E7", f"added[{i}] must be {{slide, approved_by: \"user\", why}}: the number of a slide of this deck, the person's "
+                              "approval, and the reason they gave."))
+        else:
+            approved.add(slide)
+    if whole and n >= 1 and count > n and len(approved) < count - n:
+        out.append(("E7", f"The deck has {count} slides and the source deck {n}. Each slide beyond the source deck needs the person's "
+                          f"approval recorded in added ({len(approved)} recorded, {count - n} needed). A first proposal draws a reaction; "
+                          "ask the person before adding a slide, or leave it out."))
+    return out
+
+
+def check_storyline(text: str, sk: dict, external: bool = False) -> list[tuple[str, str]]:
+    """L3: the numbered items of the document are the slide titles, in order. For an external deck they are the shown
+    headlines, which is what the audience sees."""
+    slides = sk.get("slides") or []
+    want = [norm(str((s.get("shown") or {}).get("headline", "") if isinstance(s.get("shown"), dict) else "")) if external
+            else norm(str(s.get("title", ""))) for s in slides]
     got = []
     for _, line, code in body_lines(text):
         m = re.match(r"^(\d+)[.)]\s+(.*)$", line) if not code else None
         if m:
             got.append(norm(WAIVER.sub("", m.group(2))))
     if got != want:
+        what = "shown headlines" if external else "slide titles"
         first = next((i for i, (a, b) in enumerate(zip(got, want), 1) if a != b), min(len(got), len(want)) + 1)
-        return [("L3", f"The document has {len(got)} numbered slide titles and the skeleton has {len(want)}; they first differ at slide {first}. "
-                       "List every slide title from the skeleton as a numbered item, in order, word for word.")]
+        return [("L3", f"The document has {len(got)} numbered {what} and the skeleton has {len(want)}; they first differ at slide {first}. "
+                       f"List every {what[:-1]} from the skeleton as a numbered item, in order, word for word.")]
     return []
 
 
