@@ -996,17 +996,22 @@ def purpose_step(doc: Path, job: dict) -> str:
         lines += ["The person corrected earlier proposals. Take the last correction in:",
                   *[f"  {c.get('at', '')}  {c['text']!r}" for c in corrections[-3:]], ""]
     prop = proposal(job)
+    deck = (["This is a deck. Its end state must not need the deck to state the presenter's own ask (not 'the deck asks for a",
+             "second meeting'): the ask is the presenter's to make in the room, and a deck for people outside hides it. Write the end",
+             "state as what can be seen once the deck has done its work, such as the audience asking the next question."]
+            if spec.get("output") == "deck" else [])
     if not prop:
         return NL.join(lines + [
             "Draft the four parts from what the person said, in their language. Leave none blank and add nothing they did not say:",
             "the draft is a proposal, and it becomes the purpose only when the person confirms it.",
-            *[f"  {k:<8} {PART_HELP[k]}" for k in PARTS],
+            *[f"  {k:<8} {PART_HELP[k]}" for k in PARTS], *deck,
             f"Register it: {register_line(doc)}",
             f"Then: {ME} next {d}  (it prints the card to ask)"])
     card = purpose_card(prop)
     yes, no = card["options"][0]["label"], card["options"][1]["label"]
     return NL.join(lines + [
         "Registered proposal (not yet the purpose):", *[f"  {k:<8} {prop[k]}" for k in PARTS], "",
+        *([*deck, "If this end state needs the deck to state the ask, register a new proposal before you ask the card.", ""] if deck else []),
         "Ask the person with AskUserQuestion. Use exactly this card, as the only question of the call:",
         json.dumps(card, ensure_ascii=False, indent=1),
         f"The card-answer hook records the answer: {yes!r} confirms this purpose. {no!r}, or anything the person types, is kept",

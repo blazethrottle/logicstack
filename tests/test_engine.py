@@ -1813,6 +1813,17 @@ def docs_match_the_code(c: Case) -> None:
     c.expect("| `purpose` |" in brief, "the reviewer brief has no purpose failure to look for")
     # R-8: on a deck for people outside the reviewer reports shown copy that is broken; the ban on wording comments covers
     # the hidden layer and other tasks only
+    # R-9: the slides guide and PROCESS.md say plainly what the code catches, what only the reviewer catches and what nobody
+    # catches, for each of the five faults; the purpose step of a deck says its end state must not need the deck to ask
+    for name in ("specs/slides/guide.md", "docs/PROCESS.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        c.expect(all(w in text for w in ("What the code catches", "What only the reviewer catches", "What nobody catches"))
+                 and all(w in text for w in ("cover", "polite", "source deck", "plain text", "explain")),
+                 f"{name} does not say, for each fault, what the code catches, what only the reviewer catches and what nobody catches")
+    k = c.new() / "purpose-deck.md"
+    call("start", "slides", k)
+    out = call("next", k)[1]
+    c.expect("must not need the deck to state" in out, f"the purpose step of a deck does not say its end state must not need the deck to state the ask: {out[:900]!r}")
     style = next((l for l in brief.splitlines() if l.startswith("- No style")), "")
     c.expect("| `broken` |" in brief and "| `unsourced` |" in brief and "shown copy" in style and "hidden layer" in style,
              f"the reviewer brief has no broken rule, or its ban on wording comments still covers the shown copy: {style!r}")

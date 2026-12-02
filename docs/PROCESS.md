@@ -91,6 +91,20 @@ Copy rewritten after a review is read by nobody, so the stamp of an external dec
 
 After the stamp, `ENGINE deck <doc> <file.pptx>` reads each slide's text (the runs of a paragraph joined, zero-width characters dropped), its speaker notes, its comments (legacy and modern), the alt text and titles of its shapes and pictures, and the file's properties (standard library, slide order from `presentation.xml`). It needs a valid stamp. For an external deck it fails when the file has another number of slides, misses a stamped headline, shows text that is not in that slide's stamped shown layer (page numbers and the declared footer aside), or carries speaker notes or comments: the file itself is sent, so its notes and comments are seen. E4 and E6 also read the alt text and the title, subject, keywords and description properties; the author-like properties (creator, last modified by, company, manager) are reported, not checked. It does not read the slide master and layouts, charts, SmartArt, embedded objects or the pixels of pictures. It keeps one record per file hash in the job and logs each check with the file's hash and the stamp. `verify` and `next` list every file checked against the current stamp with its result, so a pass on one file does not hide a failure of another, and a record the log does not show does not count. The Stop hook blocks the turn once while a .pptx in the document's folder, changed after the job started, has not passed the check against the current stamp (the skeleton's `source_file` aside). For an internal deck, `deck` only reports.
 
+#### What the code catches, what only the reviewer catches, what nobody catches
+
+Takeaway: for each of the five faults of a first proposal, the code catches the words it can match, the reviewer catches the same fault in other words, and the rest is said in the report.
+
+| fault | What the code catches | What only the reviewer catches | What nobody catches |
+|---|---|---|---|
+| the cover states the presenter's ask | E6 on the shown copy, the slide file and its properties | `exposed`, `inferred`, `broken` for an ungrammatical cover | an ask in words neither the hidden list nor the reviewer covers |
+| long sentences that explain | E3, E5 (provisional limits) | `wordy` | a slow line within the limits that the reviewer lets through |
+| written polite endings | E4 on the shown copy and on everything `deck` reads | nothing more | text `deck` does not read (master, layouts, charts, SmartArt, embedded objects, text inside pictures) |
+| content the source deck lacked | E7: every slide's `from`, and the person's added card for a new slide | `unsourced`, only with a `source_file` | false source pages without a `source_file`; everything when `source_slides` is null |
+| the aim, plan or strategy in plain text | E6 runs and literals | `exposed` | a paraphrase the reviewer misses; what `hidden` leaves out |
+
+Copy rewritten after the review is caught by F6; nothing proves the reviewer read it (see below).
+
 ### What the stamp does not prove
 
 - That a reviewer ran. Nothing attests the reviewer's run: an agent could write an empty review itself. F6 proves that a review was recorded for the final shown copy, not that anyone read it.

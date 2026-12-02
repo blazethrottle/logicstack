@@ -42,6 +42,20 @@ Each slide keeps its claim apart from the words the audience sees. The gate read
 
 The gate checks every shown line. The headline is short and the slide shows little (E3, E5, provisional limits set in the slides spec). No shown line has a Korean written polite ending (E4) or shows a run of a hidden sentence: two English words in a row, or in Korean 2 or more words and 4 or more syllables, compared without spaces or particles (E6). Each slide says where its content comes from, and a new one carries the person's approval on the added card (E7).
 
+### Who catches what
+
+Takeaway: the code catches the words it can match; only the reviewer catches the same fault said in other words; some of it nobody catches, and you say so when you report.
+
+| fault | What the code catches | What only the reviewer catches | What nobody catches |
+|---|---|---|---|
+| The cover states your ask | a run of a hidden sentence or a hidden literal on any slide, in the slide file and in its properties (E6) | the ask said in other words (`exposed`), and what it infers from the shown copy alone (`inferred`) | an ask in words that neither the hidden list nor the reviewer covers |
+| Long sentences that explain instead of landing | a headline or a slide over the provisional limits (E3, E5) | a line within the limits that still explains (`wordy`) | a slow line the reviewer lets through |
+| Written polite endings | 입니다, 습니다, 합니다 and the like at the end of a line or before more text, also in the slide file, its notes, comments, alt text and properties (E4) | nothing more | text the deck check does not read: the master and layouts, charts, SmartArt, embedded objects, text inside a picture |
+| Content the source deck lacked | a slide that names no source pages, pages beyond the source deck, or new without the person's added card (E7) | shown copy that is not on the pages its `from` claims (`unsourced`), only when `source_file` is given | false source pages when no `source_file` is given; everything when `source_slides` is null |
+| Your aim, plan or strategy in plain text | a run of a hidden sentence or a hidden literal (E6) | a paraphrase that gives it away (`exposed`) | a paraphrase the reviewer misses, and anything left out of `hidden` |
+| Ungrammatical or machine-written copy | nothing | `broken` | a broken line the reviewer misses |
+| Copy rewritten after the review | shown copy the last review did not record (F6) | nothing more | that a reviewer really read it: an agent can write a review itself |
+
 ### What to do at each stage
 
 1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, the explain form if the deck recommends a choice. Turn it into one point per slide. Read the points in order: they must make the argument on their own.
