@@ -21,6 +21,10 @@
 | L3 | lint | The storyline document lists the skeleton's slide titles (an external deck: the shown headlines) as numbered items, in the same order |
 | E1 | type | A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; exposure starts with the word external or internal (외부 or 내부) |
 | E2 | type | An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word |
+| E3 | lint | A shown headline is short. Provisional limit, set in the slides spec: 30 characters without spaces when it holds Hangul, otherwise 12 words |
+| E4 | lint | No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, 해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes |
+| E5 | lint | A slide shows little. Provisional limit, set in the slides spec: headline and body together 120 characters without spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (a table's cells count) |
+| E6 | lint | No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the independent reviewer does the real check |
 | E7 | type | An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it records the person's approval and reason. The approval is declared by the writer: the engine cannot see it |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |

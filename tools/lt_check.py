@@ -57,6 +57,14 @@ RULES = {
                    "exposure starts with the word external or internal (외부 or 내부)"),
     "E2": ("type", "An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, "
                    "every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word"),
+    "E3": ("lint", "A shown headline is short. Provisional limit, set in the slides spec: 30 characters without spaces when it holds "
+                   "Hangul, otherwise 12 words"),
+    "E4": ("lint", "No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, "
+                   "해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes"),
+    "E5": ("lint", "A slide shows little. Provisional limit, set in the slides spec: headline and body together 120 characters without "
+                   "spaces when they hold Hangul, otherwise 40 words, and at most 4 body lines (a table's cells count)"),
+    "E6": ("lint", "No shown line repeats two content words in a row from a hidden sentence, or a hidden literal. A cheap net: the "
+                   "independent reviewer does the real check"),
     "E7": ("type", "An external deck declares the source deck's slide count (or null when the material names none); each slide beyond it "
                    "records the person's approval and reason. The approval is declared by the writer: the engine cannot see it"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
@@ -591,6 +599,117 @@ def check_layers(sk: dict, must_hide=()) -> list[tuple[str, str]]:
 def clip(text, size: int = 80) -> str:
     text = flat(text)
     return text if len(text) <= size else text[:size - 3] + "..."
+
+
+HANGUL = re.compile(r"[가-힣]")
+# E4: a Korean sentence that ends in a polite or written form: the -ㅂ니다 family (입니다, 습니다, 합니다, 됩니다, 드립니다),
+# its question (-ㅂ니까), the imperative and propositive (십시오, 하시오, 갑시다) and the -요 forms (세요, 해요, 예요, 이에요,
+# 어요, 죠 ...). The ending must close the word: a noun that ends in 요 (필요, 중요, 수요, 주요, 개요) is not one of them.
+POLITE = re.compile(r"(?:니다|니까|시오|시다|세요|셔요|해요|예요|에요|아요|어요|여요|죠|지요|네요|군요|래요|대요|나요|까요|게요|걸요|데요"
+                    r"|돼요|줘요|봐요|와요|워요|져요|려요)(?![가-힣])")
+# E6 compares content words: function words are dropped, and a Korean word loses one verb ending and then one particle,
+# so that 투자를 and 투자, 요청드립니다 and 요청 are one word. Both sides are reduced the same way. Short words such as
+# one, more, 한, 번, 더 stay: "one more meeting" is how an ask is worded.
+STOP_EN = set("a an the and or but nor of to in on at by for with from into onto about as than then so if is are was were be "
+              "been being am do does did have has had will would shall should can could may might must we our ours us you your "
+              "yours they their them it its this that these those i my me he him his she her there here which who whom what not no".split())
+STOP_KO = {"우리", "저희", "그리고", "그러나", "하지만", "또한", "및", "등", "위해", "위한", "통해", "대한", "대해", "함께", "이", "그", "저",
+           "것", "수", "있", "없", "있다", "없다", "있는", "없는", "있어", "하다", "되다", "이다", "이것", "그것", "때문", "때문에"}
+KO_ENDINGS = sorted(["드리겠습니다", "하겠습니다", "하였습니다", "했습니다", "됐습니다", "드립니다", "합니다", "됩니다", "입니다", "습니다",
+                     "하세요", "드려요", "해요", "이에요", "예요", "하였다", "했다", "한다", "하다", "하는", "하고", "하여", "하며", "하면",
+                     "하기", "해서", "하자", "할", "함", "해", "되었다", "됐다", "된다", "되다", "되는", "되고", "되어", "돼", "된", "됨",
+                     "드린다", "드리는", "드려", "드림", "이다", "이며", "이고", "였다", "는다", "이라는", "라는"], key=len, reverse=True)
+KO_PARTICLES = sorted(["에서는", "으로는", "에게서", "에서", "에게", "한테", "까지", "부터", "처럼", "보다", "으로", "이나", "에는", "과의",
+                       "와의", "로는", "은", "는", "이", "가", "을", "를", "의", "에", "와", "과", "로", "도", "만", "께"], key=len, reverse=True)
+WORD = re.compile(r"[0-9a-z가-힣]+")
+
+
+def squash(text) -> str:
+    """Text without whitespace, in compatibility form and lower case: how a literal or a deck file's text is compared."""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(text or ""))).lower()
+
+
+def content_words(text: str) -> list[str]:
+    """The content words of a text, in order, each reduced as E6 compares them."""
+    out = []
+    for w in WORD.findall(unicodedata.normalize("NFKC", str(text or "")).lower()):
+        if HANGUL.search(w):
+            for e in KO_ENDINGS:
+                if w.endswith(e) and len(w) > len(e):
+                    w = w[:-len(e)]
+                    break
+            for p in KO_PARTICLES:
+                if w.endswith(p) and len(w) - len(p) >= 2:
+                    w = w[:-len(p)]
+                    break
+            if w in STOP_KO:
+                continue
+        elif w in STOP_EN:
+            continue
+        elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.append(w)
+    return out
+
+
+def gives_away(line: str, sentences, literals, names=()) -> str:
+    """What a shown line gives away, or "": a hidden literal it contains, or two content words in a row it shares with a
+    hidden sentence. A pair made only of words from names (the proper names the audience may see) does not count."""
+    for lit in literals:
+        if squash(lit) and squash(lit) in squash(line):
+            return f"the hidden literal {lit!r}"
+    named = {w for n in names if isinstance(n, str) for w in content_words(n)}
+    words = content_words(line)
+    pairs = [(a, b) for a, b in zip(words, words[1:]) if not (a in named and b in named)]
+    for s in sentences:
+        sw = content_words(s)
+        hit = next((p for p in pairs if p in set(zip(sw, sw[1:]))), None)
+        if hit:
+            return f"'{hit[0]} {hit[1]}' from the hidden sentence {clip(s, 60)!r}"
+    return ""
+
+
+def polite_ending(line: str) -> str:
+    m = POLITE.search(str(line or ""))
+    return m.group(0) if m else ""
+
+
+def check_shown(sk: dict, limits: dict) -> list[tuple[str, str]]:
+    """E3, E4, E5, E6: the words the audience sees on an external deck. limits are the provisional limits of the slides spec."""
+    out = []
+    sentences, literals = hidden_items(sk)
+    names = sk.get("names") if isinstance(sk.get("names"), list) else []
+    footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
+    for n, s in enumerate(sk.get("slides") if isinstance(sk.get("slides"), list) else [], 1):
+        shown = s.get("shown") if isinstance(s, dict) else None
+        if not isinstance(shown, dict):
+            continue
+        head = shown.get("headline") if isinstance(shown.get("headline"), str) else ""
+        body = [b for b in shown.get("body") or [] if isinstance(b, str)] if isinstance(shown.get("body"), list) else []
+        if HANGUL.search(head) and len(squash(head)) > limits["headline_chars"]:
+            out.append(("E3", f"Slide {n}: the headline {clip(head, 60)!r} has {len(squash(head))} characters without spaces (provisional "
+                              f"limit {limits['headline_chars']}). Land the message in the fewest words."))
+        elif not HANGUL.search(head) and len(head.split()) > limits["headline_words"]:
+            out.append(("E3", f"Slide {n}: the headline {clip(head, 60)!r} has {len(head.split())} words (provisional limit "
+                              f"{limits['headline_words']}). Land the message in the fewest words."))
+        everything = " ".join([head, *body])
+        size, cap, unit = ((len(squash(everything)), limits["slide_chars"], "characters without spaces") if HANGUL.search(everything)
+                           else (len(everything.split()), limits["slide_words"], "words"))
+        if size > cap or len(body) > limits["body_lines"]:
+            out.append(("E5", f"Slide {n} shows {size} {unit} in {len(body)} body line(s) (provisional limits {cap} and "
+                              f"{limits['body_lines']} lines). Cut what explains instead of landing."))
+        for line in [head, *body]:
+            ending = polite_ending(line)
+            if ending:
+                out.append(("E4", f"Slide {n}: {clip(line, 60)!r} ends in the written polite form {ending!r}. End on a noun or a phrase."))
+            leak = gives_away(line, sentences, literals, names)
+            if leak:
+                out.append(("E6", f"Slide {n}: {clip(line, 60)!r} shows {leak}. Say it another way, or leave it out."))
+    if footer and polite_ending(footer):
+        out.append(("E4", f"The footer {clip(footer, 60)!r} ends in a written polite form. End on a noun or a phrase."))
+    if footer and gives_away(footer, sentences, literals, names):
+        out.append(("E6", f"The footer {clip(footer, 60)!r} shows {gives_away(footer, sentences, literals, names)}."))
+    return out
 
 
 def check_added(sk: dict) -> list[tuple[str, str]]:

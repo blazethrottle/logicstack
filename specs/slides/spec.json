@@ -9,6 +9,7 @@
   "responses": ["understand", "feedback", "decide", "act"],
   "form": null,
   "output": "deck",
+  "shown_limits": {"provisional": true, "headline_chars": 30, "headline_words": 12, "slide_chars": 120, "slide_words": 40, "body_lines": 4},
   "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
   "inputs": [
     {"id": "audience", "ask": "Who is the audience, how much do they already know, and do they agree with you so far?", "why": "The order of the slides depends on whether the audience agrees."},

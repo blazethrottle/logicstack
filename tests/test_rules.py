@@ -161,10 +161,76 @@ EXTERNAL_PASS = {
 }
 
 
+LIMITS = json.loads((ROOT / "specs/slides/spec.json").read_text(encoding="utf-8"))["shown_limits"]
+FAULTS = json.loads((ROOT / "tests/fixtures/proposal-faults.logic.json").read_text(encoding="utf-8"))
+FAULTS_DOC = (ROOT / "tests/fixtures/proposal-faults.md").read_text(encoding="utf-8")
+
+
+def slide2(headline="물 없이 자라는 허브", body=(), hidden=None, names=None, footer=None):
+    """The corrected fixture with slide 2 showing other words, and optionally another hidden list, names or footer."""
+    def mut(s):
+        s["slides"][1]["shown"] = {"headline": headline, "body": list(body)}
+        if hidden is not None:
+            s["hidden"] = hidden
+        if names is not None:
+            s["names"] = names
+        if footer is not None:
+            s["footer"] = footer
+    return mut
+
+
+KO_GOAL = "벨로아 호텔 식음료 총괄과 한 번 더 미팅을 잡는다"
+EN_GOAL = "Get Veloa Hotel to try the Morayip herb wall in one restaurant"
+SHOWN_FAIL = {
+    "E3": [slide2("주방 바로 옆에서 매일 아침 자라는 신선한 허브 정원을 직접 만나는 첫 번째 제안"),        # 32 characters without spaces
+           slide2("Fresh herbs grow every morning right beside your kitchen in one small wall garden")],  # 13 words
+    "E4": [slide2(h) for h in ("제안드립니다", "함께합니다.", "감사합니다!", "확인해 주십시오", "연락 주세요", "같이 해요", "준비했어요",
+                                "저희 팀이에요", "좋아요", "할까요?", "그렇죠", "함께 갑시다", "요청드립니다…", "가능합니까?", "곧 연락드릴게요",
+                                "검토해 주시면 됩니다)", "새 메뉴예요.")]
+          + [slide2(body=["주 1회 방문합니다"]), slide2(footer="모라잎이 함께합니다")],
+    "E5": [slide2(body=["바질", "민트", "타임", "로즈마리", "세이지"]),                                    # five body lines
+           slide2(body=["허브 정원 " * 29]),                                                              # 124 characters with Hangul
+           slide2("Herbs beside the kitchen", body=["fresh basil mint and thyme picked every single morning by the cooks themselves"] * 3)],
+    "E6": [slide2("오늘 한 번 더 미팅을 요청", hidden=[KO_GOAL]),                                        # fault 1: the ask on the cover
+           slide2("A proposal to build kitchen herb gardens with your restaurants, and today we ask for one more meeting",
+                  hidden=["Get one more meeting with their head of food and drink"]),
+           slide2("Licensing our growing software", hidden=["Our real aim is to license our growing software to hotel chains next year"]),
+           slide2("Ready for Series A", hidden=["x y z", {"literal": "Series A"}]),
+           slide2(body=["레퍼런스 매장 확보"]),                                                            # fault 5: the plan in plain words
+           slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=[]),                                    # without names, a name pair counts
+           slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=[]),
+           slide2("Veloa Hotel, one restaurant", hidden=[EN_GOAL], names=["Veloa Hotel"]),                # names do not hide the ask
+           slide2(footer="시리즈 A 준비 중")],
+}
+SHOWN_PASS = {
+    "E3": [slide2("주방 바로 옆에서 매일 아침 자라는 신선한 허브 정원을 만나는 첫 번째 제안"),             # exactly 30
+           slide2("Fresh herbs grow every morning right beside your kitchen in one wall")],              # exactly 12 words
+    "E4": [slide2(h) for h in ("주방 옆 허브 정원", "필요한 것만", "중요한 이유", "수요 증가", "주요 고객", "개요", "다음 메뉴에 올릴 허브는?",
+                                "향 30% 감소", "한국 가요 차트", "고요한 주방", "매일 아침 수확", "Thank you for your time")],
+    "E5": [slide2(body=["바질", "민트", "타임", "로즈마리"])],
+    "E6": [slide2("벨로아 호텔 × 모라잎", hidden=[KO_GOAL], names=["벨로아 호텔", "모라잎"]),             # the names the audience sees
+           slide2("The Morayip herb wall for Veloa Hotel", hidden=[EN_GOAL], names=["Veloa Hotel", "Morayip herb wall"]),
+           slide2("다음 메뉴에 올릴 허브는?", hidden=[KO_GOAL]), slide2("Our sound, your stage", hidden=["our real aim is to license our sound engine"])],
+}
+# The five faults the owner named, each with the rule and the slide that must catch it in the fault fixture.
+FIVE_FAULTS = {"1: the cover is one long polite sentence that states the ask": [("E3", "Slide 1:"), ("E4", "Slide 1:"), ("E6", "Slide 1:")],
+               "2: the slides explain at length": [("E5", "Slide 2 ")],
+               "3: written polite endings": [("E4", "Slide 3:"), ("E4", "Slide 6:")],
+               "4: a track-record slide added to the source deck without the person's say": [("E7", "6 slides and the source deck 5")],
+               "5: the presenter's plan in plain text": [("E6", "Slide 4:")]}
+
+
 def external_rules() -> tuple[set, list]:
     proven, bad = set(), []
     checks = {"E2": lambda s: lt.check_layers(s, HIDE), "E7": lt.check_added, "L1": lambda s: lt.check_slides(s, True),
-              "L2": lambda s: lt.check_slides(s, True)}
+              "L2": lambda s: lt.check_slides(s, True), **{r: (lambda s: lt.check_shown(s, LIMITS)) for r in ("E3", "E4", "E5", "E6")}}
+    EXTERNAL_FAIL.update(SHOWN_FAIL)
+    EXTERNAL_PASS.update(SHOWN_PASS)
+    found = lt.check_shown(FAULTS, LIMITS) + lt.check_added(FAULTS)
+    for fault, needs in FIVE_FAULTS.items():
+        for rule, where in needs:
+            if not any(r == rule and where in m for r, m in found):
+                bad.append(f"fault {fault}: {rule} did not catch it ({where.strip(':')}) in tests/fixtures/proposal-faults.logic.json")
     base = {r for check in checks.values() for r, _ in check(PROPOSAL)}
     if base or lt.check_skeleton(PROPOSAL) or lt.check_doc(PROPOSAL_DOC, PROPOSAL) or lt.check_storyline(PROPOSAL_DOC, PROPOSAL, True):
         bad.append(f"the corrected external fixture does not pass: {sorted(base)}")
@@ -219,6 +285,7 @@ def shape_never_crashes():
                     lt.check_skeleton(s), lt.check_doc(DOC, s), lt.check_slides(s), lt.check_storyline(DOC, s), lt.check_task(s, spec)
                     lt.check_purpose(s, base["purpose"])
                     lt.check_slides(s, True), lt.check_storyline(DOC, s, True), lt.check_layers(s, [("goal", "x y")]), lt.check_added(s)
+                    lt.check_shown(s, LIMITS)
             except Exception as e:  # the point of the test: any exception here is the bug
                 bad.append(f"skeleton field {list(p)} = {w!r} crashed the checker: {e!r}")
                 break

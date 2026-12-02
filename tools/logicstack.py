@@ -606,7 +606,7 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     if deck:
         fails += lt.check_slides(sk, external)
         if external:
-            fails += lt.check_layers(sk, must_hide(job)) + lt.check_added(sk)
+            fails += lt.check_layers(sk, must_hide(job)) + lt.check_shown(sk, spec["shown_limits"]) + lt.check_added(sk)
         elif sk.get("exposure") not in (None, "internal"):
             fails.append(("E2", f"The skeleton says exposure: {sk.get('exposure')!r}, but the person's answer reads "
                                 f"{lt.exposure_of(job['inputs']) or 'nothing yet'}. Only the person's answer sets it."))
