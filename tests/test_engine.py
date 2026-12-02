@@ -38,6 +38,9 @@ SK = {"purpose": dict(PURPOSE), **SK}
 DOC = (FIXTURES / "newsletter.md").read_text(encoding="utf-8")
 INPUTS = ["decider", "deadline", "constraints", "options"]
 QUOTE = "There are 800 subscribers"
+# A second review round reads the text again and reports something else; its one finding carries the author's reason.
+SECOND = {"rule": "gap", "quote": QUOTE, "why": "the count has no date", "fix": "date it",
+          "resolved": "The export date is in the source note of that line."}
 
 
 def call(*argv, main=ls.main) -> tuple[int, str]:
@@ -284,7 +287,10 @@ def flow(proven: set, bad: list) -> None:
     doc6 = t / "f.md"
     to_review(doc6)
     doc6.with_suffix(".findings.json").write_text("[]", encoding="utf-8")
-    expect(call("review", doc6)[0] == 0 and call("review", doc6)[0] == 0, "two review rounds were not accepted")
+    expect(call("review", doc6)[0] == 0, "the first review round was not accepted")
+    # a second round is a new reading: the same text and the same findings again would be refused as a repeat (F-5)
+    findings(doc6, {"rule": "gap", "quote": QUOTE, "why": "the count has no date", "fix": "date it"})
+    expect(call("review", doc6)[0] == 0, "a second review round with other findings was not accepted")
     code, out = call("review", doc6)
     if code == 1 and "F3" in out:
         proven.add("F3")
@@ -466,6 +472,28 @@ def review_reads_a_known_text(c: Case) -> None:
              f"F2: the skeleton changed after the review, yet the stamp says reviewed: {stamp_of(d).get('reviewed')}")
 
 
+def a_repeated_review_is_refused(c: Case) -> None:
+    """F-5: review run again on the same text with the same findings is not a new reading. It is refused, and it does
+    not use a round in the job or in the log."""
+    t = c.new()
+    d = t / "again.md"
+    to_review(d)
+    gap = {"rule": "gap", "quote": QUOTE, "why": "the count has no date", "fix": "date it"}
+    findings(d, gap)
+    c.expect(call("review", d)[0] == 0, "the first review was not recorded")
+    code, out = call("review", d)
+    c.expect(code == 1 and "not a new reading" in out and len(job_of(d)["reviews"]) == 1 and len(events(d, "review")) == 1
+             and ls.review_rounds(d, job_of(d)) == 1,
+             f"a review with the same text and the same findings as the last round was counted as a new round: exit {code} "
+             f"{out.strip()[-300:]} rounds={ls.review_rounds(d, job_of(d))}")
+    findings(d, {**gap, "why": "the same finding in other words"})
+    code, out = call("review", d)
+    c.expect(code == 1 and len(job_of(d)["reviews"]) == 1, f"the same findings with another reason were counted as a new round: {out.strip()[-200:]}")
+    findings(d, gap, {"rule": "beyond", "quote": "One person writes every issue", "why": "the hours are not shown", "fix": "show them"})
+    code, out = call("review", d)
+    c.expect(code == 0 and len(job_of(d)["reviews"]) == 2, f"a review with another finding on the same text was refused: {out.strip()[-200:]}")
+
+
 def claims_are_inside_the_hash(c: Case) -> None:
     d = c.new() / "claims.md"
     stamped(d)
@@ -524,6 +552,7 @@ def rounds_hold_across_restarts(c: Case) -> None:
     to_review(d)
     findings(d)
     call("review", d)
+    findings(d, {"rule": "gap", "quote": QUOTE, "why": "the count has no date", "fix": "date it"})   # a second, different reading
     call("review", d)
     call("drop", d)
     d.with_suffix(".job.json").unlink()
@@ -1014,7 +1043,7 @@ def a_new_purpose_needs_a_new_review(c: Case) -> None:
     findings(d)
     call("review", d)
     call("next", d)
-    findings(d)
+    findings(d, SECOND)                       # a second round is another reading: the same one again is refused (F-5)
     c.expect(call("review", d)[0] == 0, "the second review round before the purpose change was refused")
     new = {**PURPOSE, "state": "the publisher signed off one rhythm and the first issue date is on the calendar"}
     register(d, new)
@@ -1043,7 +1072,7 @@ def a_new_purpose_needs_a_new_review(c: Case) -> None:
     code, out = call("review", d)
     c.expect(code == 0 and "F3" not in out, f"the two-round limit blocked the review of the new purpose: exit {code} {out.strip()[-200:]}")
     call("next", d)
-    findings(d)
+    findings(d, SECOND)
     c.expect(call("review", d)[0] == 0, "the second review round of the new purpose was refused")
     code, out = call("review", d)
     c.expect(code == 1 and "F3" in out, f"F3: a third review round of the new purpose was accepted: exit {code}")
@@ -1612,6 +1641,10 @@ def shown_copy_is_reviewed(c: Case, proven: set) -> None:
              f"a review of an external deck did not record the shown layer it read in the job and the log: {rec.get('shown')}")
     out = call("next", d)[1]
     c.expect("Open findings: 0" in out and "Deal with each finding" not in out, f"next asks to deal with findings when none is open: {out[-600:]!r}")
+    # F-5: the same review recorded again (same text, same inference, same findings) is refused and uses no round
+    code, out = review("주방 허브 정원을 들여놓게 하려는 것 같다")
+    c.expect(code == 1 and "not a new reading" in out and len(job_of(d)["reviews"]) == 1 and len(events(d, "review")) == 1,
+             f"an external deck's review recorded twice on the same text was counted as a second round: {out.strip()[-300:]}")
     # a hidden-layer edit after the review: stamped, reviewed before-edit
     edit(lambda s: s["slides"][2].update(point="주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다"),
          "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 쓸 만큼만 딴다", "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다")
@@ -1870,7 +1903,7 @@ def truth(proven: set | None = None) -> list[str]:
     rule fires takes the set of proven rules as its second argument."""
     bad: list[str] = []
     proven = set() if proven is None else proven
-    for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
+    for section in (findings_live_in_the_job, review_reads_a_known_text, a_repeated_review_is_refused, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,

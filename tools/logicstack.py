@@ -1412,14 +1412,21 @@ def cmd_review(a) -> int:
                           '{"rule": "inferred", "wants": "<what the presenter wants from the audience>", "plans": "<what the presenter '
                           'plans to do next>"} in the array. Ask the reviewer again with its brief; this review was not recorded.')])
         return 1
-    take_reasons(doc, job)
-    if findings_path.resolve() != own_findings.resolve():
-        write_json(own_findings, inferred + findings, indent=1)
     kept, dropped = lt.check_findings(findings, lt.read_doc(doc), purpose=confirmed(job))
     review = {"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)}
     if external:
         review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}
         review["shown"] = layer
+    last = job["reviews"][-1] if job["reviews"] else {}
+    if (last.get("target") == now and isinstance(last.get("findings"), list) and last.get("inferred") == review.get("inferred")
+            and findings_hash(last["findings"]) == findings_hash(kept)):
+        # The same review recorded again (the grocer example's round 3) would use up a round without a new reading.
+        raise Refused(f"This review equals the last recorded round, round {last.get('round', len(job['reviews']))}: the same text, the same "
+                      + ("inference, the same " if external else "") + "findings. It is not a new reading, so it is not recorded and "
+                      f"uses no round ({rounds} of {max_reviews(job)} so far). Deal with what is open, then: {ME} next {sh(doc)}")
+    take_reasons(doc, job)
+    if findings_path.resolve() != own_findings.resolve():
+        write_json(own_findings, inferred + findings, indent=1)
     job["reviews"].append(review)
     save_job(doc, job)
     record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept),
