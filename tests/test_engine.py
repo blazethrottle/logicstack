@@ -1485,6 +1485,91 @@ def added_slide_needs_the_card(c: Case) -> None:
     c.expect(code == 0 and "compares nothing" in out, f"a deck with no source deck did not pass, or did not say that nothing is compared: {out.strip()[-400:]}")
 
 
+def shown_copy_is_reviewed(c: Case, proven: set) -> None:
+    """R-2, F6: an external deck is stamped only with shown copy a review read. Each review records the shown layer; at
+    the stamp it may differ only by deleted lines or slides. Hidden-layer and storyline edits stay reviewed: before-edit.
+    An external deck gets three rounds, and a later round reads only shown, the hidden list and the last inference."""
+    t = c.new()
+    d = t / "copy.md"
+    external_job(d)
+    sk, md = json.loads(json.dumps(PROPOSAL_SK)), PROPOSAL_MD
+    write_skeleton(d, sk)
+    call("check", d)
+    d.write_text(md, encoding="utf-8")
+    call("check", d)
+
+    def review(wants: str) -> tuple[int, str]:
+        call("next", d)
+        findings(d, {"rule": "inferred", "wants": wants, "plans": "시범 설치를 제안하려는 것 같다"})
+        return call("review", d)
+
+    def edit(change, old: str, new: str) -> None:
+        nonlocal md
+        change(sk)
+        write_skeleton(d, sk)
+        assert old in md, old
+        md = md.replace(old, new)
+        d.write_text(md, encoding="utf-8")
+
+    code, out = review("주방 허브 정원을 들여놓게 하려는 것 같다")
+    rec = (job_of(d)["reviews"] or [{}])[-1]
+    c.expect(code == 0 and [x[:1] for x in ((rec.get("shown") or {}).get("slides") or [])[1:2]] == [["하루 만에 향 30% 감소"]]
+             and isinstance((events(d, "review") or [{}])[-1].get("shown"), str),
+             f"a review of an external deck did not record the shown layer it read in the job and the log: {rec.get('shown')}")
+    out = call("next", d)[1]
+    c.expect("Open findings: 0" in out and "Deal with each finding" not in out, f"next asks to deal with findings when none is open: {out[-600:]!r}")
+    # a hidden-layer edit after the review: stamped, reviewed before-edit
+    edit(lambda s: s["slides"][2].update(point="주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다"),
+         "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 쓸 만큼만 딴다", "숨김 논점: 주방 옆 1제곱미터 벽에서 매일 아침 필요한 만큼 딴다")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and stamp_of(d).get("reviewed") == "before-edit", f"a hidden-layer edit after the review blocked the stamp: {out.strip()[-300:]}")
+    # a deleted line: still the copy the review read
+    edit(lambda s: s["slides"][1]["shown"]["body"].pop(), "   - 주방에 닿을 땐 이미 지친 잎\n", "")
+    c.expect(call("check", d)[0] == 1 and job_of(d)["stage"] == "review", "an edit after the stamp did not reopen the job")
+    code, out = call("stamp", d)
+    c.expect(code == 0, f"a shown line deleted after the review blocked the stamp: {out.strip()[-300:]}")
+    # a rewritten headline: nobody read it, so no stamp until a review of the final shown copy
+    edit(lambda s: s["slides"][4]["shown"].update(headline="다음 메뉴의 허브는?"), "5. 다음 메뉴에 올릴 허브는?", "5. 다음 메뉴의 허브는?")
+    call("check", d)
+    code, out = call("stamp", d)
+    f6 = code == 1 and "FAIL F6" in out and "다음 메뉴의 허브는?" in out and "final shown copy" in out
+    c.expect(f6, f"F6: an external deck was stamped with a shown line no review read: {out.strip()[-400:]}")
+    out = call("next", d)[1]
+    task = out[out.find("later round"):] if "later round" in out else ""
+    c.expect(task and f"shown {ls.sh(d.resolve())} --hidden" in task and "Do not start another review" not in out
+             and "only" in task and "3" in out, f"next does not hand out the cheap later-round review of the final shown copy: {out[-900:]!r}")
+    code, out = call("shown", d, "--hidden")
+    c.expect(code == 0 and PROPOSAL_SK["hidden"][0] in out and "주방 허브 정원을 들여놓게 하려는 것 같다" in out and "다음 메뉴의 허브는?" not in out,
+             f"shown --hidden does not print the hidden list and the last inference alone: {out[:500]!r}")
+    code, out = review("허브 정원을 들여놓게 하려는 것 같다")
+    code2, out2 = call("stamp", d)
+    c.expect(code == 0 and code2 == 0 and call("verify", d)[0] == 0, f"a review of the final shown copy did not let the stamp through: {out2.strip()[-300:]}")
+    # the job file's record of the shown copy is checked against the log
+    saved = d.with_suffix(".job.json").read_text(encoding="utf-8")
+    job = job_of(d)
+    job["reviews"][-1]["shown"]["slides"][0][0] = "다른 제목"
+    ls.save_job(d, job)
+    code, out = call("verify", d)
+    f6 &= code == 1
+    c.expect(code == 1, f"verify passed a job whose recorded shown copy was edited by hand: {out.strip()[-300:]}")
+    d.with_suffix(".job.json").write_text(saved, encoding="utf-8")
+    # round 3 is the last; after it, copy that changed again cannot be stamped and is reported as a draft
+    edit(lambda s: s["slides"][0]["shown"].update(headline="주방 옆 허브"), "1. 주방 옆에서 자라는 허브", "1. 주방 옆 허브")
+    call("check", d)
+    code, out = review("허브 정원 제안 같다")
+    c.expect(code == 0 and call("stamp", d)[0] == 0, f"an external deck did not get a third review round: {out.strip()[-300:]}")
+    edit(lambda s: s["slides"][0]["shown"].update(headline="주방 옆 작은 허브"), "1. 주방 옆 허브", "1. 주방 옆 작은 허브")
+    call("check", d)
+    code, out = call("stamp", d)
+    nxt = call("next", d)[1]
+    c.expect(code == 1 and "FAIL F6" in out and "draft" in nxt and "주방 옆 작은 허브" in nxt,
+             f"with its three rounds used, changed shown copy was stamped, or next does not say to report a draft: {out.strip()[-300:]} {nxt[-500:]!r}")
+    code, out = review("x y z w")
+    c.expect(code == 1 and "F3" in out, f"an external deck got a fourth review round: {out.strip()[-200:]}")
+    if f6:
+        proven.add("F6")
+
+
 def a_slide_shows_one_table(c: Case) -> None:
     """R-7: shown prints a slide's table rows, and the example builder puts the cells in the slide file, where the deck
     check reads them as the slide's own text."""
@@ -1587,9 +1672,14 @@ def old_slides_stamps_still_verify(c: Case) -> None:
 def examples_carry_engine_stamps(c: Case) -> None:
     loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md") if p.name != "README.md")
     c.expect(not loose_docs, f"examples/ holds documents outside a task folder: {loose_docs}")
+    readme = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
     for doc in sorted((ROOT / "examples").glob("*/*.md")):
         code, out = call("verify", doc)
-        c.expect(code == 0, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
+        # F6 applies to every external stamp: one whose final shown copy no review read is a draft until a real review,
+        # and the examples README must say so for that file.
+        waits = (code == 1 and "no review read" in out and any(doc.name in l and "waits for a review of its final shown copy" in l
+                                                                for l in readme.splitlines()))
+        c.expect(code == 0 or waits, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
         # The deck file of an external example is not shipped: its builder must make the very file the deck check recorded.
         rec = job_of(doc).get("deck") if doc.with_suffix(".job.json").is_file() else None
         if rec:
@@ -1660,7 +1750,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, added_slide_needs_the_card, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

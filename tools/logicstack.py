@@ -58,6 +58,8 @@ ACCEPTS = {
     "stamp": {"review"},
 }
 MAX_REVIEWS = 2
+# A deck for people outside gets one more round, so that copy rewritten after a review can still be read by one (F6).
+MAX_REVIEWS_EXTERNAL = 3
 NL = chr(10)
 SKIP = {".git", ".claude", "node_modules", ".venv", "venv", "dist", "build"}
 PARTS = lt.PURPOSE_PARTS
@@ -615,6 +617,30 @@ def limit_rounds(doc: Path, job: dict) -> int:
     return review_rounds(doc, job) - superseded(doc, job)
 
 
+def max_reviews(job: dict) -> int:
+    """The review rounds a document may take: two, and three for a deck for people outside (F3)."""
+    return MAX_REVIEWS_EXTERNAL if is_external(job) else MAX_REVIEWS
+
+
+def shown_problem(doc: Path, job: dict, sk: dict) -> str:
+    """F6: why the shown copy of a deck for people outside is not copy a review read, or "". The last review since the
+    current purpose records the shown layer it read; the copy now may differ from it only by deleted lines or slides."""
+    reviews = current_reviews(doc, job)
+    if not reviews:
+        return ""
+    read = reviews[-1].get("shown")
+    if not isinstance(read, dict) or not isinstance(read.get("slides"), list):
+        return (f"No review read the shown copy of {doc.name}: its last review recorded no shown layer, so nothing shows that a "
+                f"reviewer read the words the audience will see. The stamp needs a review of the final shown copy: {ME} next {sh(doc)}")
+    unread = lt.unread_lines(read, lt.shown_layer(sk))
+    if not unread:
+        return ""
+    more = f" and {len(unread) - 1} more line(s)" if len(unread) > 1 else ""
+    return (f"The shown copy of {doc.name} changed after the last review: {lt.clip(unread[0], 70)!r}{more} is not in the copy the "
+            f"reviewer read, and only deleted lines or slides keep a review. The stamp needs a review of the final shown copy: "
+            f"{ME} next {sh(doc)}")
+
+
 def purpose_changed(doc: Path) -> str:
     return (f"The purpose changed after the last review: the person confirmed a new purpose, and no review since has checked "
             f"{doc.name} against it. A new independent review is needed: {ME} next {sh(doc)}")
@@ -660,6 +686,8 @@ def log_disagrees(doc: Path, job: dict) -> str:
             return head + f"review {n} kept {ev.get('kept')} finding(s) in the log and {kept_count(rec)} in the job." + tail
         if isinstance(ev.get("findings"), str) and (not isinstance(rec.get("findings"), list) or findings_hash(rec["findings"]) != ev["findings"]):
             return head + f"the findings review {n} kept are not the ones the log recorded." + tail
+        if isinstance(ev.get("shown"), str) and (not isinstance(rec.get("shown"), dict) or lt.layer_hash(rec["shown"]) != ev["shown"]):
+            return head + f"the shown copy review {n} read is not the one the log recorded." + tail
     return ""
 
 
@@ -689,6 +717,10 @@ def job_problem(doc: Path, job: dict, sk: dict) -> str:
             return f"The stamp of {doc.name} does not record the purpose confirmation its job holds, so the stamp is not backed by it."
         if not current_reviews(doc, job):
             return "The stamp matches, but it is not backed by a review. " + purpose_changed(doc)
+        if stamp.get("exposure") == "external":
+            unread = shown_problem(doc, job, sk)
+            if unread:
+                return "The stamp matches, but it carries shown copy no review read (F6). " + unread
         fails = lt.check_purpose(sk, conf)
         if fails:
             return fails[0][1]
@@ -945,7 +977,7 @@ def list_open(found: list[dict]) -> list[str]:
 
 def hand_out(doc: Path, job: dict) -> None:
     """Record the text the review task is handed out for, so that review refuses findings about any other text."""
-    if job["stage"] != "review" or limit_rounds(doc, job) >= MAX_REVIEWS:
+    if job["stage"] != "review" or limit_rounds(doc, job) >= max_reviews(job):
         return
     target = content(doc)
     if target and job.get("review_target") != target:
@@ -1080,24 +1112,33 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           "In Claude Code a hook reruns these rules after every write. While you are mid-edit, finish the edit, then run check.",
                           f"Shape and common failures: {sh(spec['guide'])}", f"Then: {ME} check {d}"])
     if stage == "review":
-        reviews, rounds = current_reviews(doc, job), limit_rounds(doc, job)
+        reviews, rounds, limit = current_reviews(doc, job), limit_rounds(doc, job), max_reviews(job)
+        external = is_external(job)
         lines = [head, *added_block(doc, job), *source_note(doc, job)]
         sk = lt.load_skeleton(sk_path) if sk_path.is_file() else {}
-        source = source_path(doc, sk) if is_external(job) else None
+        source = source_path(doc, sk) if external else None
+        handed = ["The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
+                  "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
         task = [f"give it two paths only: {sh(doc.resolve())} and {sh(sk_path.resolve())}. Do not review your own text.",
                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}",
                 *(["This deck is for people outside. Also give the reviewer this command, which prints only what the audience sees:",
                    f"  {ME} shown {sh(doc.resolve())}",
                    "It runs it first and, before it opens either path, writes down what it believes the presenter wants and plans",
                    "({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...} in its array; review refuses an array without it, F5)."]
-                  if is_external(job) else []),
+                  if external else []),
                 *([f"Also give it the source deck the skeleton names: {sh(source.resolve())}. It reads the pages each slide claims in",
                    "from and reports a slide whose shown copy is not on them (unsourced)."] if source is not None and source.is_file() else []),
-                "The review counts for the text it was handed out for. If you edit the document or the skeleton before you run review,",
-                "the engine refuses the findings: get a fresh review of the current text, or re-run next."]
-        if not reviews and rounds >= MAX_REVIEWS:
-            lines += [f"This document already had {rounds} review rounds in earlier jobs (the log counts them across jobs), and a third is refused.",
-                      "This job has no review of its own, so it cannot be stamped. Report the document as a draft and say why."]
+                *handed]
+        # A later round on a deck for people outside reads the shown copy only, so it costs little: the first round read the rest.
+        later = [f"give it only these two commands, not the paths of the document or the skeleton. First {ME} shown {sh(doc.resolve())}:",
+                 "from that alone it writes its inference ({\"rule\": \"inferred\", \"wants\": ..., \"plans\": ...}, F5). Only then",
+                 f"{ME} shown {sh(doc.resolve())} --hidden, which prints the hidden list and the last round's inference. It reads",
+                 "nothing else, and reports shown lines that give a hidden item away (exposed), explain instead of landing (wordy) or",
+                 "read as ungrammatical or machine-written (broken). Do not review your own text.",
+                 f"Save its JSON array as {sh(findings_path)}, then run: {ME} review {d}", *handed]
+        if not reviews and rounds >= limit:
+            lines += [f"This document already had {rounds} review rounds in earlier jobs (the log counts them across jobs), and the limit "
+                      f"is {limit}.", "This job has no review of its own, so it cannot be stamped. Report the document as a draft and say why."]
         elif not reviews:
             if job["reviews"]:
                 lines += [f"The purpose changed after the last review: the {len(job['reviews'])} review(s) this job recorded checked the text",
@@ -1107,23 +1148,38 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
         else:
             found = open_findings(doc, job)
             current = reviews[-1].get("target") == content(doc)
-            lines += [f"Review rounds so far: {rounds}" + (" since the person confirmed the current purpose" if superseded(doc, job) else "")
+            unread = shown_problem(doc, job, sk) if external else ""
+            lines += [f"Review rounds so far: {rounds} of {limit}" + (" since the person confirmed the current purpose" if superseded(doc, job) else "")
                       + f". Open findings: {len(found)}. The last review read "
                       + ("this text." if current else "an earlier text (the document or the skeleton changed since)."),
-                      *list_open(found), "Deal with each finding in the document. " + CLOSE,
+                      *list_open(found), *(["Deal with each finding in the document. " + CLOSE] if found else []),
                       *([f"From the shown copy alone the reviewer inferred that you want: {reviews[-1]['inferred']['wants']!r}",
                          f"and plan: {reviews[-1]['inferred']['plans']!r}. Compare it with hidden: what it got right, the slides give away.",
                          "A missing finding is answered by asking the person on the added card, never by adding a slide alone: a slide",
                          "whose content the source deck lacks is marked new, and the card next prints asks the person (E7)."]
-                        if is_external(job) and isinstance(reviews[-1].get("inferred"), dict) else []),
-                      f"Then stamp: {ME} stamp {d}",
-                      "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is."]
-            if rounds < MAX_REVIEWS:
-                lines += ["Do not start another review on your own. One more round is accepted (two in total) only when the person asked",
-                          f"for a review of the final text. For it, first run {ME} next {d} so that the engine hands out the current text,",
-                          "then spawn the reviewer again and " + task[0], *task[1:]]
+                        if external and isinstance(reviews[-1].get("inferred"), dict) else [])]
+            if unread and rounds < limit:
+                lines += [f"The stamp needs a review of the final shown copy (F6). {unread.split(': ' + ME)[0]}.",
+                          f"Get that review now, a later round ({rounds + 1} of {limit}). First run {ME} next {d} so that the engine hands",
+                          "out the current text, then spawn the logic-adversary agent and " + later[0], *later[1:],
+                          "Edits to the hidden layer or the storyline alone, and deleted shown lines, need no new review."]
+            elif unread:
+                lines += [f"All {limit} review rounds are used, and the shown copy changed after the last one, so this job cannot be stamped (F6).",
+                          f"{unread.split(': ' + ME)[0]}.",
+                          "Report it to the person as a draft: name the shown lines no review read and the findings still open, and let",
+                          "the person decide. Do not stamp it some other way."]
             else:
-                lines += [f"No further review round is accepted ({MAX_REVIEWS} in total)."]
+                lines += [f"Then stamp: {ME} stamp {d}",
+                          ("The stamp records reviewed: before-edit when the skeleton or the storyline changed after the review. For this deck"
+                           " the shown copy is the one the review read; only hidden-layer or storyline edits and deleted lines came after it."
+                           if external else
+                           "The stamp records reviewed: before-edit when you edited after the review. That is the normal case: report it as it is.")]
+                if rounds < limit:
+                    lines += [f"Do not start another review on your own. One more round is accepted ({limit} in total) only when the person asked",
+                              f"for a review of the final text. For it, first run {ME} next {d} so that the engine hands out the current text,",
+                              "then spawn the reviewer again and " + (later if external else task)[0], *(later if external else task)[1:]]
+                else:
+                    lines += [f"No further review round is accepted ({limit} in total)."]
         return "\n".join(lines)
     status = deck_status(doc, job, lt.load_skeleton(sk_path)) if sk_path.is_file() else ""
     return "\n".join([head, *([status, "This deck is for people outside: the storyline is the presenter's and is never sent. The job is",
@@ -1158,7 +1214,8 @@ def cmd_start(a) -> int:
         notes.append(f"An earlier job for {doc.name} had text, so this job's stamp will record skeleton_first: false.")
     used = sum(1 for r in earlier if r["event"] == "review")
     if used:
-        notes.append(f"Earlier jobs for {doc.name} used {min(used, MAX_REVIEWS)} of the {MAX_REVIEWS} review rounds; restarting does not reset them.")
+        notes.append(f"Earlier jobs for {doc.name} used {used} review round(s) of the {MAX_REVIEWS} a document takes ({MAX_REVIEWS_EXTERNAL} for a "
+                     "deck for people outside); restarting does not reset them.")
     save_job(doc, job)
     record(doc, "start", task=a.task, adopted=bool(a.adopt), text=text)
     print("\n".join(notes + [guidance(doc, job)]))
@@ -1280,7 +1337,9 @@ def reopen(doc: Path, job: dict, why: str) -> int:
     job["stage"] = "review"
     save_job(doc, job)
     record(doc, "reopen")
-    print(f"{why} The stamp is void and the job is back in stage review. When your edit is finished, stamp again: {ME} stamp {sh(doc)}")
+    then = (f"When your edit is finished, run {ME} next {sh(doc)}: if the shown copy changed, the stamp needs a review of it first."
+            if is_external(job) else f"When your edit is finished, stamp again: {ME} stamp {sh(doc)}")
+    print(f"{why} The stamp is void and the job is back in stage review. {then}")
     return 1
 
 
@@ -1320,7 +1379,7 @@ def cmd_review(a) -> int:
     job = load_job(doc)
     refuse_unless(job, "review", doc)
     rounds, used = review_rounds(doc, job), limit_rounds(doc, job)
-    if used >= MAX_REVIEWS:
+    if used >= max_reviews(job):
         lt.report([("F3", f"This document already had {used} review rounds" + (" for its current purpose" if superseded(doc, job) else "")
                           + " (the log counts them across jobs, so dropping or restarting "
                           f"a job does not reset them). Reviews of a text that keeps changing do not converge. "
@@ -1341,6 +1400,7 @@ def cmd_review(a) -> int:
     inferred = [f for f in findings if f.get("rule") == "inferred"]
     findings = [f for f in findings if f.get("rule") != "inferred"]
     external = is_external(job)
+    layer = lt.shown_layer(lt.load_skeleton(sk_path)) if external else None
     if external and not (len(inferred) == 1 and lt.real_text(inferred[0].get("wants")) and lt.real_text(inferred[0].get("plans"))):
         lt.report([("F5", "This deck is for people outside, so its review opens with what the reviewer inferred from the shown copy "
                           f"alone ({ME} shown {sh(doc)}), before reading anything else: one object "
@@ -1354,9 +1414,11 @@ def cmd_review(a) -> int:
     review = {"round": rounds + 1, "target": now, "findings": kept, "dropped": len(dropped)}
     if external:
         review["inferred"] = {"wants": inferred[0]["wants"], "plans": inferred[0]["plans"]}
+        review["shown"] = layer
     job["reviews"].append(review)
     save_job(doc, job)
-    record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept))
+    record(doc, "review", ok=True, round=rounds + 1, kept=len(kept), dropped=len(dropped), findings=findings_hash(kept),
+           **({"shown": lt.layer_hash(layer)} if external else {}))
     print(json.dumps({"round": rounds + 1, "kept": kept, "dropped": len(dropped)}, ensure_ascii=False, indent=1))
     print(guidance(doc, job))
     return 0
@@ -1373,14 +1435,19 @@ def cmd_stamp(a) -> int:
     rounds = review_rounds(doc, job)
     if not job["reviews"]:
         fails.append(("F1", "No independent review is recorded in this job. " + (
-            f"This document already used its {MAX_REVIEWS} review rounds in earlier jobs, so this job cannot be stamped: report it as a draft."
-            if limit_rounds(doc, job) >= MAX_REVIEWS else f"Run: {ME} next {sh(doc)}")))
+            f"This document already used its {max_reviews(job)} review rounds in earlier jobs, so this job cannot be stamped: report it as a draft."
+            if limit_rounds(doc, job) >= max_reviews(job) else f"Run: {ME} next {sh(doc)}")))
     elif not current_reviews(doc, job):
         fails.append(("F1", purpose_changed(doc)))
     else:
         found = open_findings(doc, job)
         if found:
             fails.append(("F1", f"{len(found)} review finding(s) are open." + NL + NL.join(list_open(found)) + NL + CLOSE))
+        unread = shown_problem(doc, job, lt.load_skeleton(sk_path)) if is_external(job) else ""
+        if unread:
+            fails.append(("F6", unread + ("" if limit_rounds(doc, job) < max_reviews(job) else
+                                          f" All {max_reviews(job)} review rounds are used, so this job cannot be stamped: report it to the "
+                                          "person as a draft, with the shown lines no review read and the findings still open.")))
     disagree = log_disagrees(doc, job)
     if disagree:
         fails.append(("F1", disagree))
@@ -1524,7 +1591,9 @@ def cmd_deck(a) -> int:
 
 def cmd_shown(a) -> int:
     """Print the shown layer of a deck for people outside, and nothing else: every word the audience will see, slide by
-    slide. The reviewer reads this before the skeleton and the storyline, which hold the hidden logic."""
+    slide. The reviewer reads this before the skeleton and the storyline, which hold the hidden logic. With --hidden it
+    prints instead what a later review round reads after it wrote its inference: the hidden list, the names, and what
+    the last round inferred."""
     doc = Path(a.doc)
     sk_path = paths(doc)[1]
     if not sk_path.is_file():
@@ -1533,6 +1602,17 @@ def cmd_shown(a) -> int:
     slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
     if not any(lt.shown_lines(s) for s in slides):
         raise Refused(f"The skeleton of {doc.name} has no shown layer: only a deck for people outside keeps one.")
+    if getattr(a, "hidden", False):
+        sentences, literals = lt.hidden_items(sk)
+        names = [n for n in sk.get("names") or [] if isinstance(n, str)] if isinstance(sk.get("names"), list) else []
+        job = read_job(paths(doc)[0]) if paths(doc)[0].is_file() else None
+        last = next((r.get("inferred") for r in reversed(current_reviews(doc, job) if job else []) if isinstance(r.get("inferred"), dict)), None)
+        print(NL.join(["Hidden: what the audience must not learn from the shown copy.", *[f"- {s}" for s in sentences],
+                       *[f"- never shown: {x}" for x in literals], "",
+                       "Names the audience may see: " + (", ".join(names) or "none"), "",
+                       *(["What the last round inferred from the shown copy alone:", f"- wants: {last.get('wants')}",
+                          f"- plans: {last.get('plans')}"] if last else ["No earlier round inferred anything."])]))
+        return 0
     lines = []
     for n, s in enumerate(slides, 1):
         head, body, table = lt.shown_parts(s)
@@ -1690,6 +1770,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("start"); p.add_argument("task"); p.add_argument("doc"); p.add_argument("--adopt", action="store_true")
     for name in ("next", "check", "stamp", "verify", "drop", "migrate", "shown"):
         sub.add_parser(name).add_argument("doc")
+    sub.choices["shown"].add_argument("--hidden", action="store_true",
+                                      help="print the hidden list, the names and the last round's inference, for a later review round")
     p = sub.add_parser("purpose", help="register the purpose as a proposal; only the person's card answer makes it the purpose")
     p.add_argument("doc")
     for k in PARTS:

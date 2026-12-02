@@ -89,11 +89,14 @@ RULES = {
                    "headline, no other text (page numbers and the declared footer aside), and no speaker notes"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
-    "F3": ("gate", "A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
+    "F3": ("gate", "A document takes at most two review rounds (three for a deck for people outside), counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
     "F4": ("review", "On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two "
                      "words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add"),
     "F5": ("gate", "The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: "
                    "what the presenter wants and plans"),
+    "F6": ("gate", "An external deck is stamped only with shown copy a review read: each review records the shown layer, and the stamped "
+                   "one differs from the last review's only by deleted lines or slides. Hidden-layer and storyline edits stay reviewed: "
+                   "before-edit"),
     "O1": ("gate", "The skeleton passes before the document has text, unless the job records that it adopted an existing one"),
     "O2": ("gate", "The person confirmed the purpose on a card before the skeleton: no job passes intake without it"),
     "G1": ("gate", "Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped"),
@@ -873,6 +876,42 @@ def source_count(sk: dict) -> int | None:
     """The page count of the source deck the material names, or None when the skeleton declares none or an unreadable one."""
     n = sk.get("source_slides")
     return n if isinstance(n, int) and not isinstance(n, bool) and n >= 1 else None
+
+
+def shown_layer(sk: dict) -> dict:
+    """Every word the audience of an external deck sees, in order and whitespace collapsed: each slide's lines (headline,
+    body lines, table rows) and the footer. A review records it, so the stamp can tell copy a reviewer read from copy
+    nobody read."""
+    slides = sk.get("slides") if isinstance(sk.get("slides"), list) else []
+    footer = sk.get("footer") if isinstance(sk.get("footer"), str) else ""
+    return {"slides": [[flat(x) for x in layer_lines(s)] for s in slides if isinstance(s, dict)], "footer": flat(footer)}
+
+
+def layer_hash(layer: dict) -> str:
+    """A short hash of a recorded shown layer. The review event logs it, so that editing the job's record does not match."""
+    return hashlib.sha256(json.dumps(layer, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def unread_lines(read: dict, now: dict) -> list[str]:
+    """The shown lines of now that the review which recorded read did not see, or [] when now is read with lines or
+    slides deleted and nothing else: each slide of now is, in order, a slide of read with some lines left out."""
+    old = [[x for x in s if isinstance(x, str)] for s in read.get("slides") or [] if isinstance(s, list)]
+    out, at = [], 0
+    for lines in now.get("slides") or []:
+        i = next((k for k in range(at, len(old)) if _subsequence(lines, old[k])), None)
+        if i is None:
+            seen = {x for s in old for x in s}
+            out += [x for x in lines if x not in seen] or [x for x in lines[:1]]
+        else:
+            at = i + 1
+    if now.get("footer") and now.get("footer") != read.get("footer"):
+        out.append(now["footer"])
+    return out
+
+
+def _subsequence(small: list, big: list) -> bool:
+    it = iter(big)
+    return all(x in it for x in small)
 
 
 def slide_hash(slide) -> str:

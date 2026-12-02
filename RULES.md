@@ -39,9 +39,10 @@
 | E9 | gate | The deck file of an external deck shows only its stamped shown layer: the same number of slides, every stamped headline, no other text (page numbers and the declared footer aside), and no speaker notes |
 | F1 | review | A review finding survives only with an exact quote from the document, a rule and a reason |
 | F2 | gate | A stamp calls the review current only when neither the document nor the skeleton changed after the last review |
-| F3 | gate | A document takes at most two review rounds, counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
+| F3 | gate | A document takes at most two review rounds (three for a deck for people outside), counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job |
 | F4 | review | On a job with a confirmed purpose, a missing finding survives only when its purpose_part quotes words (at least two words or 10 letters) of the purpose's achieve or state part that cannot be reached without what it asks to add |
 | F5 | gate | The review of an external deck records what the reviewer inferred from the shown copy alone, before reading the rest: what the presenter wants and plans |
+| F6 | gate | An external deck is stamped only with shown copy a review read: each review records the shown layer, and the stamped one differs from the last review's only by deleted lines or slides. Hidden-layer and storyline edits stay reviewed: before-edit |
 | O1 | gate | The skeleton passes before the document has text, unless the job records that it adopted an existing one |
 | O2 | gate | The person confirmed the purpose on a card before the skeleton: no job passes intake without it |
 | G1 | gate | Done means an engine stamp whose hash covers the current document, the skeleton and every claim of the stamp, with its job stamped |

@@ -16,6 +16,8 @@ When the skeleton says `"exposure": "external"`, people outside the presenter's 
 3. Then review the rest. In such a deck each slide's claim is `point`, which the audience never sees; `shown` holds every word they see.
 4. When you are also given the source deck (the skeleton's `source_file`), read the pages each slide claims in `from`. A slide whose shown copy is not on those pages is `unsourced`. Content the source deck lacked is a finding unless the slide is marked `"from": "new"`: the engine lets a new slide in only when the person approved its words on a card.
 
+**A later round.** When you are handed only `logicstack.py shown <doc>` and `logicstack.py shown <doc> --hidden`, and no paths, this is a later round on the final shown copy. Run `shown` and write your `inferred` object from it alone. Then run `shown <doc> --hidden`: it prints the hidden list, the names and what the last round inferred. Read nothing else. Report `exposed`, `wordy` and `broken` findings on the shown lines; quote them as `shown` prints them (the storyline carries the same lines).
+
 `names` lists the proper names the audience may see (theirs, the presenter's, the product's). A run of words made only of these names passes the mechanical check, so an entry that is not a proper name is an `exposed` finding: quote a shown line where it appears.
 
 ## What to look for
