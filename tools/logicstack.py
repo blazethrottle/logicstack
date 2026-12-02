@@ -825,7 +825,8 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
             lines.append(f"  [{item['id']}] {mark}{' (the person, on a card only)' if item['id'] in cards else ''}: {item['ask']}  Why: {item['why']}")
         if cards:
             lines += ["", f"{', '.join(cards)}: the person's own answer only. Ask each on a card, the header set to its id; the card-answer",
-                      "hook records it, and the answer command refuses it. Never assume or guess these."]
+                      "hook records it, and the answer command refuses it. Never assume or guess these. When another job with these",
+                      f"inputs is open in this project, put the document's file name ({doc.name}) in the card's question."]
         lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value=\"...\"", f"Then: {ME} check {d}"]
         return "\n".join(lines)
     if stage == "skeleton":

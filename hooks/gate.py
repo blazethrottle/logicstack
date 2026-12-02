@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -261,6 +262,32 @@ def near_card_header(header: str) -> bool:
     return header != ls.CARD_HEADER and (folded.lower() == ls.CARD_HEADER or folded == "목적")
 
 
+def card_only_answer(root: Path, card_jobs: list, header: str, question: str, value: str) -> str:
+    """Record the person's answer to an input only they answer, on a card (a deck's exposure and hidden), into the one job
+    it belongs to, and say what happened. The job is the only open job that has the input; else the one whose document the
+    question names; else the one whose purpose was confirmed before this card and that still lacks the input. Only when
+    exactly one open job has the input does a card replace an answer it already holds: that is the person's correction."""
+    docs = {f: sibling(f, ".job.json", ".md") for f, _ in card_jobs}
+    named = [(f, job) for f, job in card_jobs
+             if re.search(rf"(?<![\w.-]){re.escape(docs[f].name)}(?![\w.-])", question)]
+    lacking = [(f, job) for f, job in card_jobs if ls.confirmed(job) and header not in job["inputs"]
+               and lt.applies(ls.card_only(ls.specs()[job["task"]])[header], job["inputs"], ls.specs()[job["task"]].get("version", 1))]
+    target = card_jobs if len(card_jobs) == 1 else named if len(named) == 1 else lacking if len(lacking) == 1 else []
+    if not target:
+        listed = ", ".join(name(root, d) for d in docs.values())
+        return (f"{header}: nothing recorded, because more than one open slides job has this input ({listed}) and the card does not "
+                f"tell which one it is for. Ask again with the document's file name in the question (for example "
+                f"{docs[card_jobs[0][0]].name!r}), or finish or drop the other job first. No command records this answer.")
+    f, job = target[0]
+    if not ls.confirmed(job):
+        return (f"{header}: nothing recorded for {name(root, docs[f])}, because its purpose was not confirmed before this card. "
+                f"The person confirms the purpose first, on its own card; ask for the inputs after that: {ENGINE_TEXT} next {sh(docs[f])}")
+    try:
+        return f"{name(root, docs[f])}: {ls.answer_card_input(docs[f], header, value)}"
+    except (ls.Refused, lt.BadInput, OSError) as e:
+        return f"could not record {header} for {name(root, docs[f])}: {e}"
+
+
 def card_answer(data: dict) -> int:
     """Answers arrive keyed by the question text. A question whose header is `purpose` is the purpose card: the engine
     records it (answer_purpose_card), and that is the only way a purpose is confirmed. The header of any other question
@@ -302,27 +329,21 @@ def card_answer(data: dict) -> int:
                 notes.append(f"purpose: nothing recorded for {names(shown)}, because the card's header was {header!r}. The purpose card's "
                              f"header must be exactly `{ls.CARD_HEADER}`. Ask again with the card that {ENGINE_TEXT} next {sh(shown[0])} prints.")
                 continue
-        waiting, holding, unconfirmed, by_card = [], [], [], False
+        card_jobs = [(f, job) for f, job in jobs if header in ls.card_only(specs[job["task"]])]
+        if card_jobs:
+            notes.append(card_only_answer(root, card_jobs, header, str(q.get("question") or ""), value))
+            continue
+        waiting, holding, unconfirmed = [], [], []
         for f, job in jobs:
             if header in [i["id"] for i in specs[job["task"]]["inputs"]]:
                 got = job["inputs"].get(header)
                 doc = sibling(f, ".job.json", ".md")
-                if header in ls.card_only(specs[job["task"]]):
-                    # Only the person answers this input, so a later card answer replaces an earlier one: it is a correction.
-                    by_card = True
-                    waiting.append(doc)
-                else:
-                    (holding if got and got["source"] != "assumed" else waiting).append(doc)
+                (holding if got and got["source"] != "assumed" else waiting).append(doc)
                 if not ls.confirmed(job):
                     unconfirmed.append(doc)
         if len(waiting) == 1 and not holding and unconfirmed:
             notes.append(f"{header}: nothing recorded for {names(waiting)}, because its purpose was not confirmed before this card. "
                          f"The person confirms the purpose first, on its own card; ask for the inputs after that: {ENGINE_TEXT} next {sh(waiting[0])}")
-        elif len(waiting) == 1 and not holding and by_card:
-            try:
-                notes.append(f"{names(waiting)}: {ls.answer_card_input(waiting[0], header, value)}")
-            except (ls.Refused, lt.BadInput, OSError) as e:
-                notes.append(f"could not record {header} for {names(waiting)}: {e}")
         elif len(waiting) == 1 and not holding:
             # one argument, so that an answer starting with '-' is not read as an option
             code, out = run(ENGINE, "answer", str(waiting[0]), header, "--source", "user", "--value=" + value)

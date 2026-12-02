@@ -1363,6 +1363,36 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
              f"the deck check of an internal deck did more than report: exit {code} {out.strip()[-300:]}")
 
 
+def card_reaches_one_of_two_decks(c: Case) -> None:
+    """With two open slides jobs in one project, a card-only answer goes to the job the question names, else to the one
+    job that still lacks it; a card that fits both records nothing and names a remedy that exists."""
+    t = c.new()
+    a, b = t / "a.md", t / "b.md"
+    begin(a, task="slides")
+    begin(b, task="slides")
+
+    def ask(question: str, answer: str) -> str:
+        q = {"header": "exposure", "question": question, "multiSelect": False,
+             "options": [{"label": "external: outside", "description": "x"}, {"label": "internal: team", "description": "y"}]}
+        return card_answer(t, [q], {question: answer})
+
+    note = ask("Will people outside see this deck?", "external: partners")
+    c.expect("exposure" not in job_of(a)["inputs"] and "exposure" not in job_of(b)["inputs"] and "file name" in note
+             and "answer <doc>" not in note, f"a card that fits two decks recorded an answer or named a refused command: {note[-300:]}")
+    note = ask("Will people outside see a.md?", "external: partners")
+    c.expect(lt.exposure_of(job_of(a)["inputs"]) == "external" and "exposure" not in job_of(b)["inputs"],
+             f"a card that names a.md did not go to a.md alone: {note[-300:]}")
+    note = ask("Will people outside see this deck?", "internal: the board")
+    c.expect(lt.exposure_of(job_of(b)["inputs"]) == "internal" and lt.exposure_of(job_of(a)["inputs"]) == "external",
+             f"a card did not go to the only deck that still lacked the answer: {note[-300:]}")
+    note = ask("Will people outside see this deck?", "internal: the board")
+    c.expect(lt.exposure_of(job_of(a)["inputs"]) == "external" and "file name" in note,
+             f"with two decks holding an answer, an unnamed card replaced one of them: {note[-300:]}")
+    note = ask("Will people outside see a.md, after all?", "internal: the board")
+    c.expect(lt.exposure_of(job_of(a)["inputs"]) == "internal" and lt.exposure_of(job_of(b)["inputs"]) == "internal",
+             f"a card naming a.md did not correct its answer: {note[-300:]}")
+
+
 def old_slides_stamps_still_verify(c: Case) -> None:
     """X-8: a slides job stamped before exposure existed keeps verifying, because its stamp records no spec_version; once it
     is edited or its purpose is reset, the current rules apply."""
@@ -1470,7 +1500,7 @@ def truth(proven: set | None = None) -> list[str]:
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
-                    exposure_is_the_persons, old_slides_stamps_still_verify, external_deck_has_two_layers,
+                    exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
                     examples_carry_engine_stamps,
                     docs_match_the_code):
         try:

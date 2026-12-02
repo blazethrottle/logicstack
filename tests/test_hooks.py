@@ -541,6 +541,28 @@ def old_slides_stamp_ends_the_turn(expect) -> None:
         expect("exposure" not in job_of(t / "second-agent.md")["inputs"], "card-answer recorded an input into a stamped job")
 
 
+def exposure_card_through_the_hook(expect) -> None:
+    """The person's Korean exposure answer reaches the job through the hook process itself, also when the console is not
+    UTF-8, and the engine reads it as external."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import lt_check as lt
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ())
+        doc = t / "deck.md"
+        engine("start", "slides", doc)
+        confirm(t, doc, KO_PURPOSE)
+        legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
+        for header, answer in (("exposure", "외부: 상대 회사에 보낸다"), ("hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")):
+            q = [{"header": header, "question": f"{header}을 알려 주세요", "options": OPTS, "multiSelect": False}]
+            code, out, err = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
+                                                  "tool_response": {"questions": q, "answers": {q[0]["question"]: answer}}}, legacy)
+            expect(code == 0 and "Traceback" not in err, f"card-answer failed on the {header} card: {err[-200:]}")
+        inputs = job_of(doc)["inputs"]
+        expect(lt.exposure_of(inputs) == "external" and inputs.get("hidden", {}).get("by") == "card"
+               and inputs["hidden"]["value"] == "다음 투자를 위한 레퍼런스가 진짜 목적이다",
+               f"the hook process did not record the Korean exposure and hidden answers under a legacy console: {inputs}")
+
+
 def post_edit_reports_an_unreadable_skeleton(expect) -> None:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -562,7 +584,7 @@ def main() -> int:
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
                     card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton,
-                    old_slides_stamp_ends_the_turn):
+                    old_slides_stamp_ends_the_turn, exposure_card_through_the_hook):
         try:
             section(expect)
         except Exception as e:
