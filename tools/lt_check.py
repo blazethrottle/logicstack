@@ -86,7 +86,9 @@ RULES = {
     "D8": ("lint", "A stated count ('three reasons') matches the table or list that follows it"),
     "W1": ("lint", "A waiver carries a reason"),
     "E9": ("gate", "The deck file of an external deck shows only its stamped shown layer: the same number of slides, every stamped "
-                   "headline, no other text (page numbers and the declared footer aside), and no speaker notes"),
+                   "headline, no other text (page numbers and the declared footer aside), no speaker notes and no comments; E4 and E6 "
+                   "also read its alt text and its title, subject, keywords and description. The check is kept per file hash and "
+                   "against the log, and the turn does not end while a slide file beside a stamped external deck has not passed"),
     "F1": ("review", "A review finding survives only with an exact quote from the document, a rule and a reason"),
     "F2": ("gate", "A stamp calls the review current only when neither the document nor the skeleton changed after the last review"),
     "F3": ("gate", "A document takes at most two review rounds (three for a deck for people outside), counted across all its jobs; reviews made before a newly confirmed purpose do not count in that job"),
@@ -785,8 +787,15 @@ def _rels(z, part: str) -> dict[str, tuple[str, str]]:
     return out
 
 
+def visible(text) -> str:
+    """Text without invisible format characters (Unicode category Cf: zero-width space, joiners, U+FEFF), which split a
+    word for the eye of a reader but not for a check."""
+    return "".join(ch for ch in str(text or "") if unicodedata.category(ch) != "Cf")
+
+
 def _paragraph(p, fields: bool = True) -> str:
-    """The text of one paragraph: its runs joined, a line break as a space; a field (a slide number) only when asked."""
+    """The text of one paragraph: its runs joined (a word split across runs is one word), a line break as a space,
+    invisible format characters dropped; a field (a slide number) only when asked."""
     parts = []
     for child in p:
         tag = child.tag.rsplit("}", 1)[-1]
@@ -794,13 +803,44 @@ def _paragraph(p, fields: bool = True) -> str:
             parts.append(child.findtext("a:t", "", OOXML))
         elif tag == "br":
             parts.append(" ")
-    return "".join(parts).strip()
+    return visible("".join(parts)).strip()
+
+
+def _comment_texts(root) -> list[str]:
+    """The text of a comments part, legacy (p:cm/p:text) or modern (p188:cm with its replies, a:p paragraphs)."""
+    out = [visible(e.text or "").strip() for e in root.iter() if e.tag.rsplit("}", 1)[-1] == "text"]
+    out += [_paragraph(p, fields=False) for p in root.iter(f"{{{OOXML['a']}}}p")]
+    return [x for x in out if x]
+
+
+# The document properties a deck file carries. The checked ones can hold a sentence; the author-like ones are reported.
+CHECKED_PROPS = ("title", "subject", "keywords", "description")
+REPORTED_PROPS = ("creator", "lastModifiedBy", "Company", "Manager")
+
+
+def read_props(path: Path) -> dict[str, str]:
+    """The document properties of a .pptx (docProps/core.xml and app.xml), by their local names: title, subject,
+    keywords, description, creator, lastModifiedBy, Company, Manager. Missing ones are left out."""
+    out = {}
+    try:
+        with zipfile.ZipFile(path) as z:
+            for part in ("docProps/core.xml", "docProps/app.xml"):
+                if part not in z.namelist():
+                    continue
+                for e in ET.fromstring(z.read(part)):
+                    name = e.tag.rsplit("}", 1)[-1]
+                    if name in CHECKED_PROPS + REPORTED_PROPS and (e.text or "").strip():
+                        out[name] = visible(e.text).strip()
+    except (zipfile.BadZipFile, OSError, ET.ParseError) as e:
+        raise BadInput(f"{path.as_posix()}: the document properties of the .pptx cannot be read ({e}).") from None
+    return out
 
 
 def read_pptx(path: Path) -> list[dict]:
-    """Each slide of a .pptx in presentation order: {part, texts (one per paragraph), notes (the speaker notes' paragraphs)}.
-    Standard library only. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not
-    in the slide part and is not read."""
+    """Each slide of a .pptx in presentation order: {part, texts (one per paragraph), notes (the speaker notes'
+    paragraphs), alt (the alt text and titles of its shapes and pictures), comments (the text of its comments)}.
+    Standard library only. Text on the slide master and layouts, in charts, SmartArt and embedded objects, and the
+    pixels of pictures, are not in the slide part and are not read."""
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as e:
@@ -822,9 +862,14 @@ def read_pptx(path: Path) -> list[dict]:
             for part in order:
                 if part not in names:
                     raise BadInput(f"{path.as_posix()}: the presentation lists {part}, which is not in the file.")
-                texts = [t for t in (_paragraph(p) for p in ET.fromstring(z.read(part)).iter(f"{{{OOXML['a']}}}p")) if t]
-                notes = []
+                tree = ET.fromstring(z.read(part))
+                texts = [t for t in (_paragraph(p) for p in tree.iter(f"{{{OOXML['a']}}}p")) if t]
+                alt = [visible(e.get(k)).strip() for e in tree.iter(f"{{{OOXML['p']}}}cNvPr") for k in ("descr", "title")
+                       if visible(e.get(k)).strip()]
+                notes, comments = [], []
                 for kind, target in _rels(z, part).values():
+                    if kind.endswith("/comments") and target in names:
+                        comments += _comment_texts(ET.fromstring(z.read(target)))
                     if kind.endswith("/notesSlide") and target in names:
                         root = ET.fromstring(z.read(target))
                         for shape in [*root.iter(f"{{{OOXML['p']}}}sp"), *root.iter(f"{{{OOXML['p']}}}graphicFrame")]:
@@ -832,14 +877,16 @@ def read_pptx(path: Path) -> list[dict]:
                             if ph is not None and ph.get("type") in NOT_NOTES:
                                 continue
                             notes += [t for t in (_paragraph(p, fields=False) for p in shape.iter(f"{{{OOXML['a']}}}p")) if t]
-                slides.append({"part": part, "texts": texts, "notes": notes})
+                slides.append({"part": part, "texts": texts, "notes": notes, "alt": alt, "comments": comments})
             return slides
     except (ET.ParseError, KeyError, zipfile.BadZipFile) as e:
         raise BadInput(f"{path.as_posix()}: a part of the .pptx cannot be read ({e}).") from None
 
 
-def check_deck(slides: list[dict], sk: dict) -> list[tuple[str, str]]:
-    """E9, with E4 and E6 on every text found: the deck file of an external deck shows only its stamped shown layer."""
+def check_deck(slides: list[dict], sk: dict, props: dict | None = None) -> list[tuple[str, str]]:
+    """E9, with E4 and E6 on every text found: the deck file of an external deck shows only its stamped shown layer, and
+    carries no speaker notes and no comments. E4 and E6 also read the alt text of its shapes and the title, subject,
+    keywords and description among its document properties (props)."""
     want = [s for s in sk.get("slides") or [] if isinstance(s, dict)]
     out = []
     if len(slides) != len(want):
@@ -860,12 +907,27 @@ def check_deck(slides: list[dict], sk: dict) -> list[tuple[str, str]]:
         if got["notes"]:
             out.append(("E9", f"Slide {n} has speaker notes ({clip(' '.join(got['notes']), 50)!r}). The file itself is sent, so its notes "
                               "are shown: move the talk track to a separate file."))
-        for t in got["texts"] + got["notes"]:
-            if polite_ending(t):
-                out.append(("E4", f"Slide {n} of the file: {clip(t, 60)!r} ends in the written polite form {polite_ending(t)!r}."))
-            leak = gives_away(t, sentences, literals, names)
-            if leak:
-                out.append(("E6", f"Slide {n} of the file: {clip(t, 60)!r} shows {leak}."))
+        comments = [x for x in got.get("comments") or [] if isinstance(x, str)]
+        if comments:
+            out.append(("E9", f"Slide {n} has a comment ({clip(' '.join(comments), 50)!r}). The file itself is sent, so its comments are "
+                              "read: delete them before the check."))
+        alt = [x for x in got.get("alt") or [] if isinstance(x, str)]
+        for where, texts in (("", got["texts"] + got["notes"] + comments), (" alt text", alt)):
+            for t in texts:
+                if polite_ending(t):
+                    out.append(("E4", f"Slide {n} of the file{where}: {clip(t, 60)!r} ends in the written polite form {polite_ending(t)!r}."))
+                leak = gives_away(t, sentences, literals, names)
+                if leak:
+                    out.append(("E6", f"Slide {n} of the file{where}: {clip(t, 60)!r} shows {leak}."))
+    for key in CHECKED_PROPS:
+        value = (props or {}).get(key)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        if polite_ending(value):
+            out.append(("E4", f"The file's {key} property {clip(value, 60)!r} ends in the written polite form {polite_ending(value)!r}."))
+        leak = gives_away(value, sentences, literals, names)
+        if leak:
+            out.append(("E6", f"The file's {key} property {clip(value, 60)!r} shows {leak}. The audience sees the file's properties."))
     return out
 
 

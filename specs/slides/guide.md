@@ -91,6 +91,6 @@ Add a `slides` list to the skeleton. The gate reads it.
 
 - It does not judge layout, colour or chart styling.
 - For an internal deck, `deck` only reports what it finds in the file.
-- `deck` reads the text in the slide parts of the file. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not read.
-- It cannot see that the file sent is the file checked. `deck` records the file's hash; send exactly that file.
+- `deck` reads the text of each slide, its speaker notes, its comments, the alt text of its shapes and pictures, and the file's title, subject, keywords and description; it reports the author, last editor, company and manager it finds. It does not read the slide master and layouts, charts, SmartArt, embedded objects or text inside a picture: look at those yourself.
+- It cannot see that the file sent is the file checked. `deck` records each file's hash; send exactly a file that passed. While a .pptx beside the storyline has not passed against the current stamp, the turn does not end without saying so.
 - It cannot see that a slide's `from` is true, or that `source_slides` is the source deck's real count: the writer declares both, and only the reviewer, handed the `source_file`, checks `from`.

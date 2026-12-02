@@ -371,9 +371,10 @@ def card_answer(data: dict) -> int:
 
 
 def verdict(doc: Path) -> str:
-    """What keeps the document from being done, or "": the engine's own verify, run in this process."""
+    """What keeps the document from being done, or "": the engine's own verify, run in this process, and for a stamped
+    deck for people outside, a slide file beside it that has not passed the deck check against its stamp."""
     try:
-        return ls.unverified(doc)
+        return ls.unverified(doc) or ls.deck_pending(doc)
     except (lt.BadInput, OSError) as e:
         return str(e)
 

@@ -1295,9 +1295,12 @@ def external_review(c: Case, proven: set, d: Path) -> None:
     deck_file_check(c, proven, d)
 
 
-def make_pptx(path: Path, slides: list[list[str]], notes: dict | None = None) -> Path:
-    """A small .pptx written by hand: one text paragraph per item, slide files numbered in the reverse of the presentation
-    order (the order comes from presentation.xml), and a notes page per slide that carries the slide-number field."""
+def make_pptx(path: Path, slides: list[list], notes: dict | None = None, alt: dict | None = None, comments: dict | None = None,
+              props: dict | None = None, modern: bool = False) -> Path:
+    """A small .pptx written by hand: one text paragraph per item (an item that is a list is one paragraph split into
+    runs), slide files numbered in the reverse of the presentation order (the order comes from presentation.xml), and a
+    notes page per slide that carries the slide-number field. alt puts a picture's alt text on a slide, comments a
+    comment (legacy, or modern when modern is true), props the document properties: {title, description, creator, ...}."""
     from xml.sax.saxutils import escape
     ns = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
           'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
@@ -1306,11 +1309,16 @@ def make_pptx(path: Path, slides: list[list[str]], notes: dict | None = None) ->
     office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
     def shape(paras, ph=None, field=None):
-        body = "".join(f"<a:p><a:r><a:t>{escape(x)}</a:t></a:r></a:p>" for x in paras)
+        body = "".join("<a:p>" + "".join(f"<a:r><a:t>{escape(r)}</a:t></a:r>" for r in (x if isinstance(x, list) else [x])) + "</a:p>"
+                       for x in paras)
         if field:
             body += f'<a:p><a:fld id="{{0}}" type="slidenum"><a:t>{field}</a:t></a:fld></a:p>'
         kind = f'<p:ph type="{ph}"/>' if ph else ""
         return f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:cNvSpPr/><p:nvPr>{kind}</p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/>{body}</p:txBody></p:sp>'
+
+    def picture(text):
+        return (f'<p:pic><p:nvPicPr><p:cNvPr id="7" name="Picture" descr="{escape(text, {chr(34): "&quot;"})}"/><p:cNvPicPr/><p:nvPr/>'
+                '</p:nvPicPr><p:blipFill/><p:spPr/></p:pic>')
 
     n = len(slides)
     parts = {"[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'}
@@ -1321,19 +1329,52 @@ def make_pptx(path: Path, slides: list[list[str]], notes: dict | None = None) ->
                                                           for i in range(n)) + "</Relationships>")
     for i, texts in enumerate(slides):
         f = n - i
+        pic = picture(alt[i + 1]) if alt and alt.get(i + 1) else ""
         parts[f"ppt/slides/slide{f}.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?><p:sld {ns}><p:cSld><p:spTree>'
-                                             + shape(texts) + shape([], ph="sldNum", field=str(i + 1)) + "</p:spTree></p:cSld></p:sld>")
+                                             + shape(texts) + pic + shape([], ph="sldNum", field=str(i + 1)) + "</p:spTree></p:cSld></p:sld>")
+        comment = (comments or {}).get(i + 1)
+        rel = ""
+        if comment and modern:
+            rel = f'<Relationship Id="rId8" Type="http://schemas.microsoft.com/office/2018/10/relationships/comments" Target="../comments/modernComment_{f}.xml"/>'
+            parts[f"ppt/comments/modernComment_{f}.xml"] = (
+                '<?xml version="1.0" encoding="UTF-8"?><p188:cmLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                'xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:cm id="{1}"><p188:txBody><a:bodyPr/>'
+                f'<a:p><a:r><a:t>{escape(comment)}</a:t></a:r></a:p></p188:txBody></p188:cm></p188:cmLst>')
+        elif comment:
+            rel = f'<Relationship Id="rId8" Type="{office}/comments" Target="../comments/comment{f}.xml"/>'
+            parts[f"ppt/comments/comment{f}.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?><p:cmLst {ns}><p:cm authorId="0" idx="1">'
+                                                     f'<p:pos x="0" y="0"/><p:text>{escape(comment)}</p:text></p:cm></p:cmLst>')
         parts[f"ppt/slides/_rels/slide{f}.xml.rels"] = (f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="{rel_ns}">'
                                                         f'<Relationship Id="rId9" Type="{office}/notesSlide" Target="../notesSlides/notesSlide{f}.xml"/>'
-                                                        "</Relationships>")
+                                                        + rel + "</Relationships>")
         note = (notes or {}).get(i + 1)
         parts[f"ppt/notesSlides/notesSlide{f}.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?><p:notes {ns}><p:cSld><p:spTree>'
                                                        + shape([], ph="sldImg") + shape([note] if note else [], ph="body")
                                                        + shape([], ph="sldNum", field=str(i + 1)) + "</p:spTree></p:cSld></p:notes>")
+    if props:
+        core = {k: v for k, v in props.items() if k in ("title", "subject", "keywords", "description", "creator", "lastModifiedBy")}
+        tag = {"title": "dc:title", "subject": "dc:subject", "keywords": "cp:keywords", "description": "dc:description",
+               "creator": "dc:creator", "lastModifiedBy": "cp:lastModifiedBy"}
+        parts["docProps/core.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties '
+                                      'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+                                      'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                                      + "".join(f"<{tag[k]}>{escape(v)}</{tag[k]}>" for k, v in core.items()) + "</cp:coreProperties>")
+        app = {k: v for k, v in props.items() if k in ("Company", "Manager")}
+        parts["docProps/app.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><Properties '
+                                     'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+                                     + "".join(f"<{k}>{escape(v)}</{k}>" for k, v in app.items()) + "</Properties>")
     with zipfile.ZipFile(path, "w") as z:
         for name, data in parts.items():
             z.writestr(name, data.encode("utf-8"))
     return path
+
+
+def stop_note(folder: Path) -> tuple[int, str]:
+    """The Stop hook, run in process on a project folder: its exit code and what it said."""
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        code = gate.stop({"cwd": str(folder)})
+    return code, err.getvalue()
 
 
 def deck_file_check(c: Case, proven: set, d: Path) -> None:
@@ -1369,12 +1410,58 @@ def deck_file_check(c: Case, proven: set, d: Path) -> None:
     code, out = call("deck", d, sent)
     c.expect(code == 0 and "PASS (deck file checked)" in out, f"a deck file that shows only the stamped shown layer failed: {out.strip()[-400:]}")
     digest = hashlib.sha256(sent.read_bytes()).hexdigest()
-    rec = job_of(d).get("deck", {})
+    recs = ls.deck_records(job_of(d))
+    rec = recs.get(digest, {})
     c.expect(rec.get("ok") is True and rec.get("sha256") == digest and rec.get("stamp") == stamp_of(d)["sha256"]
-             and events(d, "deck") and events(d, "deck")[-1].get("file") == digest[:16],
-             f"the deck check is not recorded in the job and the log with the file's hash: {rec}")
+             and events(d, "deck") and events(d, "deck")[-1].get("file") == digest[:16]
+             and events(d, "deck")[-1].get("stamp") == stamp_of(d)["sha256"][:16],
+             f"the deck check is not recorded in the job and the log with the file's hash and the stamp: {rec}")
     code, out = call("verify", d)
     c.expect(code == 0 and "passed the check" in out and digest[:16] in out, f"verify does not say the deck file passed: {out.strip()[-300:]}")
+    # R-3a: one record per file hash, and verify lists every file checked: a pass does not hide a failure
+    # eight files were checked; bad-13 was written twice, and polite and plan share their bytes with two bad files
+    c.expect(len(recs) == 6 and all(f"{n}.pptx" in out for n in ("send", "notes", "polite", "plan")) and "failed the check" in out,
+             f"verify does not list every deck file checked against this stamp with its result: {len(recs)} records, {out.strip()[-700:]}")
+    # R-3c: a record the log does not show does not count
+    saved = d.with_suffix(".job.json").read_text(encoding="utf-8")
+    job = job_of(d)
+    forged = next(r for r in job["decks"].values() if r.get("file") == "notes.pptx")
+    forged["ok"] = True
+    ls.save_job(d, job)
+    out = call("verify", d)[1]
+    line = next((l for l in out.splitlines() if "notes.pptx" in l), "")
+    c.expect("log" in line and "passed the check" not in line, f"verify counted a deck record the log does not show: {line!r}")
+    d.with_suffix(".job.json").write_text(saved, encoding="utf-8")
+    # R-3b: the turn does not end while a .pptx beside the stamped external deck has not passed against this stamp
+    code, note = stop_note(t)
+    c.expect(code == 2 and "notes.pptx" in note and "send.pptx" not in note, f"stop let the turn end with failed deck files in the folder: {code} {note[-400:]}")
+    for f in t.glob("*.pptx"):
+        if f.name != "send.pptx":
+            f.unlink()
+    old = make_pptx(t / "older.pptx", fails["an extra line"])
+    os.utime(old, (1_000_000_000, 1_000_000_000))                                   # last changed before the job started
+    code, note = stop_note(t)
+    c.expect(code == 0, f"stop blocked a stamped external deck whose only new slide file passed: {note[-400:]}")
+    make_pptx(t / "designer.pptx", [*good[:3], [*good[3], "4 / 5"], good[4]])
+    code, note = stop_note(t)
+    c.expect(code == 2 and "designer.pptx" in note and "deck " in note, f"stop let the turn end with an unchecked deck file beside the deck: {note[-400:]}")
+    (t / "designer.pptx").unlink()
+    old.unlink()
+    # R-3d: the file's properties, a picture's alt text and comments are read too; the author fields are reported
+    props = make_pptx(t / "props.pptx", good, props={"title": "시리즈 A 준비", "description": "함께 만들어 갑니다", "creator": "Jane Roe",
+                                                     "Company": "Acme Rooftops"}, alt={2: "레퍼런스 매장 확보 사진"})
+    code, out = call("deck", d, props)
+    c.expect(code == 1 and "FAIL E6" in out and "title" in out and "FAIL E4" in out and "description" in out and "alt text" in out
+             and "Jane Roe" in out and "Acme Rooftops" in out,
+             f"the deck check did not read the file's properties and alt text, or did not report the author: {out.strip()[-700:]}")
+    for modern in (False, True):
+        noted = make_pptx(t / f"comment-{modern}.pptx", good, comments={3: "가격은 미팅에서 알려 드립니다"}, modern=modern)
+        code, out = call("deck", d, noted)
+        c.expect(code == 1 and "FAIL E9" in out and "comment" in out and "FAIL E4" in out,
+                 f"a deck file with a {'modern' if modern else 'legacy'} comment passed: {out.strip()[-400:]}")
+    for f in t.glob("*.pptx"):
+        if f.name != "send.pptx":
+            f.unlink()
     # not a .pptx, and no valid stamp: refused
     (t / "not.pptx").write_text("plain text", encoding="utf-8")
     code, out = clean("deck", d, t / "not.pptx")
@@ -1681,8 +1768,7 @@ def examples_carry_engine_stamps(c: Case) -> None:
                                                                 for l in readme.splitlines()))
         c.expect(code == 0 or waits, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
         # The deck file of an external example is not shipped: its builder must make the very file the deck check recorded.
-        rec = job_of(doc).get("deck") if doc.with_suffix(".job.json").is_file() else None
-        if rec:
+        for rec in (ls.deck_records(job_of(doc)).values() if doc.with_suffix(".job.json").is_file() else []):
             built = c.new() / rec["file"]
             run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(doc), str(built)],
                                  capture_output=True, text=True)

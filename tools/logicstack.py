@@ -1207,7 +1207,7 @@ def cmd_start(a) -> int:
         raise Refused(f"--adopt brings a document that already has text under the gate, and {doc.name} has none. Start without --adopt.")
     earlier = history(doc)
     doc.parent.mkdir(parents=True, exist_ok=True)
-    job = {"task": a.task, "stage": "intake", "adopted": bool(a.adopt), "inputs": {}, "reviews": []}
+    job = {"task": a.task, "stage": "intake", "adopted": bool(a.adopt), "inputs": {}, "reviews": [], "started": now()}
     notes = []
     if not a.adopt and had_text(earlier):
         job["text_before_skeleton"] = True
@@ -1533,19 +1533,97 @@ def cmd_migrate(a) -> int:
     return 0
 
 
-def deck_status(doc: Path, job: dict, sk: dict) -> str:
-    """For a stamped deck for people outside: whether the deck file was checked against this stamp, and how it went."""
+def deck_records(job: dict) -> dict[str, dict]:
+    """The deck checks the job holds, one per file hash. A job an earlier engine wrote holds a single record under deck."""
+    out = {}
+    old = job.get("deck")
+    if isinstance(old, dict) and isinstance(old.get("sha256"), str):
+        out[old["sha256"]] = old
+    new = job.get("decks")
+    if isinstance(new, dict):
+        out.update({k: v for k, v in new.items() if isinstance(k, str) and isinstance(v, dict)})
+    return out
+
+
+def deck_logged(doc: Path, rec: dict) -> bool:
+    """Whether the log shows the deck check a job record claims: a deck event since the job started with the same file
+    hash, result and stamp. Only the deck command logs it, so a record written into the job file by hand does not match.
+    With no start in the log (a fresh clone) there is nothing to compare."""
+    events = since_last_start(doc)
+    if events is None:
+        return True
+    file, stamp = str(rec.get("sha256"))[:16], str(rec.get("stamp"))[:16]
+    return any(r["event"] == "deck" and r.get("file") == file and r.get("ok") == rec.get("ok") and r.get("stamp", stamp) == stamp
+               for r in events)
+
+
+def started_at(doc: Path, job: dict) -> float:
+    """When the job started, in seconds since the epoch: from the job, else from the log's start; 0 when neither says."""
+    events = history(doc)
+    stamps = [job.get("started")] + [r.get("at") for r in reversed(events) if r["event"] == "start"][:1]
+    for value in stamps:
+        try:
+            return time.mktime(time.strptime(str(value), "%Y-%m-%dT%H:%M:%S"))
+        except (ValueError, OverflowError):
+            continue
+    return 0.0
+
+
+def deck_files(doc: Path, sk: dict) -> list[Path]:
+    """The slide files beside the document: every .pptx in its folder but the source deck the skeleton names and the
+    lock files Office leaves while a file is open."""
+    source = source_path(doc, sk)
+    return sorted(f for f in doc.parent.glob("*") if f.is_file() and f.suffix.lower() == ".pptx" and not f.name.startswith("~$")
+                  and not (source is not None and source.is_file() and os.path.samefile(f, source)))
+
+
+def deck_pending(doc: Path) -> str:
+    """Why a stamped deck for people outside is not finished, or "": a .pptx in the document's folder, changed after the
+    job started, that has not passed the deck check against the current stamp (in the job and in the log). The Stop
+    hook asks this, in process."""
+    job_path, sk_path, _ = paths(doc)
+    if not job_path.is_file() or not sk_path.is_file():
+        return ""
+    job = read_job(job_path)
+    if job["stage"] != "stamped":
+        return ""
+    sk = lt.load_skeleton(sk_path)
     stamp = sk.get("stamp") or {}
     if stamp.get("exposure") != "external":
         return ""
-    rec = job.get("deck") if isinstance(job.get("deck"), dict) else None
-    if not rec or rec.get("stamp") != stamp.get("sha256"):
-        return (f"Deck file: not checked against this stamp. The job is not finished until the file that will be sent passes: "
-                f"{ME} deck {sh(doc)} <file.pptx>")
-    if not rec.get("ok"):
-        return f"Deck file: {rec.get('file')} (sha256 {str(rec.get('sha256'))[:16]}) failed the check. Fix the file and run: {ME} deck {sh(doc)} <file.pptx>"
-    return (f"Deck file: {rec.get('file')} (sha256 {str(rec.get('sha256'))[:16]}) passed the check. Send exactly that file: a file "
-            f"changed after the check is not covered.")
+    since = started_at(doc, job)
+    passed = {h for h, r in deck_records(job).items() if r.get("ok") is True and r.get("stamp") == stamp.get("sha256") and deck_logged(doc, r)}
+    waiting = [f.name for f in deck_files(doc, sk) if f.stat().st_mtime >= since and hashlib.sha256(f.read_bytes()).hexdigest() not in passed]
+    if not waiting:
+        return ""
+    return (f"{doc.name} is stamped for people outside, and {', '.join(waiting)} beside it changed after the job started without "
+            f"passing the deck check against this stamp. Check the file that will be sent: {ME} deck {sh(doc)} <file.pptx>, and move "
+            "any other slide file out of the folder.")
+
+
+def deck_status(doc: Path, job: dict, sk: dict) -> str:
+    """For a stamped deck for people outside: every slide file checked against this stamp, each with its result (a pass
+    on one file hides no failure of another), and the slide files beside it that still wait for the check."""
+    stamp = sk.get("stamp") or {}
+    if stamp.get("exposure") != "external":
+        return ""
+    recs = sorted((r for r in deck_records(job).values() if r.get("stamp") == stamp.get("sha256")), key=lambda r: str(r.get("at")))
+    lines = []
+    if not recs:
+        lines.append(f"Deck file: not checked against this stamp. The job is not finished until the file that will be sent passes: "
+                     f"{ME} deck {sh(doc)} <file.pptx>")
+    else:
+        lines.append("Deck files checked against this stamp:")
+        for r in recs:
+            head = f"  {r.get('file')} (sha256 {str(r.get('sha256'))[:16]})"
+            if not deck_logged(doc, r):
+                lines.append(f"{head}: the job's record does not match the deck checks in the log, so it does not count. Run deck again.")
+            else:
+                lines.append(f"{head} {'passed the check' if r.get('ok') else 'failed the check'}.")
+        lines.append("Send exactly a file that passed: a file changed after its check is not covered."
+                     if any(r.get("ok") for r in recs) else f"Fix the file and run: {ME} deck {sh(doc)} <file.pptx>")
+    pending = deck_pending(doc) if job.get("stage") == "stamped" else ""
+    return NL.join(lines + ([pending] if pending else []))
 
 
 def cmd_deck(a) -> int:
@@ -1565,19 +1643,25 @@ def cmd_deck(a) -> int:
     stamp = sk["stamp"]
     external = stamp.get("exposure") == "external"
     slides = lt.read_pptx(deck)
+    props = lt.read_props(deck)
     digest = hashlib.sha256(deck.read_bytes()).hexdigest()
-    fails = lt.check_deck(slides, sk) if external else []
-    job["deck"] = {"file": deck.name, "sha256": digest, "stamp": stamp.get("sha256"), "ok": not fails, "slides": len(slides),
-                   "exposure": "external" if external else "internal", "at": now()}
+    fails = lt.check_deck(slides, sk, props) if external else []
+    rec = {"file": deck.name, "sha256": digest, "stamp": stamp.get("sha256"), "ok": not fails, "slides": len(slides),
+           "exposure": "external" if external else "internal", "at": now()}
+    job["decks"] = {**deck_records(job), digest: rec}
+    job.pop("deck", None)
     save_job(doc, job)
-    record(doc, "deck", ok=not fails, file=digest[:16], slides=len(slides), exposure=job["deck"]["exposure"])
+    record(doc, "deck", ok=not fails, file=digest[:16], stamp=str(stamp.get("sha256"))[:16], slides=len(slides), exposure=rec["exposure"])
+    authors = [f"{k} {props[k]!r}" for k in lt.REPORTED_PROPS if props.get(k)]
+    told = ("The file's properties name " + ", ".join(authors) + ": the audience can read them; change them if they should not.") if authors else ""
     if fails:
         lt.report(fails)
-        print(f"The deck file is not ready to send. Fix it and run again: {ME} deck {sh(doc)} {sh(deck)}", file=sys.stderr)
+        print(NL.join(x for x in (told, f"The deck file is not ready to send. Fix it and run again: {ME} deck {sh(doc)} {sh(deck)}") if x),
+              file=sys.stderr)
         return 1
     if external:
         print(f"PASS (deck file checked) {deck.name} sha256={digest[:16]}: {len(slides)} slides, only the stamped shown layer, no "
-              "speaker notes. Send exactly this file.")
+              "speaker notes or comments. Send exactly this file." + (NL + told if told else ""))
         return 0
     titles = [str(s.get("title") or s.get("point") or "") for s in sk.get("slides") or [] if isinstance(s, dict)]
     text = lt.squash(" ".join(t for s in slides for t in s["texts"]))
