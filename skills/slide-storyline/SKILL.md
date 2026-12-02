@@ -1,6 +1,6 @@
 ---
 name: slide-storyline
-description: "Plan a slide deck as a storyline before any slide is drawn: one message per slide written as a full sentence, slides ordered so the titles alone make the argument. Use when asked for a deck, slides, a presentation or a pitch."
+description: "Plan a slide deck as a storyline before any slide is drawn: one point per slide as a full sentence, ordered so the points alone make the argument. A deck that people outside will see keeps that logic hidden and shows only the few words each slide needs, then has its slide file checked before it is sent. Use when asked for a deck, slides, a presentation or a pitch."
 ---
 <!-- Generated from specs/slides/ by tools/gen_skills.py. Edit the spec or guide.md there, then regenerate. -->
 
@@ -30,9 +30,58 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 
 This task answers a `status` or `what` or `whether` or `which` or `how` question, expects the response `understand` or `feedback` or `decide` or `act`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
-A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. The deliverable of this task is the storyline: a document that lists every slide title in order. Build the slides only after it is stamped.
+A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. The deliverable of this task is the storyline: a document that lists every slide in order. Build the slides only after it is stamped.
 
-## The slides go in the skeleton
+A deck is one of two kinds, and the person's answer to `exposure` decides which: a deck that stays inside your own organisation, or a deck that people outside it will see. Only the person's answer on a card counts, and it starts with the word external or internal (외부 or 내부). Nothing else switches the rules for a deck for people outside on or off.
+
+## A deck for people outside
+
+### The standard
+
+- Nothing the audience sees states your own aim, your ask, your plan or your strategy. The hidden logic stays in the storyline, which only the presenter reads.
+- The shortest words that land the message. A slide that explains at length does not land it.
+- In Korean, no written polite sentence endings on a slide (입니다, 습니다, 합니다, 드립니다, 세요 and the like): end on a noun or a phrase.
+- A first proposal exists to draw a reaction from the other side, so that it leads to a project or a further proposal. It does not try to answer everything, and nothing is added to the source deck without the person's say.
+
+### Two layers in the skeleton
+
+Each slide keeps its claim apart from the words the audience sees. The gate reads both.
+
+```json
+"exposure": "external",
+"hidden": ["<the person's hidden answer, word for word>", "<the goal input, word for word>", {"literal": "Series A"}],
+"names": ["<their name>", "<your name>", "<the product's name>"],
+"slides": [
+  {"point": "Herbs bought in lose a third of their scent before they reach the kitchen",
+   "proves": "Their problem",
+   "evidence": "bar chart: scent compounds at harvest and one day later",
+   "source": "growing trial log, October",
+   "shown": {"headline": "A day later, a third of the scent is gone", "body": ["Delivered every morning", "Already tired on arrival"]}}
+],
+"source_slides": 5,
+"added": []
+```
+
+- `point` is the slide's claim as a full sentence. L1 and L2 read it as they read a title. The audience never sees it.
+- `shown` is every word the audience will see on that slide: `headline`, and `body` with one line each (a table row as `a | b | c`), `[]` when there is none. Write it from the point, in as few words as land it.
+- `hidden` lists what the audience must not learn. It starts with the person's answer to `hidden` and the `goal` input, word for word (split into sentences in order if you like), and adds any other sentence. `{"literal": "..."}` is a phrase or a number that must never appear.
+- `names` lists the proper names the audience may see. A pair of words taken only from these names does not count as giving a hidden sentence away. Anything else in `names` is a finding for the reviewer.
+- `source_slides` is the number of slides in the source deck the material names, or `null` when it names none. A slide beyond it needs an entry in `added`: `{"slide": 6, "approved_by": "user", "why": "<the reason the person gave>"}`, written only after the person approved it. Ask before adding a slide.
+- `footer` is optional: the footer text on every slide.
+
+The gate checks every shown line. The headline is short and the slide shows little (E3, E5, provisional limits set in the slides spec). No shown line has a Korean written polite ending (E4) or repeats two words in a row of a hidden sentence (E6). Slides beyond the source deck carry the person's approval (E7).
+
+### What to do at each stage
+
+1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, the explain form if the deck recommends a choice. Turn it into one point per slide. Read the points in order: they must make the argument on their own.
+2. **Skeleton.** Write `shown` for each slide last. Read the shown copy alone, as the audience will, and ask what it tells them about your aim, your ask and your plan. Anything it gives away comes out.
+3. **Draft.** Write the storyline for the presenter. Its first three lines say it is for the presenter only, and it is never sent. A section above slide 1 lists every item of `hidden`. The numbered items are the shown headlines, in order. Under each come the shown body lines as bullets, then the hidden part on lines marked hidden: `- Hidden point: ...`, `- Hidden evidence: ...` (E8).
+4. **Review.** The reviewer reads only the shown copy first (`shown`), writes down what it believes you want and plan, and only then reads the rest. What it guessed right is visible on the slides. Do not add a slide to answer a finding unless the person approves it.
+5. **Stamped.** Build the slide file from the stamped shown layer. Put the talk track in a separate file: the slide file itself is sent, so its speaker notes are seen. Run `deck <doc> <file.pptx>` on the file that will be sent. The job is not finished until it passes (E9).
+
+## A deck for your own organisation
+
+### The slides go in the skeleton
 
 Add a `slides` list to the skeleton. The gate reads it.
 
@@ -50,7 +99,7 @@ Add a `slides` list to the skeleton. The gate reads it.
 - `evidence` is the one chart, table or few lines that prove the title.
 - `source` is required when the title or the evidence carries a number.
 
-## What to do at each stage
+### What to do at each stage
 
 1. **Skeleton.** Build the reasoning as for a document: conclusion, 2 to 5 groups, and the explain form if the deck recommends a choice. Then turn it into slide titles.
 2. **Skeleton.** Read the titles in order, and nothing else. They must make the argument on their own. A title that only names a topic is a slide without a point. A gap between two titles is a missing slide. Two titles saying the same thing is one slide.
@@ -61,7 +110,7 @@ Add a `slides` list to the skeleton. The gate reads it.
    Either way the first slide states the question and what you want from them.
 5. **Draft.** Write the storyline document: one heading per group, the slide titles as a numbered list under the headings, in the order of the skeleton's `slides`. The opening slides that prove `question` or `conclusion` go at the top, before the first group heading. Number only slide titles; put evidence and source as bullets under each. The gate compares the two lists.
 
-## Checks on each slide
+### Checks on each slide
 
 - Can the audience say what the chart shows before you speak? If not, the title is doing too little.
 - Is the number in the title the same number as on the chart?
@@ -69,4 +118,8 @@ Add a `slides` list to the skeleton. The gate reads it.
 
 ## What this task does not do
 
-It does not check the deck file. Many decks hold their titles in plain text boxes, so a script cannot tell which text is the title. Layout, colour and chart styling are also outside it. Build the slides from the stamped storyline and keep each title as it was stamped.
+- It does not judge layout, colour or chart styling.
+- For an internal deck, `deck` only reports what it finds in the file.
+- `deck` reads the text in the slide parts of the file. Text on the slide master and layouts, in charts, SmartArt, pictures and embedded objects is not read.
+- It cannot see that the file sent is the file checked. `deck` records the file's hash; send exactly that file.
+- It cannot see the person's approval of an added slide. `added` is the writer's declaration.

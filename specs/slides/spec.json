@@ -2,7 +2,7 @@
   "task": "slides",
   "skill": "slide-storyline",
   "title": "Slide storyline",
-  "description": "Plan a slide deck as a storyline before any slide is drawn: one message per slide written as a full sentence, slides ordered so the titles alone make the argument. Use when asked for a deck, slides, a presentation or a pitch.",
+  "description": "Plan a slide deck as a storyline before any slide is drawn: one point per slide as a full sentence, ordered so the points alone make the argument. A deck that people outside will see keeps that logic hidden and shows only the few words each slide needs, then has its slide file checked before it is sent. Use when asked for a deck, slides, a presentation or a pitch.",
   "auto": true,
   "version": 2,
   "question_types": ["status", "what", "whether", "which", "how"],
