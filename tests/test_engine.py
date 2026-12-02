@@ -1108,13 +1108,23 @@ SLIDE_INPUTS = {"audience": "The partner's head of food and drink, who has not m
 
 
 def card(doc: Path, header: str, answer: str) -> str:
-    """The person answers an input card whose header is the input id, as Claude Code records it."""
-    q = {"header": header, "question": f"What is the answer for {header}?", "multiSelect": False,
-         "options": [{"label": "external: people outside see it", "description": "a"}, {"label": "internal: only our team", "description": "b"}]}
+    """The person answers an input card whose header is the input id, as Claude Code records it. The exposure card offers
+    the engine's two fixed labels; any other answer is text the person typed."""
+    labels = [label for pair in ls.EXPOSURE_LABELS.values() for label, _ in pair][:2] if header == "exposure" else ["a", "b"]
+    q = {"header": header, "question": f"{doc.name}: what is the answer for {header}?", "multiSelect": False,
+         "options": [{"label": x, "description": x} for x in labels]}
     return card_answer(ls.project_root(doc.resolve().parent), [q], {q["question"]: answer})
 
 
-def slides_intake(doc: Path, exposure: str | None = "external: sent to the partner company", hidden="our real aim stays with us",
+def intake_card(doc: Path) -> dict:
+    """The AskUserQuestion input `next` prints at intake for a deck's card-only inputs: {"questions": [...]}."""
+    out = call("next", doc)[1]
+    start = out.find('{\n "questions"')
+    end = out.find("\n}", start)
+    return json.loads(out[start:end + 2]) if start >= 0 and end > start else {}
+
+
+def slides_intake(doc: Path, exposure: str | None = "External", hidden="our real aim stays with us",
                   goal: str = "x", purpose=None) -> None:
     """A slides job with its purpose confirmed and its inputs answered: the four ordinary ones by command, exposure and
     hidden on cards."""
@@ -1129,7 +1139,8 @@ def slides_intake(doc: Path, exposure: str | None = "external: sent to the partn
 
 def exposure_is_the_persons(c: Case, proven: set) -> None:
     """E1: a deck's exposure and, for an external deck, what stays hidden are the person's own answers on a card. No
-    command records them, the answer must be readable, and a value written into the job file by hand does not count."""
+    command records them, exposure counts only as one of the card's two fixed labels, and a value written into the job
+    file by hand does not count."""
     t = c.new()
     d = t / "e1.md"
     begin(d, task="slides")
@@ -1142,17 +1153,33 @@ def exposure_is_the_persons(c: Case, proven: set) -> None:
     code, out = call("check", d)
     c.expect(code == 1 and "S13" in out and "'exposure'" in out and "'hidden'" not in out,
              f"intake passed without the exposure answer, or asked for hidden before the deck is known to be external: {out.strip()[-300:]}")
+    # R-4: the exposure card is closed. Text the person types, even text that starts with a reading word, records nothing.
     fired = True
-    for unreadable in ("외부용 덱", "outside people", "externally shared", "the external partner"):
-        note = card(d, "exposure", unreadable)
-        code, out = call("check", d)
-        ok = code == 1 and "E1" in out and "external or internal" in out and "Recorded exposure" in note
+    for typed in ("내부 검토 후 외부에 보낼 예정", "external: sent to the partner company", "Internal.", "외부용 덱", "outside people", "external"):
+        note = card(d, "exposure", typed)
+        ok = "exposure" not in job_of(d)["inputs"] and "nothing recorded" in note and "label" in note
         fired &= ok
-        c.expect(ok, f"E1: an exposure answer that does not start with external or internal passed intake: {unreadable!r} {out.strip()[-200:]}")
-    card(d, "exposure", "외부: 상대 회사에 보낸다")
-    code, out = call("check", d)
-    c.expect(code == 1 and "S13" in out and "'hidden'" in out, f"an external deck passed intake without the hidden answer: {out.strip()[-300:]}")
-    card(d, "hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")
+        c.expect(ok, f"E1: a typed exposure answer {typed!r} was recorded, or the note does not say to pick a label: {note[-240:]}")
+    # R-9: the intake text names the card-only inputs before it allows a best guess for the others
+    out = call("next", d)[1]
+    c.expect(0 <= out.find("never assume or guess") < out.find("best guess"),
+             f"next at intake allows a best guess before it says which inputs only the person answers: {out[:900]!r}")
+    # next prints the exact card, exposure and hidden together, in the language of the purpose
+    asked = intake_card(d)
+    qs = asked.get("questions") or [{}]
+    labels = [o.get("label") for o in qs[0].get("options") or []]
+    c.expect([q.get("header") for q in qs] == ["exposure", "hidden"] and labels == ["External", "Internal"] and d.name in qs[0].get("question", ""),
+             f"next does not print the exposure and hidden card together, with the two fixed labels: {asked}")
+    kd = t / "k.md"
+    begin(kd, task="slides", purpose=PROPOSAL_SK["purpose"])
+    c.expect([o.get("label") for o in (intake_card(kd).get("questions") or [{}])[0].get("options") or []] == ["외부", "내부"],
+             f"the exposure card of a Korean purpose does not carry the Korean labels: {intake_card(kd)}")
+    call("drop", kd)
+    q_exp, q_hid = qs[0], {**qs[1], "options": [{"label": "Our real aim is a reference", "description": "x"},
+                                                  {"label": "We plan a subscription later", "description": "y"}]}
+    note = card_answer(t, [q_exp, q_hid], {q_exp["question"]: "External", q_hid["question"]: "다음 투자를 위한 레퍼런스가 진짜 목적이다"})
+    c.expect(lt.exposure_of(job_of(d)["inputs"]) == "external" and job_of(d)["inputs"].get("hidden", {}).get("by") == "card",
+             f"the printed card, answered with its first label and a typed hidden answer, did not record both: {note[-300:]}")
     c.expect(call("check", d)[0] == 0 and job_of(d)["stage"] == "skeleton", "an external deck with every answer on cards did not pass intake")
     # a value written into the job file by hand does not match the log, whatever its source says
     for label, change in (("an edited value", lambda j: j["inputs"]["exposure"].update(value="internal")),
@@ -1168,9 +1195,9 @@ def exposure_is_the_persons(c: Case, proven: set) -> None:
         c.expect(ok, f"E1: {label} in the job file passed: exit {code} {out.strip()[-200:]}")
         d.with_suffix(".job.json").write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
     # a later card replaces an earlier answer: the person can correct it
-    note = card(d, "exposure", "Internal.")
+    note = card(d, "exposure", "Internal")
     c.expect(lt.exposure_of(job_of(d)["inputs"]) == "internal" and "internal" in note, f"a later card did not replace the exposure answer: {note[-200:]}")
-    # the readings, word for word
+    # an answer an earlier engine recorded stays readable, from its first word
     reads = {"External": "external", "external: partners": "external", "Internal.": "internal", "외부": "external", "내부 회의용": "internal",
              "외부, 투자사": "external", "  internal (team)": "internal", "externally": None, "외부용": None, "outside": None, "": None,
              "the external partner": None, "내부적": None}
@@ -1188,7 +1215,7 @@ GOAL = PROPOSAL_SK["hidden"][2]
 
 def external_job(doc: Path) -> None:
     """The fixture's first proposal as a job: purpose confirmed, inputs answered, exposure external, at the skeleton stage."""
-    slides_intake(doc, exposure="외부: 벨로아 호텔에 보낸다", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
+    slides_intake(doc, exposure="외부", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
     assert call("check", doc)[0] == 0 and job_of(doc)["stage"] == "skeleton", call("check", doc)[1]
 
 
@@ -1196,7 +1223,7 @@ def external_deck_has_two_layers(c: Case, proven: set) -> None:
     """X-2: an external deck's skeleton template and gate keep the hidden point apart from the shown words."""
     t = c.new()
     d = t / "proposal.md"
-    slides_intake(d, exposure="외부: 벨로아 호텔에 보낸다", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
+    slides_intake(d, exposure="외부", hidden=HIDDEN_ANSWER, goal=GOAL, purpose=PROPOSAL_SK["purpose"])
     code, out = call("check", d)
     template = out[out.find('{\n "purpose"'):]
     c.expect(code == 0 and all(w in template for w in ('"point"', '"shown"', '"headline"', '"source_slides"', '"added"',
@@ -1222,7 +1249,7 @@ def external_deck_has_two_layers(c: Case, proven: set) -> None:
     # an internal deck keeps its title template and its rules (its own project: with two open slides jobs in one project
     # the card-answer hook cannot tell which job asked, and records nothing)
     i = c.new() / "internal.md"
-    slides_intake(i, exposure="internal: the leadership team")
+    slides_intake(i, exposure="Internal")
     code, out = call("check", i)
     c.expect(code == 0 and '"title": "<the point of the slide, as a sentence>"' in out and '"shown"' not in out,
              f"an internal deck's template changed: {out[-500:]!r}")
@@ -1374,24 +1401,33 @@ def card_reaches_one_of_two_decks(c: Case) -> None:
 
     def ask(question: str, answer: str) -> str:
         q = {"header": "exposure", "question": question, "multiSelect": False,
-             "options": [{"label": "external: outside", "description": "x"}, {"label": "internal: team", "description": "y"}]}
+             "options": [{"label": "External", "description": "x"}, {"label": "Internal", "description": "y"}]}
         return card_answer(t, [q], {question: answer})
 
-    note = ask("Will people outside see this deck?", "external: partners")
+    note = ask("Will people outside see this deck?", "External")
     c.expect("exposure" not in job_of(a)["inputs"] and "exposure" not in job_of(b)["inputs"] and "file name" in note
              and "answer <doc>" not in note, f"a card that fits two decks recorded an answer or named a refused command: {note[-300:]}")
-    note = ask("Will people outside see a.md?", "external: partners")
+    note = ask("Will people outside see a.md?", "External")
     c.expect(lt.exposure_of(job_of(a)["inputs"]) == "external" and "exposure" not in job_of(b)["inputs"],
              f"a card that names a.md did not go to a.md alone: {note[-300:]}")
-    note = ask("Will people outside see this deck?", "internal: the board")
+    note = ask("Will people outside see this deck?", "Internal")
     c.expect(lt.exposure_of(job_of(b)["inputs"]) == "internal" and lt.exposure_of(job_of(a)["inputs"]) == "external",
              f"a card did not go to the only deck that still lacked the answer: {note[-300:]}")
-    note = ask("Will people outside see this deck?", "internal: the board")
+    note = ask("Will people outside see this deck?", "Internal")
     c.expect(lt.exposure_of(job_of(a)["inputs"]) == "external" and "file name" in note,
              f"with two decks holding an answer, an unnamed card replaced one of them: {note[-300:]}")
-    note = ask("Will people outside see a.md, after all?", "internal: the board")
+    note = ask("Will people outside see a.md, after all?", "Internal")
     c.expect(lt.exposure_of(job_of(a)["inputs"]) == "internal" and lt.exposure_of(job_of(b)["inputs"]) == "internal",
              f"a card naming a.md did not correct its answer: {note[-300:]}")
+    # the card next prints, exposure and hidden in one call, reaches its own deck while another deck is open
+    e = t / "e.md"
+    begin(e, task="slides")
+    asked = intake_card(e)
+    qs = asked.get("questions") or []
+    answers = {q["question"]: ("External" if q["header"] == "exposure" else "our real aim stays with us") for q in qs}
+    note = card_answer(t, qs, answers) if len(qs) == 2 else "no card printed"
+    c.expect(lt.exposure_of(job_of(e)["inputs"]) == "external" and job_of(e)["inputs"].get("hidden", {}).get("value") == "our real aim stays with us",
+             f"the printed exposure and hidden card did not reach its deck with two other decks open: {note[-300:]}")
 
 
 def old_slides_stamps_still_verify(c: Case) -> None:
@@ -1411,7 +1447,7 @@ def old_slides_stamps_still_verify(c: Case) -> None:
     c.expect(code == 1 and job_of(d)["stage"] == "review", f"an edited old slides stamp was not reopened: {out.strip()[-200:]}")
     code, out = call("stamp", d)
     c.expect(code == 1 and "S13" in out and "'exposure'" in out, f"an edited old slides job was stamped without the exposure answer: {out.strip()[-300:]}")
-    card(d, "exposure", "internal: the leadership team only")
+    card(d, "exposure", "Internal")
     code, out = call("stamp", d)
     s = stamp_of(d)
     c.expect(code == 0 and s.get("spec_version") == 2 and s.get("exposure") == "internal" and "exposure=internal" in out

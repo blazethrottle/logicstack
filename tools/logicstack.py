@@ -70,6 +70,14 @@ CARD_HEADER = "purpose"
 LABELS = {"ko": ("맞다", "다르다"), "en": ("Correct", "Not quite")}
 CONFIRM = {pair[0] for pair in LABELS.values()}
 NOT_QUITE = {pair[1] for pair in LABELS.values()}
+# The exposure card is closed: two fixed labels per language, each with its description. Only an exact label is recorded;
+# text the person types records nothing, so no reading is guessed from it ("내부 검토 후 외부에 보낼 예정" starts with 내부).
+EXPOSURE_LABELS = {"ko": (("외부", "우리 조직 밖의 사람(상대 회사, 고객, 투자자)이 이 덱을 본다"),
+                          ("내부", "우리 조직 안의 사람만 이 덱을 본다")),
+                   "en": (("External", "People outside your own organisation (another company, customers, investors) will see this deck"),
+                          ("Internal", "Only people in your own organisation will see this deck"))}
+EXPOSURE_READS = {label: reading for pair in EXPOSURE_LABELS.values() for (label, _), reading in zip(pair, ("external", "internal"))}
+PLACEHOLDER = re.compile(r"^\s*<[^<>]*>\s*$")
 GATES_ARE_NOT_THE_GOAL = "The gates check whether the document serves this purpose; passing them is not the goal."
 
 
@@ -313,15 +321,54 @@ def answer_card_input(doc: Path, input_id: str, value: str) -> str:
     job = load_job(doc)
     if job["stage"] not in ACCEPTS["answer"] or not confirmed(job) or input_id not in card_only(spec_of(job)):
         return f"{input_id}: nothing recorded for {doc.name}: its job does not wait for this answer now. See: {ME} next {sh(doc)}"
+    if input_id == "exposure" and value.strip() not in EXPOSURE_READS:
+        return (f"exposure: nothing recorded for {doc.name}, because the answer {lt.clip(value, 60)!r} is not one of the card's two "
+                f"labels ({' / '.join(EXPOSURE_READS)}). Typed text is not read: ask the card that {ME} next {sh(doc)} prints "
+                "again, and let the person pick a label.")
+    if PLACEHOLDER.match(value):
+        return (f"{input_id}: nothing recorded for {doc.name}, because the answer {value.strip()!r} is a placeholder of the card, not "
+                f"the person's words. Put likely answers from the conversation in the options, and ask again.")
     job["inputs"][input_id] = {"value": value.strip(), "source": "user", "by": "card", "at": now()}
     save_job(doc, job)
     fields = {"id": input_id, "source": "user", "by": "card", "value": value_hash(value)}
     if input_id == "exposure":
-        fields["exposure"] = lt.exposure_of(job["inputs"]) or "unreadable"
+        fields["exposure"] = EXPOSURE_READS[value.strip()]
     record(doc, "answer", **fields)
-    reading = (f" It reads as {fields['exposure']}." if fields.get("exposure") not in (None, "unreadable") else
-               " It does not start with external or internal (외부 or 내부): ask again with labels that do." if "exposure" in fields else "")
+    reading = f" It reads as {fields['exposure']}." if "exposure" in fields else ""
     return f"Recorded {input_id} (the person's card) for {doc.name}.{reading} Continue: {ME} next {sh(doc)}"
+
+
+def intake_card(doc: Path, job: dict) -> dict | None:
+    """The AskUserQuestion input for a deck's card-only inputs that are still open, or None: the exposure card with its
+    two fixed labels and, when the deck may be external, the hidden card, in one call. The hidden answer is the person's
+    own words, so its options are placeholders the agent replaces with likely answers from the conversation."""
+    spec, inputs = spec_of(job), job["inputs"]
+    cards = card_only(spec)
+    if "exposure" not in cards or not confirmed(job):
+        return None
+    lang = language(confirmed(job))
+    reading = lt.exposure_of(inputs)
+    questions = []
+    if not reading:
+        if lang == "ko":
+            ask = f"{doc.name}: 우리 조직 밖의 사람(상대 회사, 고객, 투자자)이 이 덱을 보게 됩니까?"
+        else:
+            ask = f"{doc.name}: Will people outside your own organisation (another company, customers, investors) see this deck?"
+        questions.append({"header": "exposure", "question": ask, "multiSelect": False,
+                          "options": [{"label": label, "description": text} for label, text in EXPOSURE_LABELS[lang]]})
+    if "hidden" in cards and "hidden" not in inputs and reading in (None, "external"):
+        if lang == "ko":
+            ask = (f"{doc.name}: 밖의 사람이 본다면, 청중이 이 덱에서 알아채면 안 되는 것은 무엇입니까? 우리의 진짜 목적, 요청, 계획, 전략을 "
+                   "고르거나 직접 적어 주세요.")
+            options = [{"label": "<대화에서 뽑은 그럴듯한 답 1>", "description": "<그 답이 가리키는 것>"},
+                       {"label": "<대화에서 뽑은 그럴듯한 답 2>", "description": "<그 답이 가리키는 것>"}]
+        else:
+            ask = (f"{doc.name}: If people outside see it, what must the audience not learn from this deck? Pick or type your real "
+                   "aim, your ask, your plan and your strategy.")
+            options = [{"label": "<a likely answer drawn from the conversation>", "description": "<what it covers>"},
+                       {"label": "<another likely answer>", "description": "<what it covers>"}]
+        questions.append({"header": "hidden", "question": ask, "multiSelect": False, "options": options})
+    return {"questions": questions} if questions else None
 
 
 def card_inputs_disagree(doc: Path, job: dict, version: int) -> str:
@@ -809,13 +856,18 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
     head = f"STAGE {stage} ({STAGES.index(stage) + 1} of {len(STAGES)}) - task {spec['task']} - {doc.name}\n"
     thinking = ", ".join(sh(ROOT / "skills" / s / "SKILL.md") for s in spec.get("thinking", []))
     if stage == "intake":
-        lines = [head, "Fill each input from the conversation and the documents first. Ask the person only for what is left,",
-                 "in their language, in one message.",
-                 "In Claude Code use AskUserQuestion: one question per open input, the header set to the input id, and 2 to 4 options that are",
-                 "likely answers drawn from the context. The person can always choose Other and type their own.",
-                 "If the person told you not to ask, or cannot be asked, record your best guess for an input as assumed. It is reported as",
-                 "unverified. The purpose is never assumed: it is the person's.", ""]
         version, cards = spec.get("version", 1), card_only(spec)
+        lines = [head]
+        if cards:
+            lines += [f"{', '.join(cards)}: the person's own answer only, on a card; never assume or guess these. The card-answer hook",
+                      "records them and the answer command refuses them, so no guess and no document can fill them.", ""]
+        lines += ["Fill each other input from the conversation and the documents first. Ask the person only for what is left,",
+                  "in their language, in one message.",
+                  "In Claude Code use AskUserQuestion: one question per open input, the header set to the input id, and 2 to 4 options that are",
+                  "likely answers drawn from the context. The person can always choose Other and type their own.",
+                  "If the person told you not to ask, or cannot be asked, record your best guess for such an input as assumed. It is",
+                  "reported as unverified. The purpose is never assumed: it is the person's"
+                  + (f", and neither {' nor '.join(cards)} is ever assumed." if cards else "."), ""]
         for item in spec["inputs"]:
             got = job["inputs"].get(item["id"])
             if not lt.applies(item, job["inputs"], version):
@@ -823,11 +875,15 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                 continue
             mark = f"answered ({got['source']}{', card' if got.get('by') == 'card' else ''})" if got else "OPEN"
             lines.append(f"  [{item['id']}] {mark}{' (the person, on a card only)' if item['id'] in cards else ''}: {item['ask']}  Why: {item['why']}")
-        if cards:
-            lines += ["", f"{', '.join(cards)}: the person's own answer only. Ask each on a card, the header set to its id; the card-answer",
-                      "hook records it, and the answer command refuses it. Never assume or guess these. When another job with these",
-                      f"inputs is open in this project, put the document's file name ({doc.name}) in the card's question."]
-        lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value=\"...\"", f"Then: {ME} check {d}"]
+        asked = intake_card(doc, job)
+        if asked:
+            lines += ["", "Ask the person with AskUserQuestion. Use exactly this input, as one call. In the hidden question, replace each",
+                      "option in <...> with a likely answer drawn from the conversation; change nothing else:",
+                      json.dumps(asked, ensure_ascii=False, indent=1),
+                      f"Only an exact exposure label counts ({' / '.join(EXPOSURE_READS)}); text the person types records nothing, and",
+                      "you ask again. hidden is the person's own words: the option they pick, or the text they type."]
+        lines += ["", f"Record each one{' (not ' + ' or '.join(cards) + ')' if cards else ''}: {ME} answer {d} <id> "
+                      "--source user|document|assumed --value=\"...\"", f"Then: {ME} check {d}"]
         return "\n".join(lines)
     if stage == "skeleton":
         return "\n".join([head, f"Write the reasoning skeleton to {sh(sk_path)}. Write no prose yet: {doc.name} must stay empty until this passes.",
@@ -1012,10 +1068,8 @@ def cmd_answer(a) -> int:
     if a.id not in ids:
         raise Refused(f"Task {job['task']!r} has no input {a.id!r}. Inputs: {', '.join(ids)}")
     if a.id in card_only(spec):
-        raise Refused(f"{a.id} is the person's own answer, and only their answer on a card counts: ask it with AskUserQuestion, the "
-                      f"header set to {a.id!r}" + (", with options whose labels start with external and internal (외부 and 내부)"
-                                                     if a.id == "exposure" else "")
-                      + ". The card-answer hook records it; no command does.")
+        raise Refused(f"{a.id} is the person's own answer, and only their answer on a card counts: ask it with the card that "
+                      f"{ME} next {sh(doc)} prints. The card-answer hook records it; no command does.")
     if a.source not in lt.SOURCES or not a.value.strip():
         raise Refused(f"An answer needs a value and a source, one of {sorted(lt.SOURCES)}.")
     try:

@@ -552,7 +552,12 @@ def exposure_card_through_the_hook(expect) -> None:
         engine("start", "slides", doc)
         confirm(t, doc, KO_PURPOSE)
         legacy = {"PYTHONIOENCODING": "cp949:surrogateescape", "PYTHONUTF8": "0"}
-        for header, answer in (("exposure", "외부: 상대 회사에 보낸다"), ("hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")):
+        q = [{"header": "exposure", "question": "deck.md: 외부 사람이 봅니까?", "options": OPTS, "multiSelect": False}]
+        code, out, err = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
+                                              "tool_response": {"questions": q, "answers": {q[0]["question"]: "내부 검토 후 외부에 보낼 예정"}}}, legacy)
+        expect("exposure" not in job_of(doc)["inputs"] and "label" in out,
+               f"the hook process recorded a typed exposure answer instead of asking for one of the two labels: {out[-300:]} {err[-200:]}")
+        for header, answer in (("exposure", "외부"), ("hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")):
             q = [{"header": header, "question": f"{header}을 알려 주세요", "options": OPTS, "multiSelect": False}]
             code, out, err = hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
                                                   "tool_response": {"questions": q, "answers": {q[0]["question"]: answer}}}, legacy)

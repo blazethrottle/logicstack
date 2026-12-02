@@ -331,7 +331,10 @@ def card_answer(data: dict) -> int:
                 continue
         card_jobs = [(f, job) for f, job in jobs if header in ls.card_only(specs[job["task"]])]
         if card_jobs:
-            notes.append(card_only_answer(root, card_jobs, header, str(q.get("question") or ""), value))
+            # Read these jobs again: an earlier question of the same card (exposure) may have just changed what a later
+            # one (hidden) applies to.
+            fresh = [(f, job) for f, job, _ in read_jobs(f for f, _ in card_jobs) if job and job["stage"] in ls.ACCEPTS["answer"]]
+            notes.append(card_only_answer(root, fresh or card_jobs, header, str(q.get("question") or ""), value))
             continue
         waiting, holding, unconfirmed = [], [], []
         for f, job in jobs:

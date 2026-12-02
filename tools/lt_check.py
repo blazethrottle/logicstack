@@ -57,7 +57,7 @@ RULES = {
     "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
     "L3": ("lint", "The storyline document lists the skeleton's slide titles (an external deck: the shown headlines) as numbered items, in the same order"),
     "E1": ("type", "A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; "
-                   "exposure starts with the word external or internal (외부 or 내부)"),
+                   "exposure is one of the exposure card's two fixed labels (External or Internal, 외부 or 내부), never text the person typed"),
     "E2": ("type", "An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, "
                    "every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word"),
     "E3": ("lint", "A shown headline is short. Provisional limit, set in the slides spec: 30 characters without spaces when it holds "
@@ -473,9 +473,9 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
 
 
 SOURCES = {"user", "document", "assumed"}
-# A deck's exposure is read from the first word of the person's answer, and from nothing else: the answer starts with one
-# of these words, followed by a space, punctuation or the end. Any other answer (외부용, outside, "people outside") is
-# unreadable and fails intake, so no reading is guessed.
+# A deck's exposure is recorded only as one of the exposure card's two fixed labels (logicstack.EXPOSURE_LABELS), which
+# start with these words. An answer an earlier engine recorded from free text stays readable from its first word,
+# followed by a space, punctuation or the end; any other stored answer (외부용, outside) is unreadable and fails intake.
 EXPOSURE = {"external": "external", "internal": "internal", "외부": "external", "내부": "internal"}
 EXPOSURE_RE = re.compile(r"^\s*(external|internal|외부|내부)(?![a-z가-힣])", re.I)
 
@@ -515,9 +515,8 @@ def check_inputs(spec: dict, inputs: dict, version: int | None = None) -> list[t
             out.append(("E1", f"Input {item['id']!r} counts only as the person's own answer on a card (source {got.get('source')!r} "
                               f"does not). Ask it with AskUserQuestion, the header set to {item['id']!r}; the card-answer hook records it."))
         elif item["id"] == "exposure" and not exposure_of(inputs):
-            out.append(("E1", f"The exposure answer {str(got.get('value'))[:60]!r} does not start with the word external or internal "
-                              "(외부 or 내부), so the engine cannot tell which rules apply. Ask the card again with options whose labels "
-                              "start with those words."))
+            out.append(("E1", f"The exposure answer {str(got.get('value'))[:60]!r} is not one of the exposure card's labels, so the "
+                              "engine cannot tell which rules apply. Ask the card that next prints again, and let the person pick a label."))
     return out
 
 

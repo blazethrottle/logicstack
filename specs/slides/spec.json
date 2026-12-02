@@ -16,7 +16,7 @@
     {"id": "goal", "ask": "What should the audience decide or do when the deck ends?", "why": "Every slide is there to earn that response."},
     {"id": "length", "ask": "How long is the slot, in minutes or in slides?", "why": "It caps the number of points the deck can prove."},
     {"id": "material", "ask": "Which document, data or earlier deck is this built from?", "why": "Each number on a slide names its source."},
-    {"id": "exposure", "ask": "Will people outside your own organisation see this deck?", "why": "It decides which rules apply: a deck for people outside keeps the hidden logic apart from every word the audience sees. Only the person's answer on a card counts, and it must start with the word external or internal (외부 or 내부), so the card's option labels start with those words.", "by": "card", "since": 2},
+    {"id": "exposure", "ask": "Will people outside your own organisation see this deck?", "why": "It decides which rules apply: a deck for people outside keeps the hidden logic apart from every word the audience sees. Only the person's answer on the card next prints counts, and only as one of its two labels, External or Internal (외부 or 내부): text the person types records nothing.", "by": "card", "since": 2},
     {"id": "hidden", "ask": "What must the audience not learn from it: your real aim, your ask, your plan, your strategy?", "why": "Nothing the audience sees may give these away. Only the person's answer on a card counts. Asked only for a deck for people outside.", "by": "card", "since": 2, "when": "external"}
   ]
 }

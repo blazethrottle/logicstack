@@ -25,14 +25,14 @@ Takeaway: fill these from the conversation and the documents, and ask the person
 | `goal` | What should the audience decide or do when the deck ends? | Every slide is there to earn that response. |
 | `length` | How long is the slot, in minutes or in slides? | It caps the number of points the deck can prove. |
 | `material` | Which document, data or earlier deck is this built from? | Each number on a slide names its source. |
-| `exposure` | Will people outside your own organisation see this deck? | It decides which rules apply: a deck for people outside keeps the hidden logic apart from every word the audience sees. Only the person's answer on a card counts, and it must start with the word external or internal (외부 or 내부), so the card's option labels start with those words. |
+| `exposure` | Will people outside your own organisation see this deck? | It decides which rules apply: a deck for people outside keeps the hidden logic apart from every word the audience sees. Only the person's answer on the card next prints counts, and only as one of its two labels, External or Internal (외부 or 내부): text the person types records nothing. |
 | `hidden` | What must the audience not learn from it: your real aim, your ask, your plan, your strategy? | Nothing the audience sees may give these away. Only the person's answer on a card counts. Asked only for a deck for people outside. |
 
 This task answers a `status` or `what` or `whether` or `which` or `how` question, expects the response `understand` or `feedback` or `decide` or `act`, and uses the `explain` form for a which question or any comparison of options, otherwise the `parallel` form.
 
 A deck is an argument cut into pages. If the argument is unclear, no layout will rescue it. The deliverable of this task is the storyline: a document that lists every slide in order. Build the slides only after it is stamped.
 
-A deck is one of two kinds, and the person's answer to `exposure` decides which: a deck that stays inside your own organisation, or a deck that people outside it will see. Only the person's answer on a card counts, and it starts with the word external or internal (외부 or 내부). Nothing else switches the rules for a deck for people outside on or off.
+A deck is one of two kinds, and the person's answer to `exposure` decides which: a deck that stays inside your own organisation, or a deck that people outside it will see. Only the person's answer on the card `next` prints counts, and only as one of its two labels, External or Internal (외부 or 내부): text the person types records nothing, and the card is asked again. Nothing else switches the rules for a deck for people outside on or off.
 
 ## A deck for people outside
 

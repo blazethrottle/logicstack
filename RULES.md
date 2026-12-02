@@ -19,7 +19,7 @@
 | L1 | lint | A slide title (an external deck: the slide's hidden point) states its point as a sentence, not a topic label such as 'Market overview' |
 | L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
 | L3 | lint | The storyline document lists the skeleton's slide titles (an external deck: the shown headlines) as numbered items, in the same order |
-| E1 | type | A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; exposure starts with the word external or internal (외부 or 내부) |
+| E1 | type | A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; exposure is one of the exposure card's two fixed labels (External or Internal, 외부 or 내부), never text the person typed |
 | E2 | type | An external deck's skeleton keeps two layers: each slide's hidden point (no title) and its shown headline and body, every word the audience sees; and a hidden list that carries the person's hidden answer and the goal word for word |
 | E3 | lint | A shown headline is short. Provisional limit, set in the slides spec: 30 characters without spaces when it holds Hangul, otherwise 12 words |
 | E4 | lint | No shown line has a Korean polite or written sentence ending (입니다, 습니다, 합니다, 됩니다, 드립니다, 십시오, 세요, 해요, 예요, 이에요 and their variants); a line that ends in a noun or a phrase passes |
