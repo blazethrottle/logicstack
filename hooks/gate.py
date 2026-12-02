@@ -11,7 +11,9 @@ post-edit     : after Write/Edit of a document that has a skeleton beside it, ru
 card-answer   : after AskUserQuestion, record the person's answer to a purpose card (header `purpose`) through the engine's
                 answer_purpose_card, the only way a purpose is confirmed. Then record each answer whose header is the id of
                 an input that exactly one open job has, when that job's purpose was confirmed before this card and the job
-                still waits for the input (no value yet, or only an assumed one). It looks for jobs in the project that
+                still waits for the input (no value yet, or only an assumed one). An input the spec marks by: card (a
+                deck's exposure and hidden) is recorded in process (answer_card_input), the only way it is recorded, and a
+                later card answer replaces an earlier one. It looks for jobs in the project that
                 holds the working directory, like stop; outside a project, only in the working directory itself.
 stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
                 or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
@@ -300,17 +302,27 @@ def card_answer(data: dict) -> int:
                 notes.append(f"purpose: nothing recorded for {names(shown)}, because the card's header was {header!r}. The purpose card's "
                              f"header must be exactly `{ls.CARD_HEADER}`. Ask again with the card that {ENGINE_TEXT} next {sh(shown[0])} prints.")
                 continue
-        waiting, holding, unconfirmed = [], [], []
+        waiting, holding, unconfirmed, by_card = [], [], [], False
         for f, job in jobs:
             if header in [i["id"] for i in specs[job["task"]]["inputs"]]:
                 got = job["inputs"].get(header)
                 doc = sibling(f, ".job.json", ".md")
-                (holding if got and got["source"] != "assumed" else waiting).append(doc)
+                if header in ls.card_only(specs[job["task"]]):
+                    # Only the person answers this input, so a later card answer replaces an earlier one: it is a correction.
+                    by_card = True
+                    waiting.append(doc)
+                else:
+                    (holding if got and got["source"] != "assumed" else waiting).append(doc)
                 if not ls.confirmed(job):
                     unconfirmed.append(doc)
         if len(waiting) == 1 and not holding and unconfirmed:
             notes.append(f"{header}: nothing recorded for {names(waiting)}, because its purpose was not confirmed before this card. "
                          f"The person confirms the purpose first, on its own card; ask for the inputs after that: {ENGINE_TEXT} next {sh(waiting[0])}")
+        elif len(waiting) == 1 and not holding and by_card:
+            try:
+                notes.append(f"{names(waiting)}: {ls.answer_card_input(waiting[0], header, value)}")
+            except (ls.Refused, lt.BadInput, OSError) as e:
+                notes.append(f"could not record {header} for {names(waiting)}: {e}")
         elif len(waiting) == 1 and not holding:
             # one argument, so that an answer starting with '-' is not read as an option
             code, out = run(ENGINE, "answer", str(waiting[0]), header, "--source", "user", "--value=" + value)

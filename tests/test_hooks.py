@@ -524,6 +524,23 @@ def stop_verifies_in_process(expect) -> None:
         expect(code == 0 and not calls, f"stop started {len(calls)} processes to check 5 stamped documents (exit {code})")
 
 
+def old_slides_stamp_ends_the_turn(expect) -> None:
+    """A slides job stamped before the exposure inputs existed still counts as done at the end of a turn."""
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t), ())
+        for f in (ROOT / "examples" / "slides").glob("second-agent.*"):
+            shutil.copy(f, t / f.name)
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 0, f"stop blocked a slides stamp written before the exposure inputs existed: {err[-300:]}")
+        q = [{"header": "exposure", "question": "Who sees it?", "options": OPTS, "multiSelect": False}]
+        engine_answer = subprocess.run(ENGINE + ["answer", str(t / "second-agent.md"), "exposure", "--source", "user", "--value", "internal"],
+                                       capture_output=True)
+        expect(engine_answer.returncode == 1, "the answer command recorded exposure, which only the person's card may set")
+        hook("card-answer", {"cwd": str(t), "tool_name": "AskUserQuestion", "tool_input": {"questions": q},
+                             "tool_response": {"questions": q, "answers": {"Who sees it?": "internal"}}})
+        expect("exposure" not in job_of(t / "second-agent.md")["inputs"], "card-answer recorded an input into a stamped job")
+
+
 def post_edit_reports_an_unreadable_skeleton(expect) -> None:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
@@ -544,7 +561,8 @@ def main() -> int:
 
     for section in (main_flow, writes_outside_the_write_tools, launcher_finds_python, adopt_and_drop_keep_the_write_gate,
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
-                    card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton):
+                    card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton,
+                    old_slides_stamp_ends_the_turn):
         try:
             section(expect)
         except Exception as e:

@@ -295,6 +295,58 @@ def answer_purpose_card(docs, question: str, answer: str, root: Path | None = No
             + f", then ask the card again: {register_line(doc)}")
 
 
+def card_only(spec: dict) -> dict[str, dict]:
+    """The inputs only the person answers, on a card (by: card in the spec). No command records them."""
+    return {i["id"]: i for i in spec.get("inputs") or [] if i.get("by") == "card"}
+
+
+def value_hash(value) -> str:
+    """A short hash of an answer (whitespace collapsed). The answer event of a card-only input logs it."""
+    return hashlib.sha256(lt.flat(value).encode("utf-8")).hexdigest()[:16]
+
+
+def answer_card_input(doc: Path, input_id: str, value: str) -> str:
+    """Record the person's answer to a card-only input. Called in process by the card-answer hook, the only caller: the
+    answer command refuses these inputs. A later card answer replaces an earlier one, so the person can correct it."""
+    job = load_job(doc)
+    if job["stage"] not in ACCEPTS["answer"] or not confirmed(job) or input_id not in card_only(spec_of(job)):
+        return f"{input_id}: nothing recorded for {doc.name}: its job does not wait for this answer now. See: {ME} next {sh(doc)}"
+    job["inputs"][input_id] = {"value": value.strip(), "source": "user", "by": "card", "at": now()}
+    save_job(doc, job)
+    fields = {"id": input_id, "source": "user", "by": "card", "value": value_hash(value)}
+    if input_id == "exposure":
+        fields["exposure"] = lt.exposure_of(job["inputs"]) or "unreadable"
+    record(doc, "answer", **fields)
+    reading = (f" It reads as {fields['exposure']}." if fields.get("exposure") not in (None, "unreadable") else
+               " It does not start with external or internal (외부 or 내부): ask again with labels that do." if "exposure" in fields else "")
+    return f"Recorded {input_id} (the person's card) for {doc.name}.{reading} Continue: {ME} next {sh(doc)}"
+
+
+def card_inputs_disagree(doc: Path, job: dict, version: int) -> str:
+    """Why a card-only answer in the job file is not one the log shows the person giving on a card since the job started,
+    or "". Only the card-answer hook logs those answers, so one written into the job file by hand does not match. With no
+    start in the log (a fresh clone) there is nothing to compare."""
+    events = since_last_start(doc)
+    if events is None:
+        return ""
+    for input_id, item in card_only(spec_of(job)).items():
+        got = job["inputs"].get(input_id)
+        if not got or not lt.applies(item, job["inputs"], version):
+            continue
+        marks = [r for r in events if r["event"] == "answer" and r.get("id") == input_id]
+        if not marks or marks[-1].get("by") != "card" or marks[-1].get("value") != value_hash(got["value"]):
+            return (f"The job file holds an answer for {input_id} that the event log does not show the person giving on a card since "
+                    f"the job started. Only the card-answer hook records it: ask the card again (header {input_id!r}).")
+    return ""
+
+
+def input_faults(doc: Path, job: dict, version: int | None = None) -> list[tuple[str, str]]:
+    """S13 and E1 for the job's inputs, judged by the spec version given (the current one by default)."""
+    version = spec_of(job).get("version", 1) if version is None else version
+    disagree = card_inputs_disagree(doc, job, version)
+    return lt.check_inputs(spec_of(job), job["inputs"], version) + ([("E1", disagree)] if disagree else [])
+
+
 def read_log(log: Path) -> list[dict]:
     """The events of a log. Read once per version of the file: the Stop hook verifies many documents in one process."""
     try:
@@ -419,8 +471,13 @@ def job_problem(doc: Path, job: dict, sk: dict) -> str:
     if not stamp.get("migrated"):
         if not job["reviews"]:
             return f"The stamp matches, but the job for {doc.name} records no review, so the stamp is not backed by one."
-        if lt.check_inputs(spec_of(job), job["inputs"]):
+        # A stamp is judged by the spec version it records, inside its hash: one written before an input existed (no
+        # spec_version, so 1) is not asked for it. Any job that is not stamped is judged by the current spec.
+        if input_faults(doc, job, stamp.get("spec_version", 1)):
             return f"The stamp matches, but the job for {doc.name} holds inputs that do not pass intake, so the stamp is not backed by them."
+        if "exposure" in stamp and stamp["exposure"] != lt.exposure_of(job["inputs"]):
+            return (f"The stamp of {doc.name} records exposure={stamp['exposure']}, but the person's answer in its job reads "
+                    f"{lt.exposure_of(job['inputs'])}, so the stamp is not backed by it.")
         conf = confirmed(job)
         if not conf:
             return (f"The stamp matches, but the job for {doc.name} holds no purpose the person confirmed, so it does not count as "
@@ -537,12 +594,12 @@ def gate(doc: Path, job: dict) -> list[tuple[str, str]]:
     _, sk_path, _ = paths(doc)
     purpose = purpose_gate(doc, job)
     if stage == "intake":
-        return [("O2", purpose)] if purpose else lt.check_inputs(spec, job["inputs"])
+        return [("O2", purpose)] if purpose else input_faults(doc, job)
     if not sk_path.is_file():
         # The skeleton carries the confirmed purpose, so it cannot be written before the person confirms one.
-        return [("O2", purpose)] if purpose else [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
+        return [("O2", purpose)] if purpose else input_faults(doc, job) + [("G1", f"No skeleton file: {sk_path.name}. Write the skeleton before the prose.")]
     sk = lt.load_skeleton(sk_path)
-    fails = ([("O2", purpose)] if purpose else []) + lt.check_inputs(spec, job["inputs"]) + lt.check_purpose(sk, confirmed(job))
+    fails = ([("O2", purpose)] if purpose else []) + input_faults(doc, job) + lt.check_purpose(sk, confirmed(job))
     fails += lt.check_skeleton(sk) + lt.check_task(sk, spec)
     deck = spec.get("output") == "deck"
     if deck:
@@ -722,10 +779,17 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                  "likely answers drawn from the context. The person can always choose Other and type their own.",
                  "If the person told you not to ask, or cannot be asked, record your best guess for an input as assumed. It is reported as",
                  "unverified. The purpose is never assumed: it is the person's.", ""]
+        version, cards = spec.get("version", 1), card_only(spec)
         for item in spec["inputs"]:
             got = job["inputs"].get(item["id"])
-            mark = f"answered ({got['source']})" if got else "OPEN"
-            lines.append(f"  [{item['id']}] {mark}: {item['ask']}  Why: {item['why']}")
+            if not lt.applies(item, job["inputs"], version):
+                lines.append(f"  [{item['id']}] not asked: only for an {item['when']} deck.")
+                continue
+            mark = f"answered ({got['source']}{', card' if got.get('by') == 'card' else ''})" if got else "OPEN"
+            lines.append(f"  [{item['id']}] {mark}{' (the person, on a card only)' if item['id'] in cards else ''}: {item['ask']}  Why: {item['why']}")
+        if cards:
+            lines += ["", f"{', '.join(cards)}: the person's own answer only. Ask each on a card, the header set to its id; the card-answer",
+                      "hook records it, and the answer command refuses it. Never assume or guess these."]
         lines += ["", f"Record each one: {ME} answer {d} <id> --source user|document|assumed --value=\"...\"", f"Then: {ME} check {d}"]
         return "\n".join(lines)
     if stage == "skeleton":
@@ -883,9 +947,15 @@ def cmd_answer(a) -> int:
     if not confirmed(job):
         raise Refused(f"The purpose of {doc.name} is not confirmed yet, so no input is recorded: the person confirms the purpose "
                       f"first, on a card. See: {ME} next {sh(doc)}")
-    ids = [i["id"] for i in spec_of(job)["inputs"]]
+    spec = spec_of(job)
+    ids = [i["id"] for i in spec["inputs"]]
     if a.id not in ids:
         raise Refused(f"Task {job['task']!r} has no input {a.id!r}. Inputs: {', '.join(ids)}")
+    if a.id in card_only(spec):
+        raise Refused(f"{a.id} is the person's own answer, and only their answer on a card counts: ask it with AskUserQuestion, the "
+                      f"header set to {a.id!r}" + (", with options whose labels start with external and internal (외부 and 내부)"
+                                                     if a.id == "exposure" else "")
+                      + ". The card-answer hook records it; no command does.")
     if a.source not in lt.SOURCES or not a.value.strip():
         raise Refused(f"An answer needs a value and a source, one of {sorted(lt.SOURCES)}.")
     try:
@@ -896,7 +966,7 @@ def cmd_answer(a) -> int:
     job["inputs"][a.id] = {"value": a.value.strip(), "source": a.source}
     save_job(doc, job)
     record(doc, "answer", id=a.id, source=a.source)
-    left = [i for i in ids if i not in job["inputs"]]
+    left = [i["id"] for i in spec["inputs"] if i["id"] not in job["inputs"] and lt.applies(i, job["inputs"], spec.get("version", 1))]
     print(f"Recorded {a.id} ({a.source}). " + (f"Still open: {', '.join(left)}" if left else f"All inputs answered. Run: {ME} check {sh(doc)}"))
     return 0
 
@@ -1027,15 +1097,20 @@ def cmd_stamp(a) -> int:
     sk = lt.load_skeleton(sk_path)
     reviewed = "current" if job["reviews"][-1].get("target") == lt.digest(doc, sk) else "before-edit"
     assumed = sorted(k for k, v in job["inputs"].items() if v["source"] == "assumed")
+    spec = spec_of(job)
     claims = {"format": lt.STAMP_FORMAT, "engine": True, "task": job["task"], "reviewed": reviewed, "review_rounds": rounds,
               "skeleton_first": skeleton_first(job), "assumed_inputs": assumed, "rules": len(lt.RULES),
-              "purpose": "card", "purpose_confirmed": confirmed(job)["at"]}
+              "purpose": "card", "purpose_confirmed": confirmed(job)["at"], "spec_version": spec.get("version", 1)}
+    exposure = lt.exposure_of(job["inputs"]) if spec.get("output") == "deck" else None
+    if exposure:
+        claims["exposure"] = exposure
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     job["stage"] = "stamped"
     save_job(doc, job)
     record(doc, "stamp", ok=True, reviewed=reviewed, rounds=rounds, assumed=len(assumed))
     print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={rounds} "
-          f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'} purpose=card")
+          f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'} purpose=card"
+          + (f" exposure={exposure}" if exposure else ""))
     print(f"The stamp is stored in {sk_path.name}. Any later edit to the document, the skeleton or the stamp voids it.")
     return 0
 
@@ -1063,7 +1138,7 @@ def cmd_migrate(a) -> int:
     # engine stamped this document after it last started a job for it.
     if not job["reviews"]:
         raise Refused(f"The job for {doc.name} has no review record, so no review backs the stamp. " + adopt)
-    if lt.check_inputs(spec_of(job), job["inputs"]):
+    if lt.check_inputs(spec_of(job), job["inputs"], version=1):   # the earlier engine knew only the first spec version
         raise Refused(f"The job for {doc.name} holds inputs that do not pass intake, so the stamp was not written by a job that "
                       f"passed it. " + adopt)
     events = since_last_start(doc)

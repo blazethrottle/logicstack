@@ -53,6 +53,8 @@ RULES = {
     "L1": ("lint", "A slide title states its point as a sentence, not a topic label such as 'Market overview'"),
     "L2": ("type", "Each slide names the group it proves and its evidence, and a slide that carries a number names its source"),
     "L3": ("lint", "The storyline document lists the skeleton's slide titles as numbered items, in the same order"),
+    "E1": ("type", "A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; "
+                   "exposure starts with the word external or internal (외부 or 내부)"),
     "D1": ("lint", "The conclusion sentence is in the first 12 lines"),
     "D2": ("lint", "Every group title appears as a heading"),
     "D3": ("lint", "No vague conditions (as needed, as appropriate, depending on the situation)"),
@@ -418,19 +420,51 @@ def check_skeleton(sk: dict) -> list[tuple[str, str]]:
 
 
 SOURCES = {"user", "document", "assumed"}
+# A deck's exposure is read from the first word of the person's answer, and from nothing else: the answer starts with one
+# of these words, followed by a space, punctuation or the end. Any other answer (외부용, outside, "people outside") is
+# unreadable and fails intake, so no reading is guessed.
+EXPOSURE = {"external": "external", "internal": "internal", "외부": "external", "내부": "internal"}
+EXPOSURE_RE = re.compile(r"^\s*(external|internal|외부|내부)(?![a-z가-힣])", re.I)
 
 
-def check_inputs(spec: dict, inputs: dict) -> list[tuple[str, str]]:
-    """S13: the task spec lists what the work needs from the person. Each required input is answered, with its source."""
+def exposure_of(inputs) -> str | None:
+    """external, internal, or None when the exposure answer is missing or does not start with one of the EXPOSURE words."""
+    got = (inputs or {}).get("exposure") if isinstance(inputs, dict) else None
+    m = EXPOSURE_RE.match(str(got.get("value", ""))) if isinstance(got, dict) else None
+    return EXPOSURE[m.group(1).lower()] if m else None
+
+
+def applies(item: dict, inputs: dict, version: int) -> bool:
+    """Whether a spec input is asked of this job: it exists in the spec version the job is judged by (since), and its
+    condition holds (when: external is asked only for an external deck)."""
+    return item.get("since", 1) <= version and (not item.get("when") or exposure_of(inputs) == item["when"])
+
+
+def check_inputs(spec: dict, inputs: dict, version: int | None = None) -> list[tuple[str, str]]:
+    """S13: the task spec lists what the work needs from the person. Each required input is answered, with its source.
+    E1: an input the spec marks by: card counts only as the person's answer on a card, and exposure must be readable.
+    version is the spec version the job is judged by: the current one, or for a stamped job the one its stamp records."""
+    version = spec.get("version", 1) if version is None else version
     out = []
     for item in spec.get("inputs") or []:
+        if not applies(item, inputs, version):
+            continue
         got = inputs.get(item["id"]) or {}
         if not item.get("required", True) and not got:
             continue
         if not str(got.get("value", "")).strip():
-            out.append(("S13", f"Input {item['id']!r} is empty: {item['ask']} Fill it from the conversation or a document, or ask the person."))
+            out.append(("S13", f"Input {item['id']!r} is empty: {item['ask']} "
+                        + ("Only the person answers it, on a card." if item.get("by") == "card"
+                           else "Fill it from the conversation or a document, or ask the person.")))
         elif got.get("source") not in SOURCES:
             out.append(("S13", f"Input {item['id']!r} needs a source: one of {sorted(SOURCES)}."))
+        elif item.get("by") == "card" and (got.get("source") != "user" or got.get("by") != "card"):
+            out.append(("E1", f"Input {item['id']!r} counts only as the person's own answer on a card (source {got.get('source')!r} "
+                              f"does not). Ask it with AskUserQuestion, the header set to {item['id']!r}; the card-answer hook records it."))
+        elif item["id"] == "exposure" and not exposure_of(inputs):
+            out.append(("E1", f"The exposure answer {str(got.get('value'))[:60]!r} does not start with the word external or internal "
+                              "(외부 or 내부), so the engine cannot tell which rules apply. Ask the card again with options whose labels "
+                              "start with those words."))
     return out
 
 

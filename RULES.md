@@ -19,6 +19,7 @@
 | L1 | lint | A slide title states its point as a sentence, not a topic label such as 'Market overview' |
 | L2 | type | Each slide names the group it proves and its evidence, and a slide that carries a number names its source |
 | L3 | lint | The storyline document lists the skeleton's slide titles as numbered items, in the same order |
+| E1 | type | A deck's exposure, and for an external deck what must stay hidden, are the person's own answers on a card; exposure starts with the word external or internal (외부 or 내부) |
 | D1 | lint | The conclusion sentence is in the first 12 lines |
 | D2 | lint | Every group title appears as a heading |
 | D3 | lint | No vague conditions (as needed, as appropriate, depending on the situation) |

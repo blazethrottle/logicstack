@@ -176,7 +176,7 @@ def run() -> tuple[set, list]:
     SCRATCH.append(base)
     try:
         flow(proven, bad)
-        bad += truth()
+        bad += truth(proven)
     finally:
         SCRATCH.pop()
         try:
@@ -471,7 +471,7 @@ def claims_are_inside_the_hash(c: Case) -> None:
     c.expect(stamp_of(d).get("format") == 2 and stamp_of(d).get("engine") is True, f"an engine stamp does not carry its format: {stamp_of(d)}")
     for field, value in (("reviewed", "before-edit"), ("skeleton_first", False), ("review_rounds", 2), ("task", "report"),
                          ("assumed_inputs", ["decider"]), ("format", 1), ("purpose", "none (migrated)"),
-                         ("purpose_confirmed", "2020-01-01T00:00:00")):
+                         ("purpose_confirmed", "2020-01-01T00:00:00"), ("spec_version", 0), ("exposure", "internal")):
         sk = json.loads(sk_path.read_text(encoding="utf-8"))
         before = dict(sk["stamp"])
         sk["stamp"][field] = value
@@ -1101,6 +1101,124 @@ def stamp_without_a_job_needs_the_card(c: Case) -> None:
         c.expect(code == want and (want == 0 or "purpose" in out), f"verify of an engine stamp with {label} and no job file gave exit {code}: {out.strip()[-200:]}")
 
 
+SLIDE_INPUTS = {"audience": "The partner's head of food and drink, who has not met us", "goal": "x", "length": "15 minutes, 5 slides",
+                "material": "our earlier 5-slide deck"}
+
+
+def card(doc: Path, header: str, answer: str) -> str:
+    """The person answers an input card whose header is the input id, as Claude Code records it."""
+    q = {"header": header, "question": f"What is the answer for {header}?", "multiSelect": False,
+         "options": [{"label": "external: people outside see it", "description": "a"}, {"label": "internal: only our team", "description": "b"}]}
+    return card_answer(ls.project_root(doc.resolve().parent), [q], {q["question"]: answer})
+
+
+def slides_intake(doc: Path, exposure: str | None = "external: sent to the partner company", hidden="our real aim stays with us",
+                  goal: str = "x") -> None:
+    """A slides job with its purpose confirmed and its inputs answered: the four ordinary ones by command, exposure and
+    hidden on cards."""
+    begin(doc, task="slides")
+    for k, v in {**SLIDE_INPUTS, "goal": goal}.items():
+        assert call("answer", doc, k, "--source", "user", "--value", v)[0] == 0
+    if exposure is not None:
+        card(doc, "exposure", exposure)
+    if hidden is not None and lt.exposure_of(job_of(doc)["inputs"]) == "external":
+        card(doc, "hidden", hidden)
+
+
+def exposure_is_the_persons(c: Case, proven: set) -> None:
+    """E1: a deck's exposure and, for an external deck, what stays hidden are the person's own answers on a card. No
+    command records them, the answer must be readable, and a value written into the job file by hand does not count."""
+    t = c.new()
+    d = t / "e1.md"
+    begin(d, task="slides")
+    for k in ("exposure", "hidden"):
+        code, out = call("answer", d, k, "--source", "user", "--value", "internal")
+        c.expect(code == 1 and "card" in out and k not in job_of(d)["inputs"],
+                 f"the answer command recorded {k}, which only the person's card may set: exit {code} {out.strip()[-200:]}")
+    for k, v in SLIDE_INPUTS.items():
+        call("answer", d, k, "--source", "user", "--value", v)
+    code, out = call("check", d)
+    c.expect(code == 1 and "S13" in out and "'exposure'" in out and "'hidden'" not in out,
+             f"intake passed without the exposure answer, or asked for hidden before the deck is known to be external: {out.strip()[-300:]}")
+    fired = True
+    for unreadable in ("외부용 덱", "outside people", "externally shared", "the external partner"):
+        note = card(d, "exposure", unreadable)
+        code, out = call("check", d)
+        ok = code == 1 and "E1" in out and "external or internal" in out and "Recorded exposure" in note
+        fired &= ok
+        c.expect(ok, f"E1: an exposure answer that does not start with external or internal passed intake: {unreadable!r} {out.strip()[-200:]}")
+    card(d, "exposure", "외부: 상대 회사에 보낸다")
+    code, out = call("check", d)
+    c.expect(code == 1 and "S13" in out and "'hidden'" in out, f"an external deck passed intake without the hidden answer: {out.strip()[-300:]}")
+    card(d, "hidden", "다음 투자를 위한 레퍼런스가 진짜 목적이다")
+    c.expect(call("check", d)[0] == 0 and job_of(d)["stage"] == "skeleton", "an external deck with every answer on cards did not pass intake")
+    # a value written into the job file by hand does not match the log, whatever its source says
+    for label, change in (("an edited value", lambda j: j["inputs"]["exposure"].update(value="internal")),
+                          ("an assumed source", lambda j: j["inputs"]["exposure"].update(source="assumed")),
+                          ("no card mark", lambda j: j["inputs"]["hidden"].pop("by"))):
+        saved = json.loads(d.with_suffix(".job.json").read_text(encoding="utf-8"))
+        job = job_of(d)
+        change(job)
+        ls.save_job(d, job)
+        code, out = call("check", d)
+        ok = code == 1 and "E1" in out
+        fired &= ok
+        c.expect(ok, f"E1: {label} in the job file passed: exit {code} {out.strip()[-200:]}")
+        d.with_suffix(".job.json").write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+    # a later card replaces an earlier answer: the person can correct it
+    note = card(d, "exposure", "Internal.")
+    c.expect(lt.exposure_of(job_of(d)["inputs"]) == "internal" and "internal" in note, f"a later card did not replace the exposure answer: {note[-200:]}")
+    # the readings, word for word
+    reads = {"External": "external", "external: partners": "external", "Internal.": "internal", "외부": "external", "내부 회의용": "internal",
+             "외부, 투자사": "external", "  internal (team)": "internal", "externally": None, "외부용": None, "outside": None, "": None,
+             "the external partner": None, "내부적": None}
+    wrong = {v: lt.exposure_of({"exposure": {"value": v}}) for v in reads if lt.exposure_of({"exposure": {"value": v}}) != reads[v]}
+    c.expect(not wrong, f"exposure is not read from the first word as documented: {wrong}")
+    if fired and not wrong:
+        proven.add("E1")
+
+
+def old_slides_stamps_still_verify(c: Case) -> None:
+    """X-8: a slides job stamped before exposure existed keeps verifying, because its stamp records no spec_version; once it
+    is edited or its purpose is reset, the current rules apply."""
+    def copy(folder: Path) -> Path:
+        for f in (ROOT / "examples" / "slides").glob("second-agent.*"):
+            shutil.copy(f, folder / f.name)
+        return folder / "second-agent.md"
+
+    d = copy(c.new())
+    c.expect("spec_version" not in stamp_of(d) and "exposure" not in job_of(d)["inputs"], "the shipped slides example already has the new inputs")
+    code, out = call("verify", d)
+    c.expect(code == 0, f"a slides stamp written before the exposure inputs no longer verifies: {out.strip()[-200:]}")
+    d.write_text(d.read_text(encoding="utf-8") + "\nOne more line for the presenter.\n", encoding="utf-8")
+    code, out = call("check", d)
+    c.expect(code == 1 and job_of(d)["stage"] == "review", f"an edited old slides stamp was not reopened: {out.strip()[-200:]}")
+    code, out = call("stamp", d)
+    c.expect(code == 1 and "S13" in out and "'exposure'" in out, f"an edited old slides job was stamped without the exposure answer: {out.strip()[-300:]}")
+    card(d, "exposure", "internal: the leadership team only")
+    code, out = call("stamp", d)
+    s = stamp_of(d)
+    c.expect(code == 0 and s.get("spec_version") == 2 and s.get("exposure") == "internal" and "exposure=internal" in out
+             and call("verify", d)[0] == 0, f"the re-stamp does not carry spec_version and exposure: {out.strip()[-200:]} {s}")
+    # the stamp's exposure claim must match the person's answer in the job
+    job = job_of(d)
+    job["inputs"]["exposure"]["value"] = "external: partners"
+    job["inputs"]["hidden"] = {"value": "our plan", "source": "user", "by": "card"}
+    ls.save_job(d, job)
+    code, out = call("verify", d)
+    c.expect(code == 1 and "exposure" in out, f"verify passed a stamp whose exposure claim differs from the job's answer: {out.strip()[-200:]}")
+    # a purpose reset on an old slides job asks for exposure at intake
+    d = copy(c.new())
+    register(d, state="the leadership team has picked one option by the end of the slot and the job is posted by 5 December")
+    ask_purpose(d)
+    for k, v in SLIDE_INPUTS.items():
+        d_job = job_of(d)
+        if k not in d_job["inputs"]:
+            call("answer", d, k, "--source", "user", "--value", v)
+    code, out = call("check", d)
+    c.expect(code == 1 and "S13" in out and "'exposure'" in out, f"a purpose reset on an old slides job did not ask for exposure: {out.strip()[-300:]}")
+
+
 def examples_carry_engine_stamps(c: Case) -> None:
     loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md") if p.name != "README.md")
     c.expect(not loose_docs, f"examples/ holds documents outside a task folder: {loose_docs}")
@@ -1157,18 +1275,21 @@ def docs_match_the_code(c: Case) -> None:
         c.expect("other tool" in line.rsplit("|", 2)[-2], f"PROCESS.md row {row!r} does not say that a write by another tool skips the hook")
 
 
-def truth() -> list[str]:
+def truth(proven: set | None = None) -> list[str]:
     """The stamp says only what the program can prove, and only the engine writes a stamp that counts as done.
-    Each section runs on its own, so a crash in one is reported and does not hide the others."""
+    Each section runs on its own, so a crash in one is reported and does not hide the others. A section that proves a
+    rule fires takes the set of proven rules as its second argument."""
     bad: list[str] = []
+    proven = set() if proven is None else proven
     for section in (findings_live_in_the_job, review_reads_a_known_text, claims_are_inside_the_hash, only_an_engine_stamp_is_done,
                     rounds_hold_across_restarts, malformed_input_is_refused, log_counts_each_job_once, printed_commands_survive_a_space,
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
+                    exposure_is_the_persons, old_slides_stamps_still_verify,
                     examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
-            section(Case(bad))
+            section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))
         except Exception as e:
             bad.append(f"{section.__name__} crashed: {type(e).__name__}: {e}")
     return bad
