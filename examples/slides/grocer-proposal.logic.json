@@ -6,12 +6,15 @@
     "state": "The founder sends the deck file without editing it, and no slide shows anything on the hidden list."
   },
   "questions": [
-    {"text": "What must Marrow Lane's head of home delivery see in a first meeting to start asking how the folding tote would work in their own vans?", "type": "what"}
+    {
+      "text": "What must Marrow Lane's head of home delivery see in a first meeting to start asking how the folding tote would work in their own vans?",
+      "type": "what"
+    }
   ],
   "expected_response": "feedback",
   "form": "parallel",
   "conclusion": {
-    "text": "Showing that each chilled box is binned after one trip, and that a tote which stays cold, folds flat and washes on their own line takes its place, is enough for them to ask how it would run in their vans."
+    "text": "Showing that each chilled box is binned after one trip, and that a tote which stays cold, folds flat and goes through a standard crate washer takes its place, is enough for them to ask how it would run in their vans."
   },
   "exposure": "external",
   "hidden": [
@@ -19,112 +22,216 @@
     "We plan to charge per return trip later, not per tote.",
     "We will ask for exclusivity in the region once the trial runs.",
     "Agree to a second meeting to plan a paid trial of 2,000 totes in their two busiest depots.",
-    "The closing question makes them say their own weekly box count, which sizes the trial we propose next.",
-    {"literal": "seed round"},
-    {"literal": "paid trial"},
-    {"literal": "exclusive"}
+    "The closing question is there so that the next step comes from them.",
+    {
+      "literal": "seed round"
+    },
+    {
+      "literal": "paid trial"
+    },
+    {
+      "literal": "exclusive"
+    }
   ],
-  "names": ["Marrow Lane", "Pellwick"],
+  "names": [
+    "Marrow Lane",
+    "Pellwick"
+  ],
   "groups": [
     {
       "title": "Their cost today",
       "basis": "the argument in order: their problem",
       "items": [
-        {"text": "Marrow Lane sends out about 40,000 single-use chilled boxes a month, and each is thrown away after one trip", "kind": "fact", "source": "Marrow Lane 2025 sustainability report"},
-        {"text": "Packaging waste is the second most named complaint of Marrow Lane's customers", "kind": "fact", "source": "Marrow Lane 2025 sustainability report, customer survey"}
+        {
+          "text": "Marrow Lane sends out about 40,000 single-use chilled boxes a month, and each is thrown away after one trip",
+          "kind": "fact",
+          "source": "Marrow Lane 2025 sustainability report"
+        },
+        {
+          "text": "Packaging waste is the second most named complaint of Marrow Lane's customers",
+          "kind": "fact",
+          "source": "Marrow Lane 2025 sustainability report, customer survey"
+        }
       ]
     },
     {
       "title": "What the tote does",
       "basis": "the argument in order: the offer",
       "items": [
-        {"text": "The tote keeps chilled food between 2 and 8 degrees C for 10 hours with two ice packs", "kind": "fact", "source": "Pellwick tote spec sheet"},
-        {"text": "Folded, the tote is 4 cm flat, so six empty totes take the space of one box on the way back", "kind": "fact", "source": "Pellwick tote spec sheet"},
-        {"text": "The tote goes through a standard crate washer at 80 degrees C", "kind": "fact", "source": "Pellwick tote spec sheet"}
+        {
+          "text": "The tote keeps chilled food between 2 and 8 degrees C for 10 hours with two ice packs",
+          "kind": "fact",
+          "source": "Pellwick tote spec sheet"
+        },
+        {
+          "text": "Folded, the tote is 4 cm flat, so six empty totes take the space of one box on the way back",
+          "kind": "fact",
+          "source": "Pellwick tote spec sheet"
+        },
+        {
+          "text": "The tote goes through a standard crate washer at 80 degrees C",
+          "kind": "fact",
+          "source": "Pellwick tote spec sheet"
+        }
       ]
     },
     {
       "title": "What it changes for them",
       "basis": "the argument in order: the effect on their operation",
       "items": [
-        {"text": "One tote is rated for about 300 trips, so it takes the place of about 300 single-use boxes", "kind": "fact", "source": "Pellwick tote spec sheet, rated life"},
-        {"text": "The driver keeps the same route and the same doorstep: a full tote goes in, a folded one comes back", "kind": "judgment", "criterion": "a change that adds no step for the driver is one a delivery team can picture in its own vans"}
+        {
+          "text": "One tote is rated for about 300 trips, where a single-use box makes one trip",
+          "kind": "fact",
+          "source": "Pellwick tote spec sheet, rated life; Marrow Lane 2025 sustainability report"
+        },
+        {
+          "text": "On the route it already drives, the driver hands over a full tote and takes back the last one at the same door",
+          "kind": "judgment",
+          "criterion": "a delivery team asks how a change would run once it can picture it on the routes it already drives"
+        }
       ]
     },
     {
       "title": "The question it leaves",
       "basis": "the argument in order: the reaction the deck draws",
       "items": [
-        {"text": "A last slide that asks about their own vans draws their next words, where an ask would draw a polite no", "kind": "judgment", "criterion": "a first proposal exists to draw a reaction from the other side"}
+        {
+          "text": "A last slide that asks about their own drivers draws their next words, where an ask would draw a polite no",
+          "kind": "judgment",
+          "criterion": "a first proposal exists to draw a reaction from the other side"
+        }
       ]
     }
   ],
   "slides": [
     {
-      "point": "Marrow Lane's chilled orders can reach the door cold with nothing left to throw away",
+      "point": "Marrow Lane's chilled orders can reach the door cold with no single-use box left to throw away",
       "proves": "conclusion",
       "evidence": "one photo: a tote handed over at a front door",
-      "shown": {"headline": "Cold to the door. Nothing to bin.", "body": ["Marrow Lane × Pellwick"]}
+      "shown": {
+        "headline": "Cold to the door. No box to bin.",
+        "body": [
+          "Marrow Lane × Pellwick"
+        ]
+      }
     },
     {
       "point": "Marrow Lane throws away about 40,000 chilled boxes a month, each after a single trip",
       "proves": "Their cost today",
       "evidence": "one large number with a small box icon",
       "source": "Marrow Lane 2025 sustainability report",
-      "shown": {"headline": "40,000 boxes a month", "body": ["Each used once", "Then binned"]}
+      "shown": {
+        "headline": "40,000 boxes a month",
+        "body": [
+          "Each used once",
+          "Then binned"
+        ]
+      }
     },
     {
       "point": "Their own customers already name packaging waste as their second biggest complaint",
       "proves": "Their cost today",
       "evidence": "a ranked list of the top three complaints, the second one marked",
       "source": "Marrow Lane 2025 sustainability report, customer survey",
-      "shown": {"headline": "Customers notice the box", "body": ["Second most named complaint"]}
+      "shown": {
+        "headline": "Customers notice the box",
+        "body": [
+          "Second most named complaint"
+        ]
+      }
     },
     {
       "point": "The tote keeps chilled food between 2 and 8 degrees C for 10 hours with two ice packs",
       "proves": "What the tote does",
       "evidence": "a temperature line over 10 hours inside the tote",
       "source": "Pellwick tote spec sheet",
-      "shown": {"headline": "2–8 °C for 10 hours", "body": ["Two ice packs", "No foam"]}
+      "shown": {
+        "headline": "2–8 °C for 10 hours",
+        "body": [
+          "Two ice packs",
+          "No foam"
+        ]
+      }
     },
     {
       "point": "Folded to 4 cm, six empty totes ride back in the space of one box",
       "proves": "What the tote does",
       "evidence": "photo: six folded totes beside one box",
       "source": "Pellwick tote spec sheet",
-      "shown": {"headline": "Folds flat to 4 cm", "body": ["Six ride back where one box went"]}
+      "shown": {
+        "headline": "Folds flat to 4 cm",
+        "body": [
+          "Six ride back where one box went"
+        ]
+      }
     },
     {
-      "point": "The tote goes through a standard crate washer at 80 degrees C, so their depot cleans it on the line it already runs",
+      "point": "The tote goes through a standard crate washer at 80 degrees C",
       "proves": "What the tote does",
       "evidence": "photo: totes coming out of a crate washer",
       "source": "Pellwick tote spec sheet",
-      "shown": {"headline": "Washes on the line you already run", "body": ["Standard crate washer", "80 °C"]}
+      "shown": {
+        "headline": "Washes at 80 °C",
+        "body": [
+          "In a standard crate washer"
+        ]
+      }
     },
     {
-      "point": "One tote is rated for about 300 trips, so it takes the place of about 300 single-use boxes",
+      "point": "One tote is rated for about 300 trips, where a single-use box makes one",
       "proves": "What it changes for them",
-      "evidence": "one tote beside a stack of 300 boxes",
-      "source": "Pellwick tote spec sheet, rated life",
-      "shown": {"headline": "One tote, about 300 orders", "body": ["In place of 300 boxes"]}
+      "evidence": "one tote and one box, each marked with its trip count: about 300 and 1",
+      "source": "Pellwick tote spec sheet, rated life; Marrow Lane 2025 sustainability report",
+      "shown": {
+        "headline": "One tote, about 300 trips",
+        "body": [
+          "Rated life",
+          "A box makes one"
+        ]
+      }
     },
     {
-      "point": "The driver keeps the same route and the same doorstep, handing over a full tote and taking back a folded one",
+      "point": "On the route it already drives, the driver hands over a full tote and takes back the last one at the same door",
       "proves": "What it changes for them",
       "evidence": "two photos: handing over a full tote, taking back a folded one",
-      "shown": {"headline": "Same route. Same doorstep.", "body": ["Hand over full", "Take back folded"]}
+      "shown": {
+        "headline": "Swapped at the door",
+        "body": [
+          "A full tote in",
+          "The last one back"
+        ]
+      }
     },
     {
-      "point": "Asking how many boxes left their vans this week gets them talking about their own operation first",
+      "point": "Asking what their own drivers would say gets them picturing the tote on their own routes",
       "proves": "The question it leaves",
       "evidence": "one question on an empty slide",
-      "shown": {"headline": "How many boxes left your vans this week?", "body": []}
+      "shown": {
+        "headline": "What would your drivers say?",
+        "body": []
+      }
     }
   ],
   "source_slides": 9,
   "added": [],
   "if_not": "A first deck that states the ask or the plan gets a polite no, and the first proposal becomes the last one",
   "unverified": [
-    "Whether Marrow Lane's depots run a crate washer that takes a tote of this size has not been checked"
-  ]
+    "Whether Marrow Lane's depots run a crate washer that takes a tote of this size has not been checked",
+    "How often the last tote is not ready at the door, and what the driver does then, has not been measured"
+  ],
+  "stamp": {
+    "sha256": "d5cdb64005bf32eef9a698f52481eeb503f89af194765c17f18a048836a33841",
+    "format": 2,
+    "engine": true,
+    "task": "slides",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": true,
+    "assumed_inputs": [],
+    "rules": 45,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-02T14:55:43",
+    "spec_version": 2,
+    "exposure": "external"
+  }
 }

@@ -2,7 +2,7 @@
 
 > For the presenter only. This storyline holds what must stay hidden, so it is never sent to Marrow Lane. The companies and every figure in it are invented.
 
-Showing that each chilled box is binned after one trip, and that a tote which stays cold, folds flat and washes on their own line takes its place, is enough for them to ask how it would run in their vans.
+Showing that each chilled box is binned after one trip, and that a tote which stays cold, folds flat and goes through a standard crate washer takes its place, is enough for them to ask how it would run in their vans.
 
 ## Hidden: never on a slide, never said aloud
 
@@ -15,13 +15,13 @@ Our aim, our plan and our strategy:
 Our ask, and why the deck ends on a question:
 
 - Agree to a second meeting to plan a paid trial of 2,000 totes in their two busiest depots.
-- The closing question makes them say their own weekly box count, which sizes the trial we propose next.
+- The closing question is there so that the next step comes from them.
 
 Words that appear nowhere in the deck or the talk: seed round, paid trial, exclusive.
 
-1. Cold to the door. Nothing to bin.
+1. Cold to the door. No box to bin.
    - Marrow Lane × Pellwick
-   - Hidden point: Marrow Lane's chilled orders can reach the door cold with nothing left to throw away
+   - Hidden point: Marrow Lane's chilled orders can reach the door cold with no single-use box left to throw away
    - Hidden evidence: one photo, a tote handed over at a front door
 
 ## Their cost today
@@ -47,28 +47,28 @@ Words that appear nowhere in the deck or the talk: seed round, paid trial, exclu
    - Six ride back where one box went
    - Hidden point: Folded to 4 cm, six empty totes ride back in the space of one box
    - Hidden evidence: photo, six folded totes beside one box (Pellwick tote spec sheet)
-6. Washes on the line you already run
-   - Standard crate washer
-   - 80 °C
-   - Hidden point: The tote goes through a standard crate washer at 80 degrees C, so their depot cleans it on the line it already runs
+6. Washes at 80 °C
+   - In a standard crate washer
+   - Hidden point: The tote goes through a standard crate washer at 80 degrees C
    - Hidden evidence: photo, totes coming out of a crate washer (Pellwick tote spec sheet)
 
 ## What it changes for them
 
-7. One tote, about 300 orders
-   - In place of 300 boxes
-   - Hidden point: One tote is rated for about 300 trips, so it takes the place of about 300 single-use boxes
-   - Hidden evidence: one tote beside a stack of 300 boxes (Pellwick tote spec sheet, rated life)
-8. Same route. Same doorstep.
-   - Hand over full
-   - Take back folded
-   - Hidden point: The driver keeps the same route and the same doorstep, handing over a full tote and taking back a folded one
+7. One tote, about 300 trips
+   - Rated life
+   - A box makes one
+   - Hidden point: One tote is rated for about 300 trips, where a single-use box makes one
+   - Hidden evidence: one tote and one box, each marked with its trip count: about 300 and 1 (Pellwick tote spec sheet, rated life; Marrow Lane 2025 sustainability report)
+8. Swapped at the door
+   - A full tote in
+   - The last one back
+   - Hidden point: On the route it already drives, the driver hands over a full tote and takes back the last one at the same door
    - Hidden evidence: two photos, handing over a full tote and taking back a folded one
 
 ## The question it leaves
 
-9. How many boxes left your vans this week?
-   - Hidden point: Asking how many boxes left their vans this week gets them talking about their own operation first
+9. What would your drivers say?
+   - Hidden point: Asking what their own drivers would say gets them picturing the tote on their own routes
    - Hidden evidence: one question on an empty slide
 
-Let them answer the last question in their own numbers. Raise the next step only after they ask how it would work; it is not in the deck.
+Let them answer the last question in their own words. Raise the next step only after they ask how it would work; it is not in the deck.

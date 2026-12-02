@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -1440,6 +1441,15 @@ def examples_carry_engine_stamps(c: Case) -> None:
     for doc in sorted((ROOT / "examples").glob("*/*.md")):
         code, out = call("verify", doc)
         c.expect(code == 0, f"example {doc.relative_to(ROOT).as_posix()} has no valid engine stamp: {out.strip()[-160:]}")
+        # The deck file of an external example is not shipped: its builder must make the very file the deck check recorded.
+        rec = job_of(doc).get("deck") if doc.with_suffix(".job.json").is_file() else None
+        if rec:
+            built = c.new() / rec["file"]
+            run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(doc), str(built)],
+                                 capture_output=True, text=True)
+            got = hashlib.sha256(built.read_bytes()).hexdigest() if built.is_file() else run.stderr.strip()[-160:]
+            c.expect(rec.get("ok") is True and got == rec.get("sha256"),
+                     f"example {doc.name}: the rebuilt deck file is not the one the deck check passed: {got} vs {rec}")
 
 
 def docs_match_the_code(c: Case) -> None:
