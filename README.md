@@ -70,7 +70,7 @@ python tools/logicstack.py review reports/pricing.md           # record the inde
 python tools/logicstack.py stamp reports/pricing.md            # record the pass
 python tools/logicstack.py verify reports/pricing.md           # is there a valid engine stamp, and is the job stamped?
 python tools/logicstack.py shown reports/deck.md              # only what the audience of a deck for people outside sees
-python tools/logicstack.py build reports/deck.md deck.pptx    # after the stamp: assemble the slide file from it (--pictures DIR), then deck
+python tools/logicstack.py build reports/deck.md deck.pptx    # after the stamp: assemble the slide file from it (--pictures DIR), then deck (experimental)
 python tools/logicstack.py deck reports/deck.md deck.pptx     # before sending: the slide file shows only the stamped shown layer
 python tools/logicstack.py pages source.pptx                 # the text of a .pptx page by page, such as the source deck a reviewer checks
 python tools/logicstack.py drop reports/pricing.md             # abandon the job and remove its stamp; the files stay
@@ -114,6 +114,7 @@ Known limits:
 - A deck's exposure (external or internal) and what must stay hidden are the person's answers on a card, recorded only by the card-answer hook; like the purpose, a made-up card answer piped into the hook cannot be told apart.
 - For a deck for people outside, the limits on headline length and text per slide (E3, E5) are provisional, kept in `specs/slides/spec.json` to be tuned. E6 is a cheap net: it catches a run of a hidden sentence (two English words in a row, or in Korean at least 2 words and 4 syllables, compared without spaces or particles) or a listed literal, not a paraphrase; the reviewer does the real check.
 - A slide whose content the source deck lacks is marked `new` and goes in only with the person's approval on the added card, recorded by the hook like the other cards (E7). The source deck's page count and each slide's source pages are the writer's declaration; only the reviewer checks them, when it is handed the source deck.
+- `logicstack.py build` is experimental. It lays every slide out in one fixed layout (a title, lines of text, a table, one picture), which leaves much of a slide empty and has no place for number cards, steps, role cards or full-bleed pictures. Check every slide by eye before you send a file it built. The next release reworks it.
 - `logicstack.py deck` checks the .pptx it is given and records its hash per file; it cannot see that the file sent is that file. It reads the slide text, speaker notes, comments, alt text and the file's title, subject, keywords and description: text on the slide master and layouts, in charts, SmartArt and embedded objects, and text inside pictures, is not read. The `Stop` hook reports a .pptx beside a stamped deck for people outside that has not passed. For an internal deck it only reports.
 - A slides job stamped before the exposure inputs existed keeps verifying: its stamp records no `spec_version`. Once it is edited or its purpose changes, the current rules apply and the person answers the exposure card.
 - The word lists cover English and Korean, and they lean towards missing a case rather than blocking correct prose. D4 accepts any number as the amount of a change, so a date or a year satisfies it.

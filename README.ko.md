@@ -70,7 +70,7 @@ python tools/logicstack.py review reports/pricing.md           # 독립 검토 �
 python tools/logicstack.py stamp reports/pricing.md            # 통과 기록
 python tools/logicstack.py verify reports/pricing.md           # 유효한 엔진 도장이 있고 작업이 도장 단계인가
 python tools/logicstack.py shown reports/deck.md              # 바깥 사람에게 보일 덱에서 청중이 보는 글자만
-python tools/logicstack.py build reports/deck.md deck.pptx    # 도장 뒤: 도장 받은 문안으로 슬라이드 파일을 조립하고(--pictures 폴더) deck 까지 돌린다
+python tools/logicstack.py build reports/deck.md deck.pptx    # 도장 뒤: 도장 받은 문안으로 슬라이드 파일을 조립하고(--pictures 폴더) deck 까지 돌린다(실험 기능)
 python tools/logicstack.py deck reports/deck.md deck.pptx     # 보내기 전: 슬라이드 파일이 도장 받은 보이는 층만 담았는가
 python tools/logicstack.py pages source.pptx                 # .pptx 의 글을 장마다 출력한다. 검토자가 원본 덱과 대조할 때
 python tools/logicstack.py drop reports/pricing.md             # 작업을 버리고 도장을 지운다. 파일은 남는다
@@ -114,6 +114,7 @@ python tools/logicstack.py log .                               # 시작 · 도�
 - 덱의 공개 범위(외부 또는 내부)와 숨길 것은 사람이 카드로 답하고, 카드 답변 훅만 기록한다. 목적과 같이, 꾸민 카드 답을 훅에 직접 넣으면 구별하지 못한다.
 - 바깥용 덱의 제목 길이와 장당 글자 수 한도(E3, E5)는 잠정값이며, 조정할 수 있게 `specs/slides/spec.json` 에 둔다. E6은 값싼 그물이다. 숨길 문장의 연속 구간(영어는 내용어 두 개, 한국어는 띄어쓰기와 조사를 떼고 비교해 내용어 2개 이상, 4음절 이상)이나 적어 둔 문구가 그대로 나오면 잡지만, 바꿔 말한 것은 못 잡는다. 진짜 확인은 검토자가 한다.
 - 원본 덱에 없는 내용의 장은 `new` 로 표시하고, 사람이 추가 카드(added)에서 허락해야만 들어간다. 그 허락은 다른 카드처럼 훅만 기록한다(E7). 원본 덱의 장 수와 각 장의 출처 쪽수는 작성자의 신고이며, 검토자가 원본 덱 파일을 받았을 때만 확인한다.
+- `logicstack.py build` 는 실험 기능이다. 모든 장을 고정 양식 하나(제목, 글 줄, 표, 그림 한 장)로 배치해서 장마다 빈 공간이 많고, 수치 카드 · 단계 · 역할 카드 · 전면 사진을 놓을 자리가 없다. 이 명령으로 만든 파일은 보내기 전에 모든 장을 눈으로 확인한다. 다음 판에서 다시 만든다.
 - `logicstack.py deck` 은 받은 .pptx 파일을 검사하고 파일마다 해시를 기록한다. 실제로 보낸 파일이 그 파일인지는 알 수 없다. 슬라이드 글, 발표자 노트, 메모, 대체 텍스트, 파일의 제목·주제·키워드·설명을 읽지만, 슬라이드 마스터와 레이아웃, 차트, SmartArt, 삽입 개체 속 글과 그림 속 글자는 읽지 않는다. 바깥용으로 도장 받은 덱 옆에 검사를 통과하지 못한 .pptx 가 있으면 `Stop` 훅이 알린다. 내부용 덱은 알리기만 한다.
 - 공개 범위 입력이 생기기 전에 도장을 받은 슬라이드 작업은 그대로 `verify` 를 통과한다. 그 도장에는 `spec_version` 이 없다. 고치거나 목적을 바꾸면 현재 규칙이 적용되고, 사람이 공개 범위 카드에 답해야 한다.
 - 낱말 목록은 영어와 한국어를 다룬다. 바른 글을 막기보다 한 경우를 놓치는 쪽을 택한다. D4는 어떤 숫자든 변화의 크기로 받으므로, 날짜나 연도만 있어도 통과한다.
