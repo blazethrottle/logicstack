@@ -221,14 +221,14 @@
       "exposure": "external",
       "at": "2026-12-02T15:12:42"
     },
-    "1299a2c6d14e9af2de699a80d4991ce17ebd50648919ddf68da45c34c90126ef": {
+    "20e0cad1e71dad58e2acf6980a78d2bbec0a18a6fcaa66ddfa2be283b46bb707": {
       "file": "grocer-proposal.pptx",
-      "sha256": "1299a2c6d14e9af2de699a80d4991ce17ebd50648919ddf68da45c34c90126ef",
+      "sha256": "20e0cad1e71dad58e2acf6980a78d2bbec0a18a6fcaa66ddfa2be283b46bb707",
       "stamp": "e026e661e2340522cc15dd10ab8e04d5f9e759dc0fe4384c165b5891c27a5cdc",
       "ok": true,
       "slides": 9,
       "exposure": "external",
-      "at": "2026-12-03T12:37:02"
+      "at": "2026-12-03T12:38:24"
     }
   }
 }

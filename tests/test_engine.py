@@ -1955,6 +1955,12 @@ def build_assembles_the_stamped_deck(c: Case) -> None:
     pic_x = [int(x) for x in re.findall(r'name="Picture \d+".*?<a:off x="(\d+)"', s2 + s3)]
     c.expect(len(pic_x) == 2 and pic_x[0] > lt_pptx.W // 2 and pic_x[1] < lt_pptx.W // 4,
              f"a picture does not take the right half, or a wide one does not run under the text: {pic_x}")
+    # what sits under the body is placed under its wrapped height: PowerPoint 16 wrapped this line in two in a half-width
+    # box, and the table drawn under one line's height covered the second (2026-12-03)
+    half = lt_pptx.W // 2 - lt_pptx.M - int(0.2 * lt_pptx.IN)
+    c.expect(lt_pptx.lines_of("항목4: 가나다라 마바사아 자차카타 파하가나 다라마바 사아자차", 2000, half) >= 2
+             and lt_pptx.lines_of("We ask you to choose today how to fix slow support: a full-time agent", 2800, lt_pptx.W - 2 * lt_pptx.M) >= 2,
+             "the layout counts a line PowerPoint wraps as one line, so the next box covers it")
     # PowerPoint breaks a Korean word in two unless latinLnBrk is 0 (seen in PowerPoint 16, 2026-12-03: 확 / 장)
     c.expect(s2.count("<a:pPr ") == s2.count('latinLnBrk="0"') > 0, "a paragraph may break inside a Korean word")
     c.expect(all(lt.squash(s["shown"]["headline"]) in lt.squash(" ".join(got["texts"])) for s, got in zip(sk["slides"], slides)),

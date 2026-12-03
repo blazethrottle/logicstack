@@ -196,12 +196,28 @@ def picture(sid: int, n: int, box: tuple[int, int, int, int], size: tuple[int, i
             f'</a:prstGeom></p:spPr></p:pic>')
 
 
+def lines_of(text: str, size: int, width: int) -> int:
+    """How many lines text set at size (hundredths of a point) takes in a box width EMU wide: a Hangul or CJK character is
+    about one em wide, anything else about half. An estimate that errs high, so boxes below never sit on wrapped text."""
+    em = size / 100 * 12700
+    wide = sum(1.0 if ord(ch) >= 0x2E80 else 0.56 for ch in text) * em * 1.08
+    return max(1, -(-int(wide) // max(width, 1)))
+
+
+def height(lines: int, size: int) -> int:
+    """The height in EMU of that many lines at size, with PowerPoint's single line spacing (1.2 em)."""
+    return int(lines * size / 100 * 1.2 * 12700)
+
+
 def title_slide(head: str, body: list[str], pic: tuple[int, int] | None, n: int) -> str:
-    """The title layout: an accent band on the left, the headline large, the body lines under it."""
+    """The title layout: an accent band on the left, the headline large, the body lines under it. The headline grows
+    upward from the middle of the slide, at 40 points, or 32 when it would take more than two lines."""
     text_w = (W // 2 - M) if pic else (W - 2 * M - int(0.4 * IN))
     x = M + int(0.4 * IN)
+    size = 4000 if lines_of(head, 4000, text_w) <= 2 else 3200
+    cy = height(lines_of(head, size, text_w), size)
     shapes = bar(2, 0, 0, int(0.18 * IN), H, ACCENT)
-    shapes += text_box(3, "Headline", x, int(2.0 * IN), text_w, int(1.6 * IN), para(run(head, 4000, INK, bold=True)), anchor="b")
+    shapes += text_box(3, "Headline", x, int(3.6 * IN) - cy, text_w, cy, para(run(head, size, INK, bold=True)), anchor="b")
     if body:
         lines = "".join(para(run(b, 1800, MUTED), after=600) for b in body)
         shapes += text_box(4, "Body", x, int(3.85 * IN), text_w, int(2.4 * IN), lines)
@@ -212,25 +228,31 @@ def title_slide(head: str, body: list[str], pic: tuple[int, int] | None, n: int)
 
 def content_slide(head: str, body: list[str], rows: list[list[str]], pic: tuple[int, int] | None, n: int,
                   footer: str) -> str:
-    top, foot = int(1.75 * IN), int(6.95 * IN)
+    """The headline at the top (28 points, 24 when it wraps), the accent bar under it, then the body lines, the table and
+    a wide picture, each placed under the measured height of what is above it."""
+    foot = int(6.95 * IN)
     wide = pic is not None and pic[0] >= WIDE * pic[1]
     text_w = (W // 2 - M - int(0.2 * IN)) if pic and not wide else (W - 2 * M)
-    shapes = text_box(2, "Headline", M, int(0.45 * IN), W - 2 * M, int(0.9 * IN), para(run(head, 2800, INK, bold=True)), anchor="b")
-    shapes += bar(3, M, int(1.45 * IN), int(0.7 * IN), int(0.06 * IN), ACCENT)
+    size = 2800 if lines_of(head, 2800, W - 2 * M) == 1 else 2400
+    head_h = height(lines_of(head, size, W - 2 * M), size)
+    y0 = int(0.45 * IN)
+    shapes = text_box(2, "Headline", M, y0, W - 2 * M, head_h, para(run(head, size, INK, bold=True)))
+    bar_y = y0 + head_h + int(0.12 * IN)
+    shapes += bar(3, M, bar_y, int(0.7 * IN), int(0.06 * IN), ACCENT)
+    top = bar_y + int(0.3 * IN)
     lines = [b for b in body if not SOURCE.match(b)]
     notes = [b for b in body if SOURCE.match(b)]
     y = top
     if lines:
-        size = 2000 if len(lines) <= 4 else 1600
-        cy = int(len(lines) * (0.62 if size == 2000 else 0.5) * IN)
-        shapes += text_box(4, "Body", M, y, text_w, cy, "".join(body_para(b, size, 900) for b in lines))
+        bsize = 2000 if len(lines) <= 4 else 1600
+        cy = sum(height(lines_of(b, bsize, text_w), bsize) + 9 * 12700 for b in lines)
+        shapes += text_box(4, "Body", M, y, text_w, cy, "".join(body_para(b, bsize, 900) for b in lines))
         y += cy + int(0.2 * IN)
     if rows:
         shapes += table(5, M, y, text_w, rows)
+        y += ROW * len(rows) + int(0.2 * IN)
     if notes:
         shapes += text_box(6, "Note", M, int(6.35 * IN), text_w, int(0.4 * IN), "".join(para(run(b, 1100, MUTED)) for b in notes), anchor="b")
-    if rows:
-        y += ROW * len(rows) + int(0.2 * IN)
     if wide:
         bottom = int(6.25 * IN) if notes else foot - int(0.2 * IN)
         shapes += picture(7, n, (M, y, W - 2 * M, max(bottom - y, int(1 * IN))), pic)
