@@ -25,6 +25,7 @@ import gate  # noqa: E402
 import gen_skills  # noqa: E402
 import logicstack as ls  # noqa: E402
 import lt_check as lt  # noqa: E402
+import lt_pptx  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
 # The purpose a person confirms for the fixture's newsletter decision. The skeleton carries it (S15).
@@ -1903,11 +1904,83 @@ def a_slide_shows_one_table(c: Case) -> None:
     code, out = call("shown", d)
     c.expect(code == 0 and "   수확 직후 | 향 100" in out and "   하루 뒤 | 향 70" in out, f"shown does not print the table rows: {out[:500]!r}")
     built = t / "table.pptx"
-    run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(d), str(built)], capture_output=True, text=True)
+    run = subprocess.run([sys.executable, str(ROOT / "tools" / "lt_pptx.py"), str(d), str(built)], capture_output=True, text=True)
     slides = lt.read_pptx(built) if built.is_file() else []
     c.expect(run.returncode == 0 and slides and all(x in slides[1]["texts"] for x in ("수확 직후", "향 70")) and not lt.check_deck(slides, sk),
              f"the built slide file does not carry the table cells as the slide's text: {run.stderr[-200:]} {slides[1:2]} "
              f"{lt.check_deck(slides, sk) if slides else ''}")
+
+
+def tiny_png(w: int, h: int) -> bytes:
+    """A valid w x h grey PNG, written with zlib, so the tests carry no picture file."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\x00" + b"\x80" * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def build_assembles_the_stamped_deck(c: Case) -> None:
+    """build makes the slide file of a stamped deck from its stamp alone, with the pictures it is given, and the deck
+    check passes it by construction; the file is the same byte for byte on every run."""
+    t = c.new()
+    for f in (ROOT / "examples" / "slides").glob("grocer-proposal.*"):
+        if f.suffix != ".pptx":
+            shutil.copy(f, t / f.name)
+    d = t / "grocer-proposal.md"
+    sk = json.loads(d.with_suffix(".logic.json").read_text(encoding="utf-8"))
+    pics = t / "pictures"
+    pics.mkdir()
+    (pics / "2.png").write_bytes(tiny_png(40, 20))
+    (pics / "3.png").write_bytes(tiny_png(100, 20))                                # wide: goes under the text, across the slide
+    out = t / "send.pptx"
+    code, text = call("build", d, out, "--pictures", pics)
+    slides = lt.read_pptx(out) if out.is_file() else []
+    digest = hashlib.sha256(out.read_bytes()).hexdigest() if out.is_file() else ""
+    rec = ls.deck_records(job_of(d)).get(digest, {})
+    c.expect(code == 0 and "PASS (deck file checked)" in text and "slides 2" in text and rec.get("ok") is True
+             and len(slides) == len(sk["slides"]) and not lt.check_deck(slides, sk, lt.read_props(out)),
+             f"build did not make a slide file the deck check passes and records: exit {code} {text.strip()[-400:]}")
+    if not slides:
+        return
+    with zipfile.ZipFile(out) as z:
+        s2 = z.read("ppt/slides/slide2.xml").decode("utf-8")
+        s3 = z.read("ppt/slides/slide3.xml").decode("utf-8")
+        names = z.namelist()
+    c.expect('name="Picture 2"' in s2 and "descr=" not in s2 and "ppt/media/image2.png" in names and slides[1]["alt"] == [],
+             f"the picture of slide 2 is not in the file, or carries alt text the deck check would read: {names}")
+    pic_x = [int(x) for x in re.findall(r'name="Picture \d+".*?<a:off x="(\d+)"', s2 + s3)]
+    c.expect(len(pic_x) == 2 and pic_x[0] > lt_pptx.W // 2 and pic_x[1] < lt_pptx.W // 4,
+             f"a picture does not take the right half, or a wide one does not run under the text: {pic_x}")
+    # PowerPoint breaks a Korean word in two unless latinLnBrk is 0 (seen in PowerPoint 16, 2026-12-03: 확 / 장)
+    c.expect(s2.count("<a:pPr ") == s2.count('latinLnBrk="0"') > 0, "a paragraph may break inside a Korean word")
+    c.expect(all(lt.squash(s["shown"]["headline"]) in lt.squash(" ".join(got["texts"])) for s, got in zip(sk["slides"], slides)),
+             "a built slide does not show its stamped headline")
+    again = t / "again.pptx"
+    call("build", d, again, "--pictures", pics)
+    c.expect(again.is_file() and again.read_bytes() == out.read_bytes(), "two builds of the same stamp and pictures differ")
+    # every file in the pictures folder is used or refused by name
+    for bad, why in (("cover.png", "cover.png"), ("12.png", "slides 1 to"), ("2.jpg", "two pictures")):
+        (pics / bad).write_bytes(tiny_png(4, 4))
+        code, text = call("build", d, t / "x.pptx", "--pictures", pics)
+        c.expect(code == 1 and why in text and not (t / "x.pptx").exists(), f"build took a pictures folder holding {bad}: exit {code} {text.strip()[-200:]}")
+        (pics / bad).unlink()
+    jpeg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xc0\x00\x11\x08\x00\x30\x00\x50\x03"
+    c.expect(lt_pptx.picture_size(jpeg + b"\x00" * 16, "a.jpg") == (80, 48), "the size of a JPEG is not read from its frame header")
+    code, text = call("build", d, t / "send.key")
+    c.expect(code == 1 and ".pptx" in text, f"build wrote something other than a .pptx: exit {code} {text.strip()[-200:]}")
+    d.write_text(d.read_text(encoding="utf-8") + "\n편집\n", encoding="utf-8")
+    code, text = call("build", d, t / "y.pptx")
+    c.expect(code == 1 and "valid stamp" in text and not (t / "y.pptx").exists(), f"build ran without a valid stamp: exit {code} {text.strip()[-200:]}")
+    # an internal deck gets its titles, and the deck check only reports
+    o = c.new()
+    for f in (ROOT / "examples" / "slides").glob("second-agent.*"):
+        shutil.copy(f, o / f.name)
+    code, text = call("build", o / "second-agent.md", o / "internal.pptx")
+    c.expect(code == 0 and "stamped titles not found as written: 0" in text, f"build of an internal deck lost its titles: {text.strip()[-300:]}")
 
 
 def card_reaches_one_of_two_decks(c: Case) -> None:
@@ -2013,7 +2086,7 @@ def examples_carry_engine_stamps(c: Case) -> None:
                  f"example {doc.name}: an external deck stamped without a deck check against its current stamp")
         for rec in recs:
             built = c.new() / rec["file"]
-            run = subprocess.run([sys.executable, str(ROOT / "examples" / "slides" / "build_deck.py"), str(doc), str(built)],
+            run = subprocess.run([sys.executable, str(ROOT / "tools" / "lt_pptx.py"), str(doc), str(built)],
                                  capture_output=True, text=True)
             got = hashlib.sha256(built.read_bytes()).hexdigest() if built.is_file() else run.stderr.strip()[-160:]
             c.expect(rec.get("ok") is True and got == rec.get("sha256"),
@@ -2134,7 +2207,7 @@ def truth(proven: set | None = None) -> list[str]:
                     old_stamps_migrate_once, job_file_agrees_with_the_log, purpose_comes_first, a_new_purpose_needs_a_new_review,
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
-                    a_slide_shows_one_table, short_shown_lines_are_quoted, a_later_round_checks_changed_slides, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
+                    a_slide_shows_one_table, build_assembles_the_stamped_deck, short_shown_lines_are_quoted, a_later_round_checks_changed_slides, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
                     docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))

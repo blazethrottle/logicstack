@@ -69,6 +69,7 @@ python tools/logicstack.py review reports/pricing.md           # 독립 검토 �
 python tools/logicstack.py stamp reports/pricing.md            # 통과 기록
 python tools/logicstack.py verify reports/pricing.md           # 유효한 엔진 도장이 있고 작업이 도장 단계인가
 python tools/logicstack.py shown reports/deck.md              # 바깥 사람에게 보일 덱에서 청중이 보는 글자만
+python tools/logicstack.py build reports/deck.md deck.pptx    # 도장 뒤: 도장 받은 문안으로 슬라이드 파일을 조립하고(--pictures 폴더) deck 까지 돌린다
 python tools/logicstack.py deck reports/deck.md deck.pptx     # 보내기 전: 슬라이드 파일이 도장 받은 보이는 층만 담았는가
 python tools/logicstack.py pages source.pptx                 # .pptx 의 글을 장마다 출력한다. 검토자가 원본 덱과 대조할 때
 python tools/logicstack.py drop reports/pricing.md             # 작업을 버리고 도장을 지운다. 파일은 남는다

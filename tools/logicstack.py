@@ -20,6 +20,7 @@ No engine command confirms a purpose.
   stamp <doc.md>                                 stamp a reviewed document
   verify <doc.md>                                fail unless an engine stamp matches the current text and its job is stamped
   shown <doc.md>                                 print only what the audience of a deck for people outside will see
+  build <doc.md> <file.pptx> [--pictures DIR]    assemble the slide file of a stamped deck from its stamp, then run deck on it
   deck <doc.md> <file.pptx>                      check the slide file of a stamped deck against its stamp (enforced for an external deck)
   pages <file.pptx>                              print the text of a .pptx page by page (a source deck, for the reviewer), or say why not
   migrate <doc.md>                               rewrite an old-format engine stamp that still matches into the current format
@@ -47,6 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lt_check as lt  # noqa: E402
+import lt_pptx  # noqa: E402
 
 ROOT = HERE.parent
 STAGES = ["intake", "skeleton", "draft", "review", "stamped"]
@@ -1993,6 +1995,32 @@ def cmd_deck(a) -> int:
     return 0
 
 
+def cmd_build(a) -> int:
+    """Assemble the slide file of a stamped deck from its stamp (lt_pptx: the shown layer of a deck for people outside, the
+    titles of an internal one), with the pictures folder if one is given, then run the deck check on that file."""
+    doc, out = Path(a.doc), Path(a.file)
+    job = load_job(doc)
+    if spec_of(job).get("output") != "deck":
+        raise Refused(f"build assembles the slide file of a slides job, and {doc.name} is a {job['task']} job.")
+    why = unverified(doc)
+    if why:
+        raise Refused(f"build assembles a slide file from a valid stamp, and {doc.name} has none: {why}")
+    if out.suffix.lower() != ".pptx":
+        raise Refused(f"{out.name}: build writes a .pptx file.")
+    sk = lt.load_skeleton(paths(doc)[1])
+    source = source_path(doc, sk)
+    if out.exists() and source is not None and source.exists() and os.path.samefile(out, source):
+        raise Refused(f"{out.name} is the source deck the skeleton names. Write the built deck to another file.")
+    try:
+        placed = lt_pptx.build(sk, out, Path(a.pictures) if a.pictures else None)
+    except lt_pptx.Unusable as e:
+        raise Refused(f"build cannot make the slide file: {e}") from None
+    print(f"Built {out.name}: {len(lt_pptx.slides_of(sk))} slides from the stamp."
+          + (f" Pictures on slides {', '.join(str(n) for n in sorted(placed))}: the deck check does not read the words inside a "
+             "picture, so look at each one before the file is sent." if placed else ""))
+    return cmd_deck(argparse.Namespace(doc=a.doc, file=a.file))
+
+
 def cmd_shown(a) -> int:
     """Print the shown layer of a deck for people outside, and nothing else: every word the audience will see, slide by
     slide. The reviewer reads this before the skeleton and the storyline, which hold the hidden logic. With --hidden it
@@ -2212,6 +2240,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)
     p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")
     p = sub.add_parser("deck"); p.add_argument("doc"); p.add_argument("file")
+    p = sub.add_parser("build", help="assemble the slide file of a stamped deck from its stamp, then run the deck check on it")
+    p.add_argument("doc"); p.add_argument("file")
+    p.add_argument("--pictures", help="a folder of pictures named by slide number: 2.png puts a picture on slide 2")
     sub.add_parser("pages", help="print the text of a .pptx page by page, such as a source deck, or say why it cannot").add_argument("file")
     for name in ("status", "log"):
         sub.add_parser(name).add_argument("dir", nargs="?", default=".")

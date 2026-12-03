@@ -69,6 +69,7 @@ python tools/logicstack.py review reports/pricing.md           # record the inde
 python tools/logicstack.py stamp reports/pricing.md            # record the pass
 python tools/logicstack.py verify reports/pricing.md           # is there a valid engine stamp, and is the job stamped?
 python tools/logicstack.py shown reports/deck.md              # only what the audience of a deck for people outside sees
+python tools/logicstack.py build reports/deck.md deck.pptx    # after the stamp: assemble the slide file from it (--pictures DIR), then deck
 python tools/logicstack.py deck reports/deck.md deck.pptx     # before sending: the slide file shows only the stamped shown layer
 python tools/logicstack.py pages source.pptx                 # the text of a .pptx page by page, such as the source deck a reviewer checks
 python tools/logicstack.py drop reports/pricing.md             # abandon the job and remove its stamp; the files stay

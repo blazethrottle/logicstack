@@ -42,4 +42,4 @@ Folders named `.git`, `.claude` (which holds the plugin cache), `node_modules`, 
 
 In any harness, `logicstack.py` refuses a command that the job's stage does not accept. Only the purpose confirmation and a deck's `exposure` and `hidden` answers need the hook, and without them a job stays in intake.
 
-For a deck that people outside will see, the reviewer is also given `logicstack.py shown <doc>`, which prints only the words the audience will see, and runs it before it reads the document and the skeleton. Before the deck file is sent, run `logicstack.py deck <doc> <file.pptx>` in any harness: it needs no hook.
+For a deck that people outside will see, the reviewer is also given `logicstack.py shown <doc>`, which prints only the words the audience will see, and runs it before it reads the document and the skeleton. After the stamp, `logicstack.py build <doc> <file.pptx>` assembles the deck file from it and checks it. Before a deck file made or changed any other way is sent, run `logicstack.py deck <doc> <file.pptx>` in any harness: it needs no hook.
