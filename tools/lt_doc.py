@@ -463,6 +463,12 @@ def template(sk: dict) -> dict:
     return t
 
 
+def template_text(sk: dict) -> str:
+    """The template as JSON to paste, with each list of indexes on one line."""
+    text = json.dumps(template(sk), ensure_ascii=False, indent=1)
+    return re.sub(r"\[\s+(\d+(?:,\s+\d+)*)\s+\]", lambda m: "[" + ", ".join(m.group(1).replace(",", " ").split()) + "]", text)
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -472,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     try:
         if len(args) == 2 and args[0] == "--template":
-            print(json.dumps(template(lt.load_skeleton(Path(args[1]))), ensure_ascii=False, indent=1))
+            print(template_text(lt.load_skeleton(Path(args[1]))))
             return 0
         if len(args) != 2 or args[0].startswith("-"):
             print(__doc__.split("\n\n")[1], file=sys.stderr)

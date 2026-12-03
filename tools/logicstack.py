@@ -1380,7 +1380,7 @@ def assemble_block(doc: Path) -> list[str]:
             "- To change the wording, change the skeleton or the fragments file and assemble again. assemble refuses to overwrite a",
             "  hand edit, and the stamp claims assembled only when the document is exactly what assemble makes.",
             "Start from this. Replace every <...>: assemble refuses one left in place.",
-            json.dumps(lt_doc.template(sk), ensure_ascii=False, indent=1), ""]
+            lt_doc.template_text(sk), ""]
 
 
 def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
