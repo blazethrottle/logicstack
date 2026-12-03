@@ -3,8 +3,9 @@
 
 The skeleton holds the question, the conclusion, the grounds, the evaluation, the steps, the risks and what is unverified,
 and the assembler copies its words as they are. The fragments file holds only what the skeleton does not: a title, the
-ask, one takeaway sentence per group, and where the evaluation and the steps go. Every problem is reported at once, and
-nothing is laid out while one is left. The same skeleton and fragments give the same bytes on every run.
+ask, one takeaway sentence per group, and where the evaluation and the steps go. Problems are reported together, and
+nothing is laid out while one is left: those in the skeleton first and on their own, because the fragments are read
+against a skeleton that passes. The same skeleton and fragments give the same bytes on every run.
 
   python lt_doc.py <doc.logic.json> <doc.fragments.json>   print the document, or the problems (exit 1)
   python lt_doc.py --template <doc.logic.json>             print a fragments file to start from
@@ -64,8 +65,12 @@ LABELS = {
            "unverified": "미확인", "closing": ("위험", "하지 않으면", "미확인"), "join": " · "},
 }
 PLACEHOLDER = re.compile(r"^\s*<[^<>]*>\s*$")
-# A sentence ends at . ! ? or 。 followed by a space; a decimal point (2.5) is not followed by one.
-SENTENCE_END = re.compile(r"[.!?。]\s")
+# A sentence ends at . ! ? or 。 followed by a space and a capital, a digit, Hangul or an opening mark. A decimal point (2.5)
+# has no space after it, a lower-case word after a full stop (vs. the) does not start a sentence, and these abbreviations
+# are read as no full stop at all.
+SENTENCE_END = re.compile(r"[.!?。]\s+(?=[A-Z0-9가-힣\"“‘'(])")
+ABBREVIATION = re.compile(r"(?<![A-Za-z])(?:e\.g|i\.e|vs|etc|cf|approx|U\.S|U\.K|E\.U)\.")
+WORD = re.compile(r"[0-9a-z가-힣]+")
 
 
 class Unusable(Exception):
@@ -81,11 +86,27 @@ def language(sk: dict) -> str:
 
 
 def text_ok(value, limit: int) -> bool:
-    return isinstance(value, str) and bool(value.strip()) and "\n" not in value.strip() and len(value.strip()) <= limit
+    """One line of text: no line break or carriage return inside it, at most limit characters."""
+    return (isinstance(value, str) and bool(value.strip()) and not any(c in value.strip() for c in "\r\n")
+            and len(value.strip()) <= limit)
 
 
 def one_sentence(value) -> bool:
-    return text_ok(value, 240) and not SENTENCE_END.search(value.strip())
+    return text_ok(value, 240) and not SENTENCE_END.search(ABBREVIATION.sub("", value.strip()))
+
+
+def flat(text) -> str:
+    """Text as one line: every run of whitespace, line breaks included, becomes one space."""
+    return " ".join(str(text).split())
+
+
+def repeats(a: str, b: str) -> bool:
+    """Whether one heading says the other: the words of one appear, in order and side by side, in the other."""
+    x, y = WORD.findall(a.lower()), WORD.findall(b.lower())
+    if not x or not y:
+        return False
+    short, long = (x, y) if len(x) <= len(y) else (y, x)
+    return any(long[i:i + len(short)] == short for i in range(len(long) - len(short) + 1))
 
 
 def is_index_list(value) -> bool:
@@ -110,9 +131,34 @@ def closing_heading(sk: dict, L: dict) -> str:
     return heading[:1].upper() + heading[1:]
 
 
-def skeleton_shape(sk: dict) -> list[str]:
-    """What check_skeleton does not cover but the layout reads: the steps, and the lists the closing section shows."""
+def layout_shape(sk: dict) -> list[str]:
+    """What check_skeleton does not require but the layout prints: the text of every item, the names of the options and
+    the criteria, every cell of a matrix and nothing beyond them, the steps, and the lists the closing section shows."""
     out = []
+    has = lambda v: isinstance(v, str) and bool(v.strip())  # noqa: E731
+    for g in sk["groups"]:
+        out += [f"skeleton: item {j} of the group {g['title']!r} has no text." for j, it in enumerate(g["items"]) if not has(it.get("text"))]
+    criteria, options, matrix = sk.get("criteria") or [], sk.get("options") or [], sk.get("matrix") or {}
+    for key, rows, fields in (("criteria", criteria, ("id", "name") + (("why",) if matrix else ())),
+                              ("options", options if matrix else [], ("id", "name"))):
+        for i, x in enumerate(rows):
+            missing = [f for f in fields if not has(x.get(f))]
+            if missing:
+                out.append(f"skeleton: {key}[{i}] needs {' and '.join(missing)} as text.")
+        ids = [x.get("id") for x in rows]
+        if len(set(ids)) != len(ids):
+            out.append(f"skeleton: two of the {key} share an id.")
+    if matrix:
+        if not criteria or not options:
+            out.append("skeleton: a matrix needs the options and the criteria it evaluates.")
+        elif len(criteria) > LIST_MAX:
+            out.append(f"skeleton: {len(criteria)} criteria, and the list of criteria holds at most {LIST_MAX}.")
+        crit_ids, opt_ids = [c.get("id") for c in criteria], [o.get("id") for o in options]
+        out += [f"skeleton: matrix row {o!r} is not an option." for o in matrix if o not in opt_ids]
+        for o in opt_ids:
+            row = matrix.get(o) or {}
+            out += [f"skeleton: matrix.{o} has a cell for {c!r}, which is not a criterion." for c in row if c not in crit_ids]
+            out += [f"skeleton: matrix.{o}.{c} must be text." for c in crit_ids if not has(row.get(c))]
     method = sk.get("method")
     if method is not None and not (isinstance(method, list) and all(
             isinstance(m, dict) and all(isinstance(m.get(k), str) and m[k].strip() for k in ("who", "what", "by")) for m in method)):
@@ -178,13 +224,17 @@ def split_problems(count: int, parts, where: str, whole_name: str) -> list[str]:
 
 def problems(sk: dict, frag) -> list[str]:
     """Everything that keeps the skeleton and the fragments from being laid out, or [] when nothing does."""
-    found = [f"skeleton {rule}: {msg}" for rule, msg in lt.check_skeleton(sk)] + skeleton_shape(sk)
+    shape = lt.skeleton_shape(sk) if isinstance(sk, dict) else "the skeleton must be a JSON object {...}"
+    if shape:
+        return [f"skeleton: {shape}."]
+    found = [f"skeleton {rule}: {msg}" for rule, msg in lt.check_skeleton(sk)]
+    found = found or layout_shape(sk)
     if found:
         return found
     if len(sk.get("shared_context") or []) > LIST_MAX:
         found.append(f"skeleton: shared_context holds {len(sk['shared_context'])} items, and a list holds at most {LIST_MAX}. Merge some.")
     if not isinstance(frag, dict):
-        return ["The fragments file must be a JSON object {...}."]
+        return found + ["The fragments file must be a JSON object {...}."]
     out = found + [f"Unknown key {k!r}: a fragments file holds only {', '.join(KEYS)}. Anything else the reader needs belongs in "
                    "the skeleton." for k in frag if k not in KEYS]
     out += [f"{where} still holds a template placeholder ({v.strip()}). Replace it, or remove the key if it is optional."
@@ -193,9 +243,10 @@ def problems(sk: dict, frag) -> list[str]:
     if not text_ok(title, 120):
         out.append("title must be one line of text, at most 120 characters: the subject of the document.")
     else:
-        t, c = lt.norm(title), lt.norm(sk["conclusion"]["text"])
-        if t in c or c in t:
+        if lt.norm(sk["conclusion"]["text"]) in lt.norm(title):
             out.append("title repeats the conclusion. The title names the subject; the conclusion line under it gives the answer.")
+        out += [f"title is the same as the group title {g['title']!r}. Name the subject of the whole document."
+                for g in sk["groups"] if lt.norm(g["title"]) == lt.norm(title)]
     ask = frag.get("ask")
     if ask is None:
         if sk.get("expected_response") in ASKS:
@@ -206,6 +257,8 @@ def problems(sk: dict, frag) -> list[str]:
 
     groups, method = sk["groups"], sk.get("method") or []
     titles = [g["title"] for g in groups]
+    out += [f"Two groups of the skeleton have the same title, {t!r}: each heading must say something of its own."
+            for n, t in enumerate(titles) if any(lt.norm(t) == lt.norm(u) for u in titles[:n])]
     entries = frag.get("groups")
     if not isinstance(entries, dict):
         out.append("groups must be an object with one entry per group title of the skeleton: {\"<title>\": {\"takeaway\": \"...\"}}.")
@@ -294,7 +347,7 @@ def problems(sk: dict, frag) -> list[str]:
         added.append((closing_heading(sk, L), "rename the group in the skeleton and the document"))
     for heading, fix in added:
         for t in titles:
-            if lt.norm(heading) in lt.norm(t) or lt.norm(t) in lt.norm(heading):
+            if repeats(heading, t):
                 out.append(f"The heading {heading!r} the assembler adds would repeat the group {t!r}: {fix}.")
     return out
 
@@ -310,20 +363,20 @@ def table(head: list[str], rows: list[list[str]], bold: int | None = None) -> li
 
 
 def with_note(text: str, note: str) -> str:
-    text = " ".join(text.split())
+    text, note = flat(text), flat(note)
     return f"{text[:-1]} ({note})." if text.endswith(".") else f"{text} ({note})"
 
 
 def item_line(it: dict, L: dict, names: dict) -> str:
     kind = it["kind"]
     if kind == "fact":
-        note = f"{L['source']}: {it['source'].strip()}"
+        note = f"{L['source']}: {it['source']}"
     elif kind == "judgment":
         ids = [x.strip() for x in it["criterion"].split(",")]
-        basis = ", ".join(names[x] for x in ids) if all(x in names for x in ids) else it["criterion"].strip()
+        basis = ", ".join(names[x] for x in ids) if all(x in names for x in ids) else it["criterion"]
         note = f"{L['rests']}: {basis}"
     else:
-        note = f"{L['find']}: {it['find'].strip()}"
+        note = f"{L['find']}: {it['find']}"
     return "- " + with_note(it["text"], note)
 
 
@@ -332,11 +385,11 @@ def labelled(one: str, many: str, items: list[str], parts=None) -> list[str]:
     if parts:
         out = []
         for p in parts:
-            out += [f"**{many}: {p['label'].strip()}**", ""] + [f"- {items[i].strip()}" for i in p["items"]] + [""]
+            out += [f"**{many}: {flat(p['label'])}**", ""] + [f"- {flat(items[i])}" for i in p["items"]] + [""]
         return out
     if len(items) == 1:
-        return [f"**{one}**: {items[0].strip()}", ""]
-    return [f"**{many}**", ""] + [f"- {x.strip()}" for x in items] + [""]
+        return [f"**{one}**: {flat(items[0])}", ""]
+    return [f"**{many}**", ""] + [f"- {flat(x)}" for x in items] + [""]
 
 
 def items_block(group: dict, parts, L: dict, names: dict) -> list[str]:
@@ -344,7 +397,7 @@ def items_block(group: dict, parts, L: dict, names: dict) -> list[str]:
     if parts:
         out = []
         for p in parts:
-            out += [f"**{p['label'].strip()}**", ""] + [item_line(items[i], L, names) for i in p["items"]] + [""]
+            out += [f"**{flat(p['label'])}**", ""] + [item_line(items[i], L, names) for i in p["items"]] + [""]
         return out
     kinds = [k for k in KINDS if any(it["kind"] == k for it in items)]
     if len(kinds) == 1:
@@ -357,20 +410,20 @@ def items_block(group: dict, parts, L: dict, names: dict) -> list[str]:
 
 def evaluation_block(sk: dict, ev: dict, L: dict) -> list[str]:
     crit = sk["criteria"]
-    out = [f"**{L['criteria']}**", ""] + [f"- **{c['name'].strip()}**: {c['why'].strip()}" for c in crit] + [""]
-    out += [f"{L['takeaway']} {ev['takeaway'].strip()}", ""]
+    out = [f"**{L['criteria']}**", ""] + [f"- **{flat(c['name'])}**: {flat(c['why'])}" for c in crit] + [""]
+    out += [f"{L['takeaway']} {flat(ev['takeaway'])}", ""]
     chosen = sk["conclusion"].get("choice")
     rows, bold = [], None
     for n, o in enumerate(sk["options"]):
-        name = f"{o['name'].strip()} {L['recommended']}" if o["id"] == chosen else o["name"].strip()
+        name = f"{flat(o['name'])} {L['recommended']}" if o["id"] == chosen else o["name"]
         rows.append([name] + [sk["matrix"][o["id"]][c["id"]] for c in crit])
         bold = n if o["id"] == chosen else bold
     out += table([L["option"]] + [c["name"] for c in crit], rows, bold) + ["", L["cells"], ""]
-    return out + [f"**{L['change']}**: {ev['change_condition'].strip()}", ""]
+    return out + [f"**{L['change']}**: {flat(ev['change_condition'])}", ""]
 
 
 def steps_block(steps: list[dict], takeaway: str, L: dict) -> list[str]:
-    return [f"{L['takeaway']} {takeaway.strip()}", ""] + table([L["who"], L["what"], L["by"]],
+    return [f"{L['takeaway']} {flat(takeaway)}", ""] + table([L["who"], L["what"], L["by"]],
                                                                 [[s["who"], s["what"], s["by"]] for s in steps]) + [""]
 
 
@@ -380,15 +433,15 @@ def assemble(sk: dict, frag) -> str:
     if found:
         raise Unusable("\n".join(found))
     L = LABELS[language(sk)]
-    names = {c["id"]: c["name"].strip() for c in sk.get("criteria") or []}
-    out = [f"# {frag['title'].strip()}", ""]
-    qs = [q["text"].strip() for q in sk["questions"]]
+    names = {c["id"]: flat(c["name"]) for c in sk.get("criteria") or []}
+    out = [f"# {flat(frag['title'])}", ""]
+    qs = [flat(q["text"]) for q in sk["questions"]]
     out += ([f"**{L['question']}**: {qs[0]}", ""] if len(qs) == 1 else
             [f"**{L['questions']}**", ""] + [f"{n}. {q}" for n, q in enumerate(qs, 1)] + [""])
     label = L["recommendation"] if sk["conclusion"].get("choice") else L["conclusion"]
-    out += [f"**{label}**: {sk['conclusion']['text'].strip()}", ""]
+    out += [f"**{label}**: {flat(sk['conclusion']['text'])}", ""]
     if frag.get("ask"):
-        out += [f"**{L['ask']}**: {frag['ask'].strip()}", ""]
+        out += [f"**{L['ask']}**: {flat(frag['ask'])}", ""]
     if sk.get("shared_context"):
         out += labelled(L["note"], L["notes"], sk["shared_context"])
 
@@ -397,7 +450,7 @@ def assemble(sk: dict, frag) -> str:
     shown: set[int] = set()
     for g in sk["groups"]:
         e = frag["groups"][g["title"]]
-        out += [f"## {g['title'].strip()}", "", e["takeaway"].strip(), ""]
+        out += [f"## {flat(g['title'])}", "", flat(e["takeaway"]), ""]
         if ev.get("in") == g["title"]:
             out += evaluation_block(sk, ev, L)
         out += items_block(g, e.get("parts"), L, names)
@@ -405,7 +458,7 @@ def assemble(sk: dict, frag) -> str:
             shown.update(e["steps"])
             out += steps_block([method[i] for i in e["steps"]], e["steps_takeaway"], L)
         if e.get("close"):
-            out += [e["close"].strip(), ""]
+            out += [flat(e["close"]), ""]
         if ev.get("after") == g["title"]:
             out += [f"## {L['evaluation']}", ""] + evaluation_block(sk, ev, L)
     rest = [s for i, s in enumerate(method) if i not in shown]
@@ -418,7 +471,7 @@ def assemble(sk: dict, frag) -> str:
         if sk.get("risks"):
             out += labelled(L["risk"], L["risks"], sk["risks"], frag.get("risks"))
         if str(sk.get("if_not") or "").strip():
-            out += [f"**{L['if_not']}**: {sk['if_not'].strip()}", ""]
+            out += [f"**{L['if_not']}**: {flat(sk['if_not'])}", ""]
         if sk.get("unverified"):
             out += labelled(L["unverified"], L["unverified"], sk["unverified"], frag.get("unverified"))
     return "\n".join(out).rstrip("\n") + "\n"
@@ -485,7 +538,13 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         sk = lt.load_skeleton(Path(args[0]))
         frag = lt.read_json(Path(args[1]), "fragments file")
-        sys.stdout.write(assemble(sk, frag))
+        text = assemble(sk, frag)
+        # The document's bytes, LF line endings included: a text-mode stdout would turn them into CRLF on Windows.
+        if hasattr(sys.stdout, "buffer"):
+            sys.stdout.flush()
+            sys.stdout.buffer.write(text.encode("utf-8"))
+        else:
+            sys.stdout.write(text)
         return 0
     except Unusable as e:
         print(f"lt_doc: cannot lay out the document:\n{e}", file=sys.stderr)

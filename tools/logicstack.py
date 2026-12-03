@@ -155,14 +155,16 @@ def is_assembled(doc: Path, job: dict) -> bool:
     return has_text(doc) and isinstance(job.get("assembled"), dict) and job["assembled"].get("sha256") == sha_of(doc)
 
 
-def assembled_now(doc: Path, sk: dict) -> bool:
-    """Whether the document is, byte for byte, what the assembler makes now of its skeleton and fragments file."""
+def assembled_now(doc: Path, sk: dict, job: dict) -> bool:
+    """Whether the document is, byte for byte, what the assembler makes now of its skeleton and fragments file. Only a job
+    that ran assemble is asked. A claim that cannot be proven is not made, so whatever stops the proof (a fragments file
+    that does not parse or lay out, or one the assembler fails on) leaves the claim out and never stops the stamp."""
     frag = fragments_of(doc)
-    if not frag.is_file() or not doc.is_file():
+    if "assembled" not in job or not frag.is_file() or not doc.is_file():
         return False
     try:
         return lt_doc.assemble(sk, lt.read_json(frag, "fragments file")).encode("utf-8") == lt.doc_bytes(doc)
-    except (lt_doc.Unusable, lt.BadInput):
+    except Exception:  # noqa: BLE001 - see the docstring: the stamp goes ahead without the claim
         return False
 
 
@@ -1364,7 +1366,11 @@ def guidance(doc: Path, job: dict) -> str:
 
 def assemble_block(doc: Path) -> list[str]:
     """The draft stage's first way to write a markdown document: a fragments file, then assemble."""
-    sk = lt.load_skeleton(paths(doc)[1])
+    try:
+        start = ["Start from this. Replace every <...>: assemble refuses one left in place.",
+                 lt_doc.template_text(lt.load_skeleton(paths(doc)[1]))]
+    except (lt.BadInput, OSError) as e:
+        start = [f"The template of the fragments file needs a readable skeleton, and this one is not: {e}"]
     return [f"A. Assemble it (the default): write {sh(fragments_of(doc))}, then run {ME} assemble {sh(doc)}. assemble lays the",
             "skeleton out in one fixed layout with its words as they are, adds what the fragments file gives, writes the document",
             "and runs check. The document holds nothing else, so anything the reader needs goes in the skeleton.",
@@ -1379,8 +1385,9 @@ def assemble_block(doc: Path) -> list[str]:
             "  before the steps.",
             "- To change the wording, change the skeleton or the fragments file and assemble again. assemble refuses to overwrite a",
             "  hand edit, and the stamp claims assembled only when the document is exactly what assemble makes.",
-            "Start from this. Replace every <...>: assemble refuses one left in place.",
-            lt_doc.template_text(sk), ""]
+            "- Do not count items in a takeaway or a close ('three points'): the layout splits a group's items by kind or by your",
+            "  labels, and D8 compares a stated count with the list under it.",
+            *start, ""]
 
 
 def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
@@ -1875,7 +1882,7 @@ def cmd_stamp(a) -> int:
         claims["exposure"] = exposure
     if exposure == "external":
         claims["exposed_kept"] = len(kept_groups(doc, job, sk))
-    if assembled_now(doc, sk):
+    if assembled_now(doc, sk, job):
         claims["assembled"] = True
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     job["stage"] = "stamped"

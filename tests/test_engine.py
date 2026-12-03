@@ -2176,7 +2176,7 @@ def assemble_lays_out_the_skeleton(c: Case) -> None:
             (sk, frag, lambda f: f["groups"]["Where we are"]["parts"][1]["items"].pop(), "leave out item(s) [5]"),
             (sk, frag, lambda f: f["groups"]["Where we are"]["parts"][1]["items"].append(0), "already in part 0"),
             (sk, frag, lambda f: f["groups"]["How to run it"].update(takeaway="It is cheap. It is quick."), "must be one sentence"),
-            (sk, frag, lambda f: f.update(title="Require a 30 percent deposit plus monthly billing"), "repeats the conclusion"),
+            (KO_SK, KO_FR, lambda f: f.update(title="결론: " + KO_SK["conclusion"]["text"]), "repeats the conclusion"),
             (sk, frag, lambda f: f.update(title="<the subject in a few words, not the conclusion>"), "placeholder"),
             (sk, frag, lambda f: f.pop("ask"), "ask is missing"),
             (sk, frag, lambda f: f["groups"].pop("How to run it"), "groups['How to run it'] is missing"),
@@ -2206,12 +2206,76 @@ def assemble_lays_out_the_skeleton(c: Case) -> None:
     broken["groups"][0]["items"][0].pop("source")
     c.expect(any("S8" in p for p in lt_doc.problems(broken, frag)), "a skeleton that fails its own check was laid out")
 
+    # a skeleton the S rules pass can still lack what the layout prints: refused, never a traceback (code review, 2026-12-03)
+    def crash(s, f) -> str:
+        try:
+            lt_doc.assemble(s, f)
+        except lt_doc.Unusable:
+            pass
+        except Exception as e:
+            return f"{type(e).__name__}: {e}"
+        return ""
+    for n, change in enumerate((
+            lambda s: s["criteria"][0].pop("name"), lambda s: s["criteria"][0].update(name=None), lambda s: s["criteria"][0].update(name=""),
+            lambda s: s["options"][1].pop("name"), lambda s: s["options"][1].update(id=None),
+            lambda s: s["groups"][0]["items"][0].pop("text"), lambda s: s["groups"][0]["items"][0].update(text=None),
+            lambda s: s["matrix"]["a"].update(c1=None), lambda s: s["matrix"]["a"].update(zz="x"), lambda s: s["matrix"].update(zz={"c1": "x"}),
+            lambda s: s["matrix"].update(a=None), lambda s: (s.update(form="parallel"), s.pop("criteria")),
+            lambda s: s.update(method="x"), lambda s: s.update(method=[{"who": "a"}]), lambda s: s.update(risks="x"),
+            lambda s: s.update(risks=[None]), lambda s: s.update(shared_context=[1]), lambda s: s.update(if_not=5),
+            lambda s: s["questions"][0].update(text=None), lambda s: s.update(groups="x"), lambda s: s["groups"].append(5),
+            lambda s: s.update(conclusion=None), lambda s: s.update(matrix=[]))):
+        s = json.loads(json.dumps(sk))
+        change(s)
+        problem = crash(s, frag)
+        c.expect(not problem, f"skeleton change {n} gives a traceback instead of a refusal: {problem}")
+    c.expect(not crash(sk, None) and not crash(sk, []) and not crash("x", frag), "a fragments file or a skeleton of the wrong type gives a traceback")
+    ebike = json.loads((ROOT / "examples/market-analysis/ebike-service.logic.json").read_text(encoding="utf-8"))
+    efrag = json.loads((FIXTURES / "assemble" / "ebike-service.fragments.json").read_text(encoding="utf-8"))
+    ebike["options"] = [{"id": "a", "name": "Add it"}, {"id": "b", "name": "Wait a year"}]
+    ebike["matrix"] = {o: {f"k{i}": f"Cell {o}{i}" for i in range(6)} for o in ("a", "b")}
+    efrag["evaluation"] = {"after": ebike["groups"][0]["title"], "takeaway": "Adding it wins on each criterion.", "change_condition": "No parts."}
+    c.expect(any("a matrix needs the options and the criteria" in p for p in lt_doc.problems(ebike, efrag)),
+             "a matrix with no criteria was laid out, or crashed")
+    ebike["criteria"] = [{"id": f"k{i}", "name": f"Criterion {i}", "why": f"Reason {i}"} for i in range(6)]
+    c.expect(any("6 criteria" in p for p in lt_doc.problems(ebike, efrag)), "a list of 6 criteria was laid out (D7)")
+    twice = json.loads(json.dumps(sk))
+    twice["groups"][2]["title"] = "Criteria and evaluation."
+    c.expect(any("the same title" in p for p in lt_doc.problems(twice, frag)), "two groups with the same title were laid out")
+    c.expect(any("same as the group title" in p for p in lt_doc.problems(sk, {**frag, "title": "Where we are"})),
+             "a document title equal to a group title was laid out")
+    c.expect(lt_doc.problems(sk, {**frag, "title": "Billing"}) == [], "a title that names the subject was refused as a repeat of the conclusion")
+    abbrev = json.loads(json.dumps(frag))
+    abbrev["groups"]["How to run it"]["takeaway"] = "The U.S. office adds the clause, e.g. by 4 January, vs. the old template."
+    c.expect(lt_doc.problems(sk, abbrev) == [], f"an abbreviation was read as the end of a sentence: {lt_doc.problems(sk, abbrev)}")
+    missteps = json.loads(json.dumps(plan))
+    missteps["groups"][3]["title"] = "Missteps so far"
+    mfrag = json.loads(json.dumps(pfrag))
+    mfrag["groups"]["Missteps so far"] = mfrag["groups"].pop("Count cost and result by 30 June")
+    c.expect(not any("would repeat" in p for p in lt_doc.problems(missteps, mfrag)), "the heading Steps was read as a repeat of 'Missteps so far'")
+    # line breaks inside skeleton text become spaces; a fragment holding one is refused
+    lines = json.loads(json.dumps(sk))
+    lines["groups"][0]["items"][0]["source"] = "receivables report,\r\n30 November"
+    lines["groups"][1]["title"] = "Criteria and\nevaluation"
+    lfrag = json.loads(json.dumps(frag))
+    lfrag["groups"]["Criteria and\nevaluation"] = lfrag["groups"].pop("Criteria and evaluation")
+    lfrag["evaluation"]["in"] = "Criteria and\nevaluation"
+    text = lt_doc.assemble(lines, lfrag)
+    c.expect("\r" not in text and "## Criteria and evaluation\n" in text and lt.check_doc(text, lines) == [],
+             f"a line break in the skeleton reached the document: {lt.check_doc(text, lines)}")
+    c.expect(any("must be one sentence" in p for p in lt_doc.problems(sk, {**frag, "groups": {**frag["groups"], "How to run it": {"takeaway": "a\rb"}}})),
+             "a takeaway holding a carriage return was laid out")
+
     # standalone: no engine, no job
     t = c.new()
     (t / "b.logic.json").write_text(json.dumps(sk), encoding="utf-8")
     (t / "b.fragments.json").write_text(json.dumps(frag), encoding="utf-8")
     code, out = call(t / "b.logic.json", t / "b.fragments.json", main=lt_doc.main)
     c.expect(code == 0 and out == lt_doc.assemble(sk, frag), f"lt_doc.py does not print the document on its own: exit {code} {out[-200:]}")
+    run = subprocess.run([sys.executable, str(ROOT / "tools" / "lt_doc.py"), str(t / "b.logic.json"), str(t / "b.fragments.json")],
+                         capture_output=True)
+    c.expect(run.returncode == 0 and run.stdout == lt_doc.assemble(sk, frag).encode("utf-8"),
+             f"lt_doc.py run as a program does not print the document's bytes (CRLF on Windows?): exit {run.returncode}")
     code, out = call("--template", t / "b.logic.json", main=lt_doc.main)
     tpl = json.loads(out) if code == 0 else {}
     c.expect(set(tpl.get("groups", {})) == {g["title"] for g in sk["groups"]} and tpl["evaluation"].get("in") == "Criteria and evaluation"
@@ -2244,6 +2308,11 @@ def assemble_writes_the_draft(c: Case) -> None:
              f"the draft stage does not offer assemble with a template of the skeleton's groups: {out[:600]}")
     code, out = call("assemble", d)
     c.expect(code == 1 and "No fragments file" in out and not ls.has_text(d), f"assemble ran without a fragments file: {out.strip()[-200:]}")
+    kept = d.with_suffix(".logic.json").read_text(encoding="utf-8")
+    d.with_suffix(".logic.json").write_text("{", encoding="utf-8")
+    code, out = call("next", d)
+    c.expect(code == 0 and "needs a readable skeleton" in out, f"next in the draft stage fails on an unreadable skeleton: exit {code} {out.strip()[-200:]}")
+    d.with_suffix(".logic.json").write_text(kept, encoding="utf-8")
     ls.fragments_of(d).write_text(json.dumps(frag), encoding="utf-8")
     code, out = call("assemble", d)
     first = d.read_bytes()
@@ -2295,6 +2364,14 @@ def assemble_writes_the_draft(c: Case) -> None:
     c.expect(log_line(t, "jobs assembled:") == "jobs assembled: 1 of 1 started"
              and log_line(t, "stamped as assembled:") == "stamped as assembled: 0 of 1 stamped",
              f"log does not count assembled jobs and stamps: {call('log', t)[1]}")
+    # a document written by hand is stamped as before, whatever fragments file lies beside it (code review, 2026-12-03)
+    h = t / "hand.md"
+    to_review(h)
+    ls.fragments_of(h).write_text("{not json", encoding="utf-8")
+    findings(h)
+    call("review", h)
+    code, out = call("stamp", h)
+    c.expect(code == 0 and "assembled" not in stamp_of(h), f"a hand-written document with a fragments file beside it was not stamped: {out.strip()[-300:]}")
     # a deck is not assembled here; a malformed record of the last assemble is refused
     deck = t / "deck.md"
     call("start", "slides", deck)
