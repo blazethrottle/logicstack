@@ -213,8 +213,23 @@ def purpose_card(purpose: dict) -> dict:
         names, ask = ("Why", "For", "To achieve", "End state"), "Is this the purpose of your request?"
         options = [{"label": yes, "description": "These four parts are the purpose of this work"},
                    {"label": no, "description": "Something is different: choose this, or type what is different"}]
-    lines = [f"{n}: {lt.flat(purpose[k])}" for n, k in zip(names, PARTS)]
-    return {"header": CARD_HEADER, "question": NL.join(lines) + NL + NL + ask, "options": options, "multiSelect": False}
+    lines = [f"{MARKS[i]} {n}: {ended(lt.flat(purpose[k]))}" for i, (n, k) in enumerate(zip(names, PARTS))]
+    return {"header": CARD_HEADER, "question": NL.join(lines) + NL + NL + "→ " + ask, "options": options, "multiSelect": False}
+
+
+# A card's question may be shown on one line: the card UI does not always keep line breaks. So each part of a card
+# carries a visible mark and ends a sentence, and quoted words sit in corner brackets, which read on one line as well.
+MARKS = "①②③④⑤⑥⑦⑧⑨"
+
+
+def ended(text: str) -> str:
+    """The text with a full stop, unless it already ends a sentence."""
+    t = text.rstrip()
+    return t if not t or t[-1] in ".?!。" else t + "."
+
+
+def quoted(text: str, lang: str) -> str:
+    return f"「{text}」" if lang == "ko" else f"“{text}”"
 
 
 def shows(question: str, purpose: dict) -> bool:
@@ -413,7 +428,7 @@ def added_question(doc: Path, n: int, slide: dict, lang: str) -> dict:
     """The added card for slide n: its shown words, word for word, and the two labels in the purpose's language."""
     yes, no = ADDED_LABELS[lang]
     lines = lt.layer_lines(slide)
-    shown = NL.join([f"{n}. {lines[0]}", *[f"   {x}" for x in lines[1:]]]) if lines else f"{n}."
+    shown = NL.join(f"{MARKS[i] if i < len(MARKS) else '-'} {quoted(x, lang)}" for i, x in enumerate(lines)) if lines else f"{n}."
     if lang == "ko":
         ask = f"{doc.name}: {n}번 장은 원본 덱에 없는 내용입니다. 첫 제안에 이 장을 넣을까요?"
         options = [{"label": yes, "description": "이 장을 이 문구 그대로 넣는다"},
@@ -573,12 +588,14 @@ def exposed_question(doc: Path, n: int, line: str, items: list[str], parts: list
     keep, change = EXPOSED_LABELS[lang]
     if lang == "ko":
         ask = f"{doc.name}: 검토자는 {slide_place(n, lang)}의 이 문구가 숨길 것을 드러낸다고 봤습니다. 이 문구를 그대로 보낼까요?"
-        body = [f"문구: {line}", *[f"검토자가 짚은 부분: {q}" for q in parts], "드러난다고 본 숨길 것:", *[f"- {h}" for h in items]]
+        body = [f"① 문구: {quoted(line, lang)}", *[f"· 검토자가 짚은 부분: {quoted(q, lang)}" for q in parts],
+                f"② 드러난다고 본 숨길 것: {' / '.join(quoted(h, lang) for h in items)}"]
         options = [{"label": keep, "description": "이 문구를 그대로 둔다. 상대가 이것을 알아채도 괜찮다"},
                    {"label": change, "description": "이 문구를 고친다. 고친 문구는 다시 검토를 받는다"}]
     else:
         ask = f"{doc.name}: the reviewer found that this line on {slide_place(n, lang)} gives away what must stay hidden. Send it as it is?"
-        body = [f"Line: {line}", *[f"Quoted: {q}" for q in parts], "What it gives away:", *[f"- {h}" for h in items]]
+        body = [f"① Line: {quoted(line, lang)}", *[f"· Quoted: {quoted(q, lang)}" for q in parts],
+                f"② What it gives away: {' / '.join(quoted(h, lang) for h in items)}"]
         options = [{"label": keep, "description": "Keep the line as it is: the audience may learn this"},
                    {"label": change, "description": "Change the line; the new line gets a review"}]
     return {"header": EXPOSED_HEADER, "question": ask + NL + NL + NL.join(body), "options": options, "multiSelect": False}

@@ -990,6 +990,10 @@ def purpose_comes_first(c: Case) -> None:
     c.expect([o["label"] for o in card.get("options", [])] == ["맞다", "다르다"]
              and card.get("question", "").endswith("이것이 이 작업을 지시하신 목적인 것 같은데 맞습니까?"),
              f"a Korean proposal did not get the Korean card: {card}")
+    # the card UI may show the question on one line, so each part carries its mark and ends a sentence
+    one_line = card.get("question", "").replace(ls.NL, " ")
+    c.expect(all(f"{m} {n}:" in one_line for m, n in zip("①②③④", ("왜", "무엇을 위해", "이루려는 것", "도달할 상태")))
+             and "어렵다. ②" in one_line, f"the Korean purpose card does not read on one line: {one_line}")
     c.expect("confirmed" in ask_purpose(k, "Correct") and ls.confirmed(job_of(k)), "the hook did not accept the English confirm label on a Korean card")
     # P-5: a new proposal on a stamped job clears the confirmation and moves the job back to intake
     s = t / "s.md"
