@@ -1,0 +1,19 @@
+{
+ "title": "Where to focus next year",
+ "ask": "Your decision by the December owner meeting, so that the first moves can start in January.",
+ "groups": {
+  "Customers": {"takeaway": "Subscriptions earn the higher margin but lose about 39 percent of subscribers a year, and our existing cafes have room to buy more."},
+  "Competitors": {"takeaway": "The two new competitors press on the shop only; wholesale and subscriptions face no new local rival."},
+  "Our own position": {"takeaway": "We need $20.2k a month more gross profit by month 12, with about 35 percent more roasting volume and $90k of usable cash."},
+  "What we will do and what we will not": {
+   "takeaway": "We lead with subscriptions and the existing cafes, keep one price rise in reserve, and rule out the rest for 12 months.",
+   "parts": [{"label": "We will", "items": [0, 1, 2]}, {"label": "We will not", "items": [3, 4, 5]}]
+  },
+  "First moves": {"takeaway": "The first four moves land between January and March, before the April review."}
+ },
+ "evaluation": {
+  "after": "Our own position",
+  "takeaway": "Only the combined direction reaches the target; new cafes overrun the roastery and a second shop overruns the cash.",
+  "change_condition": "If the April review shows churn above 2.5 percent or fewer than 150 new subscribers a month, the 4 percent wholesale price rise applies from May."
+ }
+}

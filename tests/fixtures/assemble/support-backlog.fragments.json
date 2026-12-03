@@ -1,0 +1,10 @@
+{
+ "title": "Support backlog at the end of the six-week project",
+ "ask": "Your comments on the January capacity figures before the temporary contracts end on 12 December.",
+ "groups": {
+  "Backlog and response time now": {"takeaway": "The backlog and the median first-response time are both at about a quarter of where the project started."},
+  "What moved the numbers": {"takeaway": "Two temporary agents and the returns-policy FAQ moved the numbers, and only the FAQ's effect outlasts the project."},
+  "What is left and why it is stuck": {"takeaway": "230 of the 310 open tickets wait on the carrier, so more agents will not clear them."},
+  "Capacity after the temporary contracts end": {"takeaway": "With booked leave and the winter peak, the permanent team alone would let the backlog climb back to about 1,020 by the end of January."}
+ }
+}

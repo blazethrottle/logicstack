@@ -24,7 +24,7 @@ In Claude Code, if a subagent cannot be spawned, open a fresh session that has n
 
 ## Without the engine
 
-A harness that can run `tools/lt_check.py` but not the engine can still check a skeleton and a document, and `lt_check.py stamp <doc>` writes a standalone stamp. It records only that the S and D rules passed for that text: no job, intake or review is behind it. `lt_check.py verify` accepts it and says so; `logicstack.py verify`, the `Stop` hook and the CI recipe in [PROCESS.md](PROCESS.md) refuse it, because done means an engine stamp. `lt_check.py stamp` also refuses a document that has an engine job.
+A harness that can run `tools/lt_check.py` but not the engine can still check a skeleton and a document, and `lt_check.py stamp <doc>` writes a standalone stamp. It records only that the S and D rules passed for that text: no job, intake or review is behind it. `lt_check.py verify` accepts it and says so; `logicstack.py verify`, the `Stop` hook and the CI recipe in [PROCESS.md](PROCESS.md) refuse it, because done means an engine stamp. `lt_check.py stamp` also refuses a document that has an engine job. `tools/lt_doc.py <doc.logic.json> <doc.fragments.json>` lays a skeleton and a fragments file out as a document without the engine, or names every problem that stops it.
 
 ## Claude Code hooks
 
@@ -40,6 +40,6 @@ Only `Write`, `Edit` and `MultiEdit` reach the write hooks. A file written by a 
 
 Folders named `.git`, `.claude` (which holds the plugin cache), `node_modules`, `.venv`, `venv`, `dist` and `build`, and any folder with a `pyvenv.cfg` (a virtual environment), are skipped. A draft you want to keep unstamped should not sit beside a `.logic.json` or a `.job.json` or inside a deliverables folder, or should live in one of those folders.
 
-In any harness, `logicstack.py` refuses a command that the job's stage does not accept. Only the purpose confirmation and a deck's `exposure` and `hidden` answers need the hook, and without them a job stays in intake.
+`logicstack.py assemble <doc>` writes the document itself, so no write hook sees it: it runs check on what it wrote. In any harness, `logicstack.py` refuses a command that the job's stage does not accept. Only the purpose confirmation and a deck's `exposure` and `hidden` answers need the hook, and without them a job stays in intake.
 
 For a deck that people outside will see, the reviewer is also given `logicstack.py shown <doc>`, which prints only the words the audience will see, and runs it before it reads the document and the skeleton. After the stamp, `logicstack.py build <doc> <file.pptx>` assembles the deck file from it and checks it. Before a deck file made or changed any other way is sent, run `logicstack.py deck <doc> <file.pptx>` in any harness: it needs no hook.

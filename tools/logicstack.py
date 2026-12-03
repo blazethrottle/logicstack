@@ -15,6 +15,8 @@ No engine command confirms a purpose.
                                                  register the purpose as a proposal for the person to confirm on a card
   next <doc.md>                                  say what the current stage needs
   answer <doc.md> <id> --source S --value V      record one intake answer (S: user, document or assumed)
+  assemble <doc.md>                              write the document from its skeleton and <doc>.fragments.json in one fixed
+                                                 layout (tools/lt_doc.py), then run check. Not for a deck
   check <doc.md>                                 run the current stage's gate. On pass, move to the next stage
   review <doc.md> [findings.json]                record an independent review of the text the review task was handed out for
   stamp <doc.md>                                 stamp a reviewed document
@@ -48,6 +50,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import lt_check as lt  # noqa: E402
+import lt_doc  # noqa: E402
 import lt_pptx  # noqa: E402
 
 ROOT = HERE.parent
@@ -56,6 +59,7 @@ STAGES = ["intake", "skeleton", "draft", "review", "stamped"]
 ACCEPTS = {
     "purpose": set(STAGES),
     "answer": {"intake", "skeleton", "draft", "review"},
+    "assemble": {"draft", "review", "stamped"},
     "check": set(STAGES),
     "review": {"review"},
     "stamp": {"review"},
@@ -134,6 +138,32 @@ def specs() -> dict[str, dict]:
 
 def paths(doc: Path) -> tuple[Path, Path, Path]:
     return doc.with_suffix(".job.json"), doc.with_suffix(".logic.json"), doc.with_suffix(".findings.json")
+
+
+def fragments_of(doc: Path) -> Path:
+    """The fragments file assemble reads: the title, the ask and the takeaways, beside the document."""
+    return doc.with_suffix(".fragments.json")
+
+
+def sha_of(doc: Path) -> str:
+    return hashlib.sha256(lt.doc_bytes(doc)).hexdigest()
+
+
+def is_assembled(doc: Path, job: dict) -> bool:
+    """Whether the document is still the text assemble last wrote. This only guards against overwriting a hand edit: the
+    job file can be edited, so the stamp's assembled claim is proven by assembling again (assembled_now)."""
+    return has_text(doc) and isinstance(job.get("assembled"), dict) and job["assembled"].get("sha256") == sha_of(doc)
+
+
+def assembled_now(doc: Path, sk: dict) -> bool:
+    """Whether the document is, byte for byte, what the assembler makes now of its skeleton and fragments file."""
+    frag = fragments_of(doc)
+    if not frag.is_file() or not doc.is_file():
+        return False
+    try:
+        return lt_doc.assemble(sk, lt.read_json(frag, "fragments file")).encode("utf-8") == lt.doc_bytes(doc)
+    except (lt_doc.Unusable, lt.BadInput):
+        return False
 
 
 def project_root(start: Path) -> Path:
@@ -1021,6 +1051,8 @@ def job_shape(job) -> str | None:
         found = r.get("findings")
         if found is not None and (not isinstance(found, list) or not all(isinstance(f, dict) for f in found)):
             return "the findings of a review must be a list of objects"
+    if "assembled" in job and not (isinstance(job["assembled"], dict) and isinstance(job["assembled"].get("sha256"), str)):
+        return "assembled must be an object {sha256}: the hash of the text assemble last wrote"
     purpose = job.get("purpose")
     if purpose is not None:
         if not isinstance(purpose, dict):
@@ -1330,6 +1362,27 @@ def guidance(doc: Path, job: dict) -> str:
     return NL.join(purpose + [GATES_ARE_NOT_THE_GOAL, "", stage_guidance(doc, job, conf)])
 
 
+def assemble_block(doc: Path) -> list[str]:
+    """The draft stage's first way to write a markdown document: a fragments file, then assemble."""
+    sk = lt.load_skeleton(paths(doc)[1])
+    return [f"A. Assemble it (the default): write {sh(fragments_of(doc))}, then run {ME} assemble {sh(doc)}. assemble lays the",
+            "skeleton out in one fixed layout with its words as they are, adds what the fragments file gives, writes the document",
+            "and runs check. The document holds nothing else, so anything the reader needs goes in the skeleton.",
+            "- title names the subject; the conclusion line under it gives the answer, so the title does not repeat it.",
+            "- ask says what you need from the reader, and by when. Each group gets one takeaway sentence: what it shows.",
+            "- A list holds at most 5 items: put a group's items under labels by topic with parts (indexes into its items), and",
+            "  the skeleton's risks or unverified list the same way under the top-level keys risks and unverified.",
+            "- Steps (who does what by when) belong in the skeleton's method, which is laid out as a table; written into a group",
+            "  they read as judgments. Show each step in the group whose subject it serves (steps, steps_takeaway), not in the",
+            "  one whose dates hold its deadline. Steps no group shows follow the groups, with method.takeaway.",
+            "- The evaluation goes in a group (evaluation.in) or right after one (evaluation.after): after the facts it rests on,",
+            "  before the steps.",
+            "- To change the wording, change the skeleton or the fragments file and assemble again. assemble refuses to overwrite a",
+            "  hand edit, and the stamp claims assembled only when the document is exactly what assemble makes.",
+            "Start from this. Replace every <...>: assemble refuses one left in place.",
+            json.dumps(lt_doc.template(sk), ensure_ascii=False, indent=1), ""]
+
+
 def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
     spec, stage = spec_of(job), job["stage"]
     d = sh(doc)
@@ -1387,7 +1440,9 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                           (f"Background, only if you need it: {thinking}" if thinking else ""),
                           f"Then: {ME} check {d}"])
     if stage == "draft":
-        return "\n".join([head, *added_block(doc, job), *source_note(doc, job), f"Write {d} from the skeleton.",
+        assemble = [] if spec.get("output") == "deck" else assemble_block(doc)
+        return "\n".join([head, *added_block(doc, job), *source_note(doc, job), *assemble,
+                          f"{'B. ' if assemble else ''}Write {d} from the skeleton{' by hand instead' if assemble else ''}.",
                           "- Copy conclusion.text word for word into the first 12 non-empty lines.",
                           "- Every group title appears in a heading. Other headings from the guide's shape are allowed around them.",
                           "- A takeaway line ('Takeaway: ...') sits within three lines above each table or code block.",
@@ -1447,7 +1502,10 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
             lines += [f"Review rounds so far: {rounds} of {limit}" + (" since the person confirmed the current purpose" if superseded(doc, job) else "")
                       + f". Open findings: {len(found)}. The last review read "
                       + ("this text." if current else "an earlier text (the document or the skeleton changed since)."),
-                      *list_open(found), *(["Deal with each finding in the document. " + CLOSE] if found else []),
+                      *list_open(found),
+                      *([("This document was assembled: deal with each finding in the skeleton or the fragments file, then run "
+                          f"{ME} assemble {d} again. " if is_assembled(doc, job) else "Deal with each finding in the document. ")
+                         + CLOSE] if found else []),
                       *exposed_block(doc, job, sk),
                       *([f"From the shown copy alone the reviewer inferred that you want: {reviews[-1]['inferred']['wants']!r}",
                          f"and plan: {reviews[-1]['inferred']['plans']!r}. Compare it with hidden: what it got right, the slides give away.",
@@ -1486,6 +1544,8 @@ def stage_guidance(doc: Path, job: dict, conf: dict) -> str:
                       "Stamped. Report against the purpose above: what this document now makes possible, and what still has to",
                       "happen for the end state to be reached. Then report which gates ran, the stamp's reviewed value, and the assumed inputs.",
                       f"Any edit voids the stamp. After an edit run: {ME} check {d}",
+                      *([f"This document was assembled: to change it, change the skeleton or the fragments file and run {ME} assemble {d}."]
+                        if is_assembled(doc, job) else []),
                       f"If the purpose turns out to be wrong, register a new one ({ME} purpose {d} ...): it clears the confirmation",
                       "and moves the job back to intake."])
 
@@ -1673,6 +1733,36 @@ def cmd_check(a) -> int:
     return 0
 
 
+def cmd_assemble(a) -> int:
+    """Write the document of a markdown job from its skeleton and fragments file (lt_doc), then run check on it, as build
+    runs deck. In the stamped stage the new text voids the stamp, as any edit does, and check reopens the job."""
+    doc = Path(a.doc)
+    job = load_job(doc)
+    if spec_of(job).get("output") == "deck":
+        raise Refused(f"assemble writes the document of a markdown task, and {doc.name} is a {job['task']} job: write its storyline "
+                      f"by hand, and after the stamp make the slide file with {ME} build {sh(doc)} <file.pptx>.")
+    refuse_unless(job, "assemble", doc)
+    frag = fragments_of(doc)
+    if not frag.is_file():
+        raise Refused(f"No fragments file: {frag.name}. Write it first; {ME} next {sh(doc)} prints one to start from in the draft stage.")
+    if has_text(doc) and not is_assembled(doc, job):
+        raise Refused(f"{doc.name} holds text that assemble did not write, or that was edited after it. assemble does not overwrite "
+                      f"it: move what you want to keep into the skeleton or {frag.name}, empty {doc.name}, then assemble again.")
+    sk = lt.load_skeleton(paths(doc)[1])
+    try:
+        data = lt_doc.assemble(sk, lt.read_json(frag, "fragments file")).encode("utf-8")
+    except lt_doc.Unusable as e:
+        raise Refused(f"assemble cannot lay out {doc.name}. Fix these in the skeleton or {frag.name}, then assemble again:{NL}{e}") from None
+    tmp = doc.with_name(doc.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, doc)
+    job["assembled"] = {"sha256": hashlib.sha256(data).hexdigest()}
+    save_job(doc, job)
+    record(doc, "assemble", ok=True, sha256=job["assembled"]["sha256"][:16])
+    print(f"Assembled {doc.name} from {paths(doc)[1].name} and {frag.name}.")
+    return cmd_check(argparse.Namespace(doc=a.doc))
+
+
 def cmd_review(a) -> int:
     doc = Path(a.doc)
     job = load_job(doc)
@@ -1785,13 +1875,16 @@ def cmd_stamp(a) -> int:
         claims["exposure"] = exposure
     if exposure == "external":
         claims["exposed_kept"] = len(kept_groups(doc, job, sk))
+    if assembled_now(doc, sk):
+        claims["assembled"] = True
     write_json(sk_path, lt.write_stamp(doc, sk, claims))
     job["stage"] = "stamped"
     save_job(doc, job)
-    record(doc, "stamp", ok=True, reviewed=reviewed, rounds=rounds, assumed=len(assumed))
+    record(doc, "stamp", ok=True, reviewed=reviewed, rounds=rounds, assumed=len(assumed), assembled="assembled" in claims)
     print(f"PASS (stamp written) task={job['task']} reviewed={reviewed} review_rounds={rounds} "
           f"skeleton_first={skeleton_first(job)} assumed_inputs={assumed or 'none'} purpose=card"
-          + (f" exposure={exposure}" if exposure else "") + (f" exposed_kept={claims['exposed_kept']}" if "exposed_kept" in claims else ""))
+          + (f" exposure={exposure}" if exposure else "") + (f" exposed_kept={claims['exposed_kept']}" if "exposed_kept" in claims else "")
+          + (" assembled=true" if "assembled" in claims else ""))
     print(NL.join([f"The stamp is stored in {sk_path.name}. Any later edit to the document, the skeleton or the stamp voids it.",
                    *kept_lines(doc, job, sk)]))
     return 0
@@ -2202,12 +2295,17 @@ def cmd_log(a) -> int:
     by_source = {s: len([r for r in answers if r.get("source") == s]) for s in sorted(lt.SOURCES)}
     started = len(state)
     count = lambda s: len([v for v in state.values() if v == s])
+    assembled = {(log, r["job"]) for log, r in rows if r["event"] == "assemble"} & set(state)
+    last_stamp = {(log, r["job"]): r for log, r in rows if r["event"] in ("stamp", "migrate") and r.get("ok", True)}
+    stamped_assembled = len([k for k, v in state.items() if v == "stamped" and last_stamp.get(k, {}).get("assembled") is True])
     corrected = len([r for _, r in rows if r["event"] == "purpose-corrected"])
     cards = corrected + len([r for _, r in rows if r["event"] == "purpose-confirmed"])
     print(f"log: {', '.join(l.as_posix() for l in logs if l.is_file()) or logs[0].as_posix()} ({len(rows)} events)")
     print(f"jobs started: {started}")
     print(f"jobs stamped: {count('stamped')} of {started} started")
     print(f"jobs dropped: {count('dropped')} of {started} started")
+    print(f"jobs assembled: {len(assembled)} of {started} started")
+    print(f"stamped as assembled: {stamped_assembled} of {count('stamped')} stamped")
     print(f"jobs still open: {count('open')} of {started} started")
     print(f"jobs waiting for a purpose confirmation: {len([k for k, v in state.items() if v == 'open' and waiting[k]])} of {started} started")
     print(f"purpose corrections by the person: {corrected} of {cards} purpose cards answered")
@@ -2239,6 +2337,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("answer"); p.add_argument("doc"); p.add_argument("id")
     p.add_argument("--source", required=True); p.add_argument("--value", required=True)
     p = sub.add_parser("review"); p.add_argument("doc"); p.add_argument("findings", nargs="?")
+    sub.add_parser("assemble", help="write the document from its skeleton and <doc>.fragments.json in one fixed layout, then run "
+                                    "check").add_argument("doc")
     p = sub.add_parser("deck"); p.add_argument("doc"); p.add_argument("file")
     p = sub.add_parser("build", help="assemble the slide file of a stamped deck from its stamp, then run the deck check on it")
     p.add_argument("doc"); p.add_argument("file")

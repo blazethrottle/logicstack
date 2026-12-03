@@ -64,6 +64,7 @@ python tools/logicstack.py purpose reports/pricing.md --why="..." --for="..." --
                                                                # 목적 제안 등록. 사람이 카드로 확인해야 목적이 된다
 python tools/logicstack.py next reports/pricing.md             # 지금 단계에 필요한 것. 맨 처음은 목적 확인 카드
 python tools/logicstack.py answer reports/pricing.md decider --source user --value="영업 총괄"
+python tools/logicstack.py assemble reports/pricing.md         # 초안: 뼈대와 pricing.fragments.json 으로 문서를 조립하고 check 까지 돌린다
 python tools/logicstack.py check reports/pricing.md            # 이 단계의 관문. 통과하면 다음 단계로
 python tools/logicstack.py review reports/pricing.md           # 독립 검토 기록
 python tools/logicstack.py stamp reports/pricing.md            # 통과 기록

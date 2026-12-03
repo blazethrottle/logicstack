@@ -64,6 +64,7 @@ python tools/logicstack.py purpose reports/pricing.md --why="..." --for="..." --
                                                                # register the purpose; the person confirms it on a card
 python tools/logicstack.py next reports/pricing.md             # what the current stage needs; first, the purpose card
 python tools/logicstack.py answer reports/pricing.md decider --source user --value="Head of sales"
+python tools/logicstack.py assemble reports/pricing.md         # draft: write the document from the skeleton and pricing.fragments.json, then check
 python tools/logicstack.py check reports/pricing.md            # run the stage's gate; on pass, move on
 python tools/logicstack.py review reports/pricing.md           # record the independent review
 python tools/logicstack.py stamp reports/pricing.md            # record the pass

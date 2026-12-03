@@ -1,0 +1,9 @@
+{
+ "title": "Why trial-to-paid conversion fell in the second quarter",
+ "ask": "Your decision to put the importer fix ahead of the trial-length question in the next sprint.",
+ "groups": {
+  "Who starts a trial: the card requirement's effect is not found": {"takeaway": "Fewer trials started, but no source shows whether the card requirement changed who starts one."},
+  "Getting own data in: where the fall happened and why": {"takeaway": "The share of trials that imported their own data fell from 52 to 28 percent, and the 2 May release costs new trials more than the shorter trial."},
+  "The buying decision at trial end: unchanged for those who imported": {"takeaway": "Trials that imported bought at about 30 percent in both quarters, so the fall happened before the buying decision."}
+ }
+}

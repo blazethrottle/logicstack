@@ -25,6 +25,7 @@ import gate  # noqa: E402
 import gen_skills  # noqa: E402
 import logicstack as ls  # noqa: E402
 import lt_check as lt  # noqa: E402
+import lt_doc  # noqa: E402
 import lt_pptx  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -330,7 +331,7 @@ def flow(proven: set, bad: list) -> None:
     # the transition table: every (stage, command) pair is accepted or refused as ACCEPTS says
     pairs = 0
     for stage in ls.STAGES:
-        for cmd in ("answer", "review", "stamp"):
+        for cmd in ("answer", "review", "stamp", "assemble"):
             doc5 = t / f"t-{stage}-{cmd}.md"
             doc5.write_text(DOC, encoding="utf-8")
             write_skeleton(doc5)
@@ -345,7 +346,7 @@ def flow(proven: set, bad: list) -> None:
             pairs += 1
             if refused == (stage in ls.ACCEPTS[cmd]):
                 bad.append(f"transition {stage} x {cmd}: refused={refused}, table says accepted={stage in ls.ACCEPTS[cmd]}")
-    expect(pairs == len(ls.STAGES) * 3, "transition table was not walked in full")
+    expect(pairs == len(ls.STAGES) * 4, "transition table was not walked in full")
 
     # a dropped job refuses further steps and is counted
     doc7 = t / "g.md"
@@ -2069,6 +2070,243 @@ def old_slides_stamps_still_verify(c: Case) -> None:
     c.expect(code == 1 and "S13" in out and "'exposure'" in out, f"a purpose reset on an old slides job did not ask for exposure: {out.strip()[-300:]}")
 
 
+# Each markdown example and the fragments file tests/fixtures/assemble/ holds for it.
+ASSEMBLED = {"decision/billing-model": "billing-model", "market-analysis/ebike-service": "ebike-service",
+             "plan/referral-launch": "referral-launch", "report/support-backlog": "support-backlog",
+             "research/conversion-drop": "conversion-drop", "strategy/roaster-focus": "roaster-focus"}
+# A Korean skeleton: the labels follow the document's own words.
+KO_SK = {"questions": [{"text": "이번 분기 신규 가입은 어디까지 왔나?", "type": "status"}], "expected_response": "understand",
+         "form": "parallel", "conclusion": {"text": "이번 분기 신규 가입은 1,200명으로 목표 1,500명의 80퍼센트다."},
+         "groups": [{"title": "가입 경로", "basis": "경로별",
+                     "items": [{"text": "검색으로 들어온 가입은 700명이다.", "kind": "fact", "source": "분석 도구, 11월 30일"},
+                               {"text": "광고로 들어온 가입은 500명이다.", "kind": "fact", "source": "광고 관리 화면, 11월 30일"}]},
+                    {"title": "남은 한 달", "basis": "남은 기간",
+                     "items": [{"text": "남은 한 달에 300명을 더하려면 주당 75명이 필요하다.", "kind": "judgment",
+                                "criterion": "최근 4주 평균은 주당 60명"},
+                               {"text": "12월 광고 예산은 정해지지 않았다.", "kind": "unknown", "find": "마케팅 팀장에게 12월 5일까지 묻는다"}]}],
+         "risks": [], "if_not": "", "unverified": ["검색 가입 집계는 중복 가입을 빼지 않았다."]}
+KO_FR = {"title": "이번 분기 신규 가입 현황",
+         "groups": {"가입 경로": {"takeaway": "가입 1,200명 가운데 700명이 검색에서 왔다."},
+                    "남은 한 달": {"takeaway": "목표까지 남은 300명은 주당 75명이 필요하고, 최근 평균은 주당 60명이다."}}}
+
+
+def reader_strings(sk: dict) -> list[str]:
+    """Every string of the skeleton a reader needs. The group basis and the ids are for the writer and the checks."""
+    names = {c["id"]: c["name"] for c in sk.get("criteria") or []}
+    out = [q["text"] for q in sk["questions"]] + [sk["conclusion"]["text"]]
+    for g in sk["groups"]:
+        out.append(g["title"])
+        for it in g["items"]:
+            out.append(it["text"])
+            if it["kind"] == "fact":
+                out.append(it["source"])
+            elif it["kind"] == "unknown":
+                out.append(it["find"])
+            else:
+                ids = [x.strip() for x in it["criterion"].split(",")]
+                out += [names[x] for x in ids] if all(x in names for x in ids) else [it["criterion"]]
+    out += [c[k] for c in sk.get("criteria") or [] for k in ("name", "why")] + [o["name"] for o in sk.get("options") or []]
+    out += [v for row in (sk.get("matrix") or {}).values() for v in row.values()]
+    out += [m[k] for m in sk.get("method") or [] for k in ("who", "what", "by")]
+    out += list(sk.get("risks") or []) + list(sk.get("unverified") or []) + list(sk.get("shared_context") or [])
+    return out + ([sk["if_not"]] if (sk.get("if_not") or "").strip() else [])
+
+
+def refusal(sk: dict, frag: dict, change, words: str) -> str:
+    """What is wrong when the fragments, changed by change(), still lay out, or do not name the problem with words."""
+    f = json.loads(json.dumps(frag))
+    change(f)
+    found = lt_doc.problems(sk, f)
+    try:
+        lt_doc.assemble(sk, f)
+        raised = False
+    except lt_doc.Unusable:
+        raised = True
+    return "" if raised and any(words in p for p in found) else f"not refused with {words!r}: {found}"
+
+
+def assemble_lays_out_the_skeleton(c: Case) -> None:
+    """The assembler lays out each markdown example from its skeleton and a fragments file: the document passes the
+    document rules as laid out, holds every reader-facing word of the skeleton, puts the evaluation once and after the facts,
+    and is the same on every run. A fragments file that cannot be laid out is refused with every problem named."""
+    for ex, fx in ASSEMBLED.items():
+        sk = json.loads((ROOT / "examples" / f"{ex}.logic.json").read_text(encoding="utf-8"))
+        sk.pop("stamp", None)
+        frag = json.loads((FIXTURES / "assemble" / f"{fx}.fragments.json").read_text(encoding="utf-8"))
+        try:
+            text = lt_doc.assemble(sk, frag)
+        except lt_doc.Unusable as e:
+            c.expect(False, f"{ex}: the fixture does not lay out: {e}")
+            continue
+        c.expect(lt.check_doc(text, sk) == [], f"{ex}: the assembled document fails the document rules: {lt.check_doc(text, sk)}")
+        flat = lt.norm(text)
+        lost = [s for s in reader_strings(sk) + [frag["title"], frag["ask"]] + [e["takeaway"] for e in frag["groups"].values()]
+                if lt.norm(s) not in flat]
+        c.expect(not lost, f"{ex}: the assembled document leaves out words of the skeleton or the fragments: {lost[:3]}")
+        backwards = {**frag, "groups": dict(reversed(list(frag["groups"].items())))}
+        c.expect(lt_doc.assemble(sk, backwards) == text, f"{ex}: the layout depends on the order of the fragments file")
+        c.expect("(continued)" not in text and "\r" not in text, f"{ex}: a list is continued across a label, or a line ends in CR")
+        lines = text.splitlines()
+        heads = [(i, l[3:]) for i, l in enumerate(lines) if l.startswith("## ")]
+        c.expect(len({lt.norm(h) for _, h in heads}) == len(heads), f"{ex}: two headings say the same: {[h for _, h in heads]}")
+        if sk.get("matrix"):
+            ev = frag["evaluation"]
+            rows = [i for i, l in enumerate(lines) if l.startswith("| " + lt_doc.LABELS["en"]["option"] + " |")]
+            host = next(n for n, (_, h) in enumerate(heads) if h == ev.get("in", ev.get("after")))
+            # in: the table sits in the host group's section; after: the next section is the evaluation, and holds it
+            sec = host if "in" in ev else host + 1
+            end = heads[sec + 1][0] if sec + 1 < len(heads) else len(lines)
+            c.expect(len(rows) == 1 and heads[sec][0] < rows[0] < end and ("in" in ev or heads[sec][1] == "Criteria and evaluation"),
+                     f"{ex}: the evaluation is not laid out once, in or right after {ev.get('in', ev.get('after'))!r}: rows {rows}, headings {heads}")
+    # Korean labels come from the document's own words
+    text = lt_doc.assemble(KO_SK, KO_FR)
+    c.expect(lt.check_doc(text, KO_SK) == [] and all(w in text for w in ("**질문**", "**결론**", "(출처: 분석 도구, 11월 30일)", "**판단**",
+                                                                         "**아직 모르는 것**", "(확인 방법:", "## 미확인", "**미확인**:"))
+             and "Question" not in text and "**사실**" not in text,
+             f"a Korean skeleton does not get Korean labels, or a group of one kind gets a kind label: {text[:600]!r}")
+
+    # every problem is named, and nothing is laid out while one is left
+    sk = json.loads((ROOT / "examples/decision/billing-model.logic.json").read_text(encoding="utf-8"))
+    frag = json.loads((FIXTURES / "assemble" / "billing-model.fragments.json").read_text(encoding="utf-8"))
+    plan = json.loads((ROOT / "examples/plan/referral-launch.logic.json").read_text(encoding="utf-8"))
+    pfrag = json.loads((FIXTURES / "assemble" / "referral-launch.fragments.json").read_text(encoding="utf-8"))
+    for s, f, change, words in (
+            (sk, frag, lambda f: f.update(note="one more line"), "Unknown key 'note'"),
+            (sk, frag, lambda f: f["groups"]["Where we are"].pop("parts"), "6 items of kind fact"),
+            (sk, frag, lambda f: f["groups"]["Where we are"]["parts"][1]["items"].pop(), "leave out item(s) [5]"),
+            (sk, frag, lambda f: f["groups"]["Where we are"]["parts"][1]["items"].append(0), "already in part 0"),
+            (sk, frag, lambda f: f["groups"]["How to run it"].update(takeaway="It is cheap. It is quick."), "must be one sentence"),
+            (sk, frag, lambda f: f.update(title="Require a 30 percent deposit plus monthly billing"), "repeats the conclusion"),
+            (sk, frag, lambda f: f.update(title="<the subject in a few words, not the conclusion>"), "placeholder"),
+            (sk, frag, lambda f: f.pop("ask"), "ask is missing"),
+            (sk, frag, lambda f: f["groups"].pop("How to run it"), "groups['How to run it'] is missing"),
+            (sk, frag, lambda f: f["groups"].update({"Next steps": {"takeaway": "One more."}}), "not a group title"),
+            (sk, frag, lambda f: f["evaluation"].pop("in"), "exactly one of in"),
+            (sk, frag, lambda f: f["evaluation"].update(after="Where we are"), "exactly one of in"),
+            (sk, frag, lambda f: (f["evaluation"].pop("in"), f["evaluation"].update(after="Where we are")), "would repeat the group"),
+            (plan, pfrag, lambda f: f["groups"]["Count cost and result by 30 June"]["steps"].append(1), "already shown"),
+            (plan, pfrag, lambda f: f["groups"]["Count cost and result by 30 June"]["steps"].append(14), "is not a step"),
+            (plan, pfrag, lambda f: f.pop("method"), "method must be"),
+            (plan, pfrag, lambda f: f["groups"]["Count cost and result by 30 June"]["steps"].append(0), "every step of the skeleton is shown"),
+            (plan, pfrag, lambda f: f.update(unverified=[{"label": "a", "items": [0, 1]}, {"label": "b", "items": [2]}]), "leave out item(s) [3]"),
+            (sk, frag, lambda f: f.update(risks=[{"label": "a", "items": [0]}, {"label": "b", "items": [0]}]), "already in part 0")):
+        problem = refusal(s, f, change, words)
+        c.expect(not problem, problem)
+    # a closing list of more than 5 goes under labels; until it does, it is named with every other problem at once
+    many = json.loads(json.dumps(plan))
+    many["unverified"] += ["The FAQ page has not been read by support.", "The launch email has not been tested in the student mail app."]
+    found = lt_doc.problems(many, {**pfrag, "title": "<the subject>"})
+    c.expect(any("unverified holds 6 items" in p for p in found) and any("placeholder" in p for p in found),
+             f"a long unverified list and a fragments problem are not named together: {found}")
+    split = {**pfrag, "unverified": [{"label": "Assumptions", "items": [0, 3]}, {"label": "Not in writing or not checked", "items": [1, 2, 4, 5]}]}
+    text = lt_doc.assemble(many, split)
+    c.expect(lt.check_doc(text, many) == [] and "**Unverified: Assumptions**" in text and "**Unverified: Not in writing or not checked**" in text,
+             f"the unverified list is not laid out under its labels: {text[-700:]!r}")
+    broken = json.loads(json.dumps(sk))
+    broken["groups"][0]["items"][0].pop("source")
+    c.expect(any("S8" in p for p in lt_doc.problems(broken, frag)), "a skeleton that fails its own check was laid out")
+
+    # standalone: no engine, no job
+    t = c.new()
+    (t / "b.logic.json").write_text(json.dumps(sk), encoding="utf-8")
+    (t / "b.fragments.json").write_text(json.dumps(frag), encoding="utf-8")
+    code, out = call(t / "b.logic.json", t / "b.fragments.json", main=lt_doc.main)
+    c.expect(code == 0 and out == lt_doc.assemble(sk, frag), f"lt_doc.py does not print the document on its own: exit {code} {out[-200:]}")
+    code, out = call("--template", t / "b.logic.json", main=lt_doc.main)
+    tpl = json.loads(out) if code == 0 else {}
+    c.expect(set(tpl.get("groups", {})) == {g["title"] for g in sk["groups"]} and tpl["evaluation"].get("in") == "Criteria and evaluation"
+             and len(tpl["groups"]["Where we are"].get("parts", [])) == 2,
+             f"the template does not name every group, place the evaluation in its group, or split the group of 6 facts: {out[:400]}")
+    (t / "t.fragments.json").write_text(out, encoding="utf-8")
+    code, out = call(t / "b.logic.json", t / "t.fragments.json", main=lt_doc.main)
+    c.expect(code == 1 and "placeholder" in out, f"a template left as it is was laid out: exit {code} {out[-200:]}")
+
+
+def assemble_writes_the_draft(c: Case) -> None:
+    """assemble writes the document of a markdown job and runs check; it does not overwrite a hand edit; a finding is
+    dealt with in the skeleton or the fragments file; the stamp claims assembled only when assembling again gives the
+    stamped text."""
+    t = c.new()
+    sk = json.loads((ROOT / "examples/decision/billing-model.logic.json").read_text(encoding="utf-8"))
+    sk.pop("stamp")
+    frag = json.loads((FIXTURES / "assemble" / "billing-model.fragments.json").read_text(encoding="utf-8"))
+    d = t / "billing.md"
+    begin(d, purpose=sk["purpose"])
+    code, out = call("assemble", d)
+    c.expect(code == 1 and "is not accepted in stage intake" in out, f"assemble ran in intake: exit {code} {out.strip()[-200:]}")
+    answer_all(d)
+    call("check", d)
+    write_skeleton(d, sk)
+    call("check", d)
+    out = call("next", d)[1]
+    c.expect(job_of(d)["stage"] == "draft" and f"assemble {ls.sh(d)}" in out and "billing.fragments.json" in out
+             and '"Where we are"' in out and '"in": "Criteria and evaluation"' in out and f"B. Write {ls.sh(d)} from" in out,
+             f"the draft stage does not offer assemble with a template of the skeleton's groups: {out[:600]}")
+    code, out = call("assemble", d)
+    c.expect(code == 1 and "No fragments file" in out and not ls.has_text(d), f"assemble ran without a fragments file: {out.strip()[-200:]}")
+    ls.fragments_of(d).write_text(json.dumps(frag), encoding="utf-8")
+    code, out = call("assemble", d)
+    first = d.read_bytes()
+    c.expect(code == 0 and "PASS" in out and job_of(d)["stage"] == "review" and first == lt_doc.assemble(sk, frag).encode("utf-8")
+             and job_of(d)["assembled"]["sha256"] == hashlib.sha256(first).hexdigest() and len(events(d, "assemble")) == 1,
+             f"assemble did not write the laid-out text and move the job to review: exit {code} {out.strip()[-300:]}")
+    # a hand edit is not overwritten
+    d.write_bytes(first + b"\nA line written by hand.\n")
+    code, out = call("assemble", d)
+    c.expect(code == 1 and "did not write" in out and d.read_bytes().endswith(b"by hand.\n"), f"assemble overwrote a hand edit: {out.strip()[-200:]}")
+    d.write_bytes(first)
+    # a finding is dealt with in the fragments file, then the document is assembled again
+    findings(d, {"rule": "gap", "quote": "one template change and two calls", "why": "the calls are not named", "fix": "name them"})
+    code, out = call("review", d)
+    nxt = call("next", d)[1]
+    c.expect(code == 0 and "This document was assembled: deal with each finding in the skeleton or the fragments file" in nxt,
+             f"the review stage of an assembled job does not say where to deal with a finding: {nxt[-500:]}")
+    frag["groups"]["How to run it"]["takeaway"] = "The deposit needs a template clause by 4 January and a call to each late payer before 8 January."
+    ls.fragments_of(d).write_text(json.dumps(frag), encoding="utf-8")
+    code, out = call("assemble", d)
+    c.expect(code == 0 and b"a call to each late payer" in d.read_bytes(), f"assemble in review did not rewrite the document: {out.strip()[-300:]}")
+    code, out = call("stamp", d)
+    s = stamp_of(d)
+    c.expect(code == 0 and "assembled=true" in out and s.get("assembled") is True and s["reviewed"] == "before-edit"
+             and call("verify", d)[0] == 0, f"the stamp of an assembled document does not claim it: exit {code} {out.strip()[-300:]}")
+    # a hand edit after the stamp: check reopens, and the new stamp does not claim assembled
+    d.write_bytes(d.read_bytes() + b"\nThe partners see this on 28 December.\n")
+    c.expect(call("check", d)[0] == 1 and job_of(d)["stage"] == "review", "a hand edit after the stamp did not reopen the job")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and "assembled" not in stamp_of(d) and "assembled=true" not in out,
+             f"a hand-edited document was stamped as assembled: {out.strip()[-200:]}")
+    code, out = call("assemble", d)
+    c.expect(code == 1 and "did not write" in out, "assemble overwrote a stamped hand edit")
+    # emptied, it is assembled again; in the stamped stage the new text voids the stamp and check reopens the job
+    d.write_bytes(b"")
+    code, out = call("assemble", d)
+    c.expect(code == 1 and "The stamp is void" in out and job_of(d)["stage"] == "review" and ls.is_assembled(d, job_of(d)),
+             f"assemble in the stamped stage did not write the text and reopen the job: exit {code} {out.strip()[-300:]}")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and stamp_of(d).get("assembled") is True, f"the re-assembled document was not stamped as assembled: {out.strip()[-200:]}")
+    # the claim is proven by assembling again: a fragments file changed after assemble leaves it out
+    d.write_bytes(b"")
+    call("check", d)
+    call("assemble", d)
+    frag["groups"]["Where we are"]["close"] = "The renewals decide how much cash arrives next quarter."
+    ls.fragments_of(d).write_text(json.dumps(frag), encoding="utf-8")
+    code, out = call("stamp", d)
+    c.expect(code == 0 and "assembled" not in stamp_of(d), f"the stamp claimed assembled for text the fragments no longer give: {out.strip()[-200:]}")
+    c.expect(log_line(t, "jobs assembled:") == "jobs assembled: 1 of 1 started"
+             and log_line(t, "stamped as assembled:") == "stamped as assembled: 0 of 1 stamped",
+             f"log does not count assembled jobs and stamps: {call('log', t)[1]}")
+    # a deck is not assembled here; a malformed record of the last assemble is refused
+    deck = t / "deck.md"
+    call("start", "slides", deck)
+    code, out = call("assemble", deck)
+    c.expect(code == 1 and "slides job" in out and "build" in out, f"assemble ran on a slides job: {out.strip()[-200:]}")
+    job = job_of(d)
+    job["assembled"] = "yes"
+    ls.save_job(d, job)
+    code, out = call("next", d)
+    c.expect(code == 2 and "assembled must be an object" in out, f"a malformed assembled record was read: exit {code} {out.strip()[-200:]}")
+
+
 def examples_carry_engine_stamps(c: Case) -> None:
     loose_docs = sorted(p.name for p in (ROOT / "examples").glob("*.md") if p.name != "README.md")
     c.expect(not loose_docs, f"examples/ holds documents outside a task folder: {loose_docs}")
@@ -2214,7 +2452,7 @@ def truth(proven: set | None = None) -> list[str]:
                     misnamed_purpose_card_is_named, purpose_first_without_a_skeleton, stamp_without_a_job_needs_the_card,
                     exposure_is_the_persons, card_reaches_one_of_two_decks, old_slides_stamps_still_verify, external_deck_has_two_layers,
                     a_slide_shows_one_table, build_assembles_the_stamped_deck, short_shown_lines_are_quoted, a_later_round_checks_changed_slides, exposed_needs_the_persons_card, added_slide_needs_the_card, shown_copy_is_reviewed, examples_carry_engine_stamps,
-                    docs_match_the_code):
+                    assemble_lays_out_the_skeleton, assemble_writes_the_draft, docs_match_the_code):
         try:
             section(Case(bad), proven) if section.__code__.co_argcount == 2 else section(Case(bad))
         except Exception as e:
