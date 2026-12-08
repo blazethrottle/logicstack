@@ -1,0 +1,13 @@
+{
+  "name": "logicstack",
+  "owner": {
+    "name": "blazethrottle"
+  },
+  "plugins": [
+    {
+      "name": "logicstack",
+      "source": "./",
+      "description": "Structured reasoning for agent-written documents, with gates that fail the work when the structure is missing."
+    }
+  ]
+}

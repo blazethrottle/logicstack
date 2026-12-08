@@ -1,0 +1,18 @@
+{
+  "task": "strategy",
+  "skill": "strategy",
+  "title": "Strategy",
+  "description": "Set a strategy or a direction: where to focus, what to stop, which path to take toward a goal. Lays out the situation without gaps, puts every direction on the table, judges them on stated criteria and says what will not be done. Use when asked for a strategy, a direction, positioning, priorities for a period, or 'what should we focus on'.",
+  "auto": true,
+  "question_types": ["which", "whether"],
+  "responses": ["decide", "feedback"],
+  "form": "explain",
+  "output": "md",
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check", "set-criteria"],
+  "inputs": [
+    {"id": "goal", "ask": "What is the goal, how will success be measured, and by when?", "why": "A strategy is a way to a goal. Without the measure, any direction can be defended."},
+    {"id": "resources", "ask": "What is available and what is fixed: people, budget, assets, commitments already made?", "why": "A direction that the resources cannot carry is not an option."},
+    {"id": "position", "ask": "Where do we stand today: customers, competitors, our own strengths and weaknesses? Or where is that data?", "why": "The facts both sides accept come first. Disputed facts stall the discussion."},
+    {"id": "directions", "ask": "Which directions are already being considered, including carrying on as now?", "why": "Every direction the reader has in mind must be evaluated, or the choice will be reopened."}
+  ]
+}

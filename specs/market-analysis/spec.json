@@ -1,0 +1,18 @@
+{
+  "task": "market-analysis",
+  "skill": "market-analysis",
+  "title": "Market analysis",
+  "description": "Analyse a market, a set of competitors or a business situation: frame what the analysis must decide, cover the space without gaps, observe before inferring, and end with what it means for the reader. Use for market sizing, competitor scans, segment analysis, landscape reviews and 'what is going on with X' questions.",
+  "auto": true,
+  "question_types": ["status", "what", "whether", "which"],
+  "responses": ["understand", "feedback", "decide"],
+  "form": null,
+  "output": "md",
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
+  "inputs": [
+    {"id": "decision", "ask": "Which decision will this analysis feed (enter or not, which segment first, how to price, who to watch)?", "why": "\"Analyse the market\" is not a question. The frame is chosen from the decision."},
+    {"id": "scope", "ask": "Which market exactly: product, customers, region and period?", "why": "Sizes and competitor lists change with the boundary."},
+    {"id": "known", "ask": "Which data or sources do we already have, and which must be used or avoided?", "why": "It stops repeated research and fixes which numbers the reader already trusts."},
+    {"id": "rivals", "ask": "Which competitors or alternatives does the reader already have in mind?", "why": "A competitor set chosen by search order misses the ones the reader cares about."}
+  ]
+}

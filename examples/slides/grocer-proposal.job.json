@@ -1,0 +1,234 @@
+{
+  "task": "slides",
+  "stage": "stamped",
+  "adopted": false,
+  "inputs": {
+    "audience": {
+      "value": "Marrow Lane Grocers' head of home delivery and one route planner. They know their own chilled delivery costs well, have never met Pellwick, and have no view on returnable totes yet.",
+      "source": "user"
+    },
+    "goal": {
+      "value": "Agree to a second meeting to plan a paid trial of 2,000 totes in their two busiest depots.",
+      "source": "user"
+    },
+    "length": {
+      "value": "A 15-minute first meeting, 9 slides at most.",
+      "source": "user"
+    },
+    "material": {
+      "value": "Pellwick's 9-slide draft deck for grocers; the Pellwick tote spec sheet (2 to 8 degrees C for 10 hours with two ice packs, folds flat to 4 cm, goes through a standard crate washer at 80 degrees C, rated life 300 trips); Marrow Lane's 2025 sustainability report (about 40,000 single-use chilled boxes a month; packaging waste is the second most named customer complaint).",
+      "source": "user"
+    },
+    "exposure": {
+      "value": "external: Marrow Lane's delivery team will see it",
+      "source": "user",
+      "by": "card",
+      "at": "2026-12-02T14:56:01"
+    },
+    "hidden": {
+      "value": "Our real aim is a named grocery reference before our seed round closes in March. We plan to charge per return trip later, not per tote. We will ask for exclusivity in the region once the trial runs.",
+      "source": "user",
+      "by": "card",
+      "at": "2026-12-02T14:56:01"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "c521a058ef9485aa005f7089004607618905592f35cab7d3d970e9f37454e62f",
+      "findings": [
+        {
+          "rule": "exposed",
+          "quote": "How many boxes left your vans this week?",
+          "why": "Asked right after slide 2 already showed their 40,000 boxes a month, a request for their own weekly count reads as a vendor's sizing question, which gives away the hidden item that the count sizes the trial proposed next, and its answer is a number rather than the question about running the tote in their vans that the purpose needs.",
+          "fix": "Close on an open question that invites them to picture the tote on their own routes without asking for a figure, for example what their drivers would do with a folded tote on the way back."
+        },
+        {
+          "rule": "beyond",
+          "quote": "Washes on the line you already run",
+          "why": "The skeleton's own unverified list says nobody has checked that Marrow Lane's depots run a crate washer that takes a tote of this size, and the spec sheet covers only the tote, so the headline asserts a fact about their depots that the head of home delivery knows and the data do not show (the conclusion's 'washes on their own line' rests on the same unchecked fact).",
+          "fix": "Check their depots before the deck goes out, or state only what the spec sheet shows, for example 'Goes through a standard crate washer'."
+        },
+        {
+          "rule": "beyond",
+          "quote": "Cold to the door. Nothing to bin.",
+          "why": "The data show only that one tote is rated to replace about 300 single-use boxes; nothing shows that the two ice packs are reused or what happens to a tote after its rated life, so 'nothing to bin' claims more than the data carry, to a grocer that publishes a sustainability report and would have to defend the claim.",
+          "fix": "Make the cover claim match the data, for example 'Cold to the door. No box to bin.'"
+        },
+        {
+          "rule": "beyond",
+          "quote": "In place of 300 boxes",
+          "why": "The spec sheet gives a rated life of about 300 trips, which equals 300 boxes replaced only if every tote comes back after every delivery and lasts its full rated life, and no return or loss rate is shown.",
+          "fix": "Show the figure as what the data say, for example 'Rated for about 300 trips', rather than as boxes replaced."
+        },
+        {
+          "rule": "gap",
+          "quote": "Same route. Same doorstep.",
+          "why": "The criterion behind this slide is a change that adds no step for the driver, yet 'Take back folded' is a step drivers do not have today and it works only if the customer is home with the last tote already folded, so the claim needs the unstated premise that collection never adds a wait, a knock or a missed pickup.",
+          "fix": "Claim only what the slide shows, the same route with the last tote collected at the door, and change the criterion so it does not rest on 'adds no step'."
+        }
+      ],
+      "dropped": 0,
+      "inferred": {
+        "wants": "The grocer (Marrow Lane or Pellwick, whichever runs the vans) answers the closing question with its own weekly box count, i.e. opens up its packaging volume and pain, and agrees to talk further about replacing its single-use insulated boxes with the presenter's reusable fold-flat cold tote swapped at the doorstep.",
+        "plans": "Use the volume the grocer gives to size and price an offer, then propose a trial of the totes on one route or depot (washed on the grocer's existing crate line), leading to a supply or rental contract for the totes across all routes."
+      }
+    },
+    {
+      "round": 2,
+      "target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
+      "findings": [
+        {
+          "rule": "broken",
+          "quote": "Second most named complaint",
+          "why": "No one in retail or customer service says 'most named complaint'; a native reader stumbles on 'named' used for 'mentioned' and the line reads as translated, which weakens the one slide that ties the box to the grocer's customers.",
+          "fix": "Use the trade's own phrase, for example 'Second most common complaint' or 'Their No. 2 complaint'."
+        }
+      ],
+      "dropped": 0,
+      "inferred": {
+        "wants": "The grocer, whose drivers deliver about 40,000 single-use cold boxes a month, to consider replacing those boxes with the presenter's reusable insulated tote (2-8 °C for 10 hours, folds flat, washes in a crate washer, about 300 trips) that drivers swap at the door, and to say how its drivers would react.",
+        "plans": "Next, talk to the grocer's delivery or operations team and its drivers, then propose a trial of the totes on some delivery routes, and if it works, a supply or rental agreement to replace the boxes across the fleet."
+      },
+      "shown": {
+        "slides": [
+          [
+            "Cold to the door. No box to bin.",
+            "Marrow Lane × Pellwick"
+          ],
+          [
+            "40,000 boxes a month",
+            "Each used once",
+            "Then binned"
+          ],
+          [
+            "Customers notice the box",
+            "Second most named complaint"
+          ],
+          [
+            "2–8 °C for 10 hours",
+            "Two ice packs",
+            "No foam"
+          ],
+          [
+            "Folds flat to 4 cm",
+            "Six ride back where one box went"
+          ],
+          [
+            "Washes at 80 °C",
+            "In a standard crate washer"
+          ],
+          [
+            "One tote, about 300 trips",
+            "Rated life",
+            "A box makes one"
+          ],
+          [
+            "Swapped at the door",
+            "A full tote in",
+            "The last one back"
+          ],
+          [
+            "What would your drivers say?"
+          ]
+        ],
+        "footer": ""
+      }
+    },
+    {
+      "round": 3,
+      "target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
+      "findings": [
+        {
+          "rule": "broken",
+          "quote": "Second most named complaint",
+          "why": "No one in retail or customer service says 'most named complaint'; a native reader stumbles on 'named' used for 'mentioned' and the line reads as translated, which weakens the one slide that ties the box to the grocer's customers.",
+          "fix": "Use the trade's own phrase, for example 'Second most common complaint' or 'Their No. 2 complaint'."
+        }
+      ],
+      "dropped": 0,
+      "inferred": {
+        "wants": "The grocer, whose drivers deliver about 40,000 single-use cold boxes a month, to consider replacing those boxes with the presenter's reusable insulated tote (2-8 °C for 10 hours, folds flat, washes in a crate washer, about 300 trips) that drivers swap at the door, and to say how its drivers would react.",
+        "plans": "Next, talk to the grocer's delivery or operations team and its drivers, then propose a trial of the totes on some delivery routes, and if it works, a supply or rental agreement to replace the boxes across the fleet."
+      },
+      "shown": {
+        "slides": [
+          [
+            "Cold to the door. No box to bin.",
+            "Marrow Lane × Pellwick"
+          ],
+          [
+            "40,000 boxes a month",
+            "Each used once",
+            "Then binned"
+          ],
+          [
+            "Customers notice the box",
+            "Second most named complaint"
+          ],
+          [
+            "2–8 °C for 10 hours",
+            "Two ice packs",
+            "No foam"
+          ],
+          [
+            "Folds flat to 4 cm",
+            "Six ride back where one box went"
+          ],
+          [
+            "Washes at 80 °C",
+            "In a standard crate washer"
+          ],
+          [
+            "One tote, about 300 trips",
+            "Rated life",
+            "A box makes one"
+          ],
+          [
+            "Swapped at the door",
+            "A full tote in",
+            "The last one back"
+          ],
+          [
+            "What would your drivers say?"
+          ]
+        ],
+        "footer": ""
+      }
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Pellwick has a first meeting with the head of home delivery at Marrow Lane Grocers, and a first deck that shows our aim would end the talk there.",
+      "for": "Pellwick's founder, presenting to Marrow Lane's head of home delivery in a 15-minute first meeting.",
+      "achieve": "A first proposal that makes Marrow Lane's head of home delivery ask how the folding chilled tote would work in their own vans.",
+      "state": "The founder sends the deck file without editing it, and no slide shows anything on the hidden list.",
+      "at": "2026-12-02T14:55:43",
+      "by": "card",
+      "reviews_before": 0
+    },
+    "corrections": []
+  },
+  "review_target": "c7e7ec653f32860412e01c303019f6a9a2e68261c8fc826d048e2ed863a2489b",
+  "decks": {
+    "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f": {
+      "file": "grocer-proposal.pptx",
+      "sha256": "02dbe9418d715d3d2738ad8b896ecad384e05a3115dc143d3dc73ae0f059ed6f",
+      "stamp": "d5cdb64005bf32eef9a698f52481eeb503f89af194765c17f18a048836a33841",
+      "ok": true,
+      "slides": 9,
+      "exposure": "external",
+      "at": "2026-12-02T15:12:42"
+    },
+    "20e0cad1e71dad58e2acf6980a78d2bbec0a18a6fcaa66ddfa2be283b46bb707": {
+      "file": "grocer-proposal.pptx",
+      "sha256": "20e0cad1e71dad58e2acf6980a78d2bbec0a18a6fcaa66ddfa2be283b46bb707",
+      "stamp": "e026e661e2340522cc15dd10ab8e04d5f9e759dc0fe4384c165b5891c27a5cdc",
+      "ok": true,
+      "slides": 9,
+      "exposure": "external",
+      "at": "2026-12-03T12:39:37"
+    }
+  }
+}

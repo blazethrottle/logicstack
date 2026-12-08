@@ -1,0 +1,17 @@
+{
+ "title": "Billing model from 1 January",
+ "ask": "Your decision at the quarterly meeting on 28 December, so that the renewal terms for the six contracts can go out on 8 January.",
+ "groups": {
+  "Where we are": {
+   "takeaway": "Any new model reaches only the six contracts that start next quarter, and two of them are with the clients who pay late most often.",
+   "parts": [{"label": "Cash and payments", "items": [0, 1, 2, 3]}, {"label": "Contracts next quarter", "items": [4, 5]}]
+  },
+  "Criteria and evaluation": {"takeaway": "Only the deposit brings cash forward, and it is also the cheapest change to run."},
+  "How to run it": {"takeaway": "The deposit needs one template change and two calls before the renewal terms go out on 8 January."}
+ },
+ "evaluation": {
+  "in": "Criteria and evaluation",
+  "takeaway": "Only the deposit raises the cash reserve, at a risk to renewals that an offer of today's terms contains.",
+  "change_condition": "If two or more of the six contracts refuse the deposit by 31 January, monthly billing in advance becomes the option to test."
+ }
+}

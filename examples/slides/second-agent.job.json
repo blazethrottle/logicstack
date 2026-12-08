@@ -1,0 +1,51 @@
+{
+  "task": "slides",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "audience": {
+      "value": "The leadership team of a 25-person booking-software company. They know the product well but have not seen the support numbers. They are neutral on the hire so far.",
+      "source": "document"
+    },
+    "goal": {
+      "value": "Approve hiring a second support agent at 3,400 a month fully loaded, instead of buying the 900-a-month chatbot.",
+      "source": "document"
+    },
+    "length": {
+      "value": "A 10-minute slot, about 7 slides.",
+      "source": "document"
+    },
+    "material": {
+      "value": "Support figures: one agent handles 420 tickets a month; median first response rose from 3 hours to 11 hours over six months; 14 percent of cancelling customers named slow support in the exit survey; the hire costs 3,400 a month fully loaded; the chatbot alternative costs 900 a month and the vendor says it deflects 20 percent of tickets.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "972e09d76c9bd2589e4aa334ab9571fe80b912c45e9403b52c3331e6e1b97a0b",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "Responses stay slow during the 6 weeks of training, until 1 March",
+          "why": "By the plan's own dates (job posted 5 December, agent alone by 1 March) responses stay slow for about three months, not six weeks, and no option is compared on how soon it takes effect, although the certainty criterion is justified by months of lost customers.",
+          "fix": "State the full period until the hire takes effect and compare each option on time to effect, including any interim measure for December to February."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Median first response rose from 3 hours to 11 hours as our one support agent's load grew to 420 tickets a month.",
+      "for": "The leadership team, in a 10-minute slot at their meeting.",
+      "achieve": "Approval to hire a second full-time support agent instead of buying the chatbot.",
+      "state": "By the end of the 10-minute slot the leadership team has decided whether to hire a second full-time agent, so the job can be posted by 5 December.",
+      "at": "2026-12-01T20:22:37",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "972e09d76c9bd2589e4aa334ab9571fe80b912c45e9403b52c3331e6e1b97a0b"
+}

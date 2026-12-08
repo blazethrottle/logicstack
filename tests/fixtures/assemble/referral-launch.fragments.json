@@ -1,0 +1,28 @@
+{
+ "title": "Student referral launch on 12 May",
+ "ask": "Your approval of this plan and its 2,800 budget by 3 April, so that the contractor order can be signed on 7 April.",
+ "groups": {
+  "Build: billing change and referral link ready by 28 April": {
+   "takeaway": "The launch date rests on two pieces of work due 28 April: the contractor's coupon-code change and the developer's referral link.",
+   "steps": [1, 2, 3, 4],
+   "steps_takeaway": "Everything the test needs is in test billing and the student account by 28 April."
+  },
+  "Test and prepare: go or no-go on 5 May": {
+   "takeaway": "One test referral on 5 May decides go or no-go, and support has its replies ready before the first student asks.",
+   "steps": [5, 6, 7, 8, 9],
+   "steps_takeaway": "A go on 5 May releases both changes to live on 8 May, one working day before the launch."
+  },
+  "Launch on 12 May and stay clear of the campaign": {
+   "takeaway": "The referral email reaches current students only, and nothing in billing changes during the campaign week.",
+   "steps": [10, 11],
+   "steps_takeaway": "The launch email goes out on 12 May and the code stays frozen from 13 to 26 May."
+  },
+  "Count cost and result by 30 June": {
+   "takeaway": "A Friday count caps rewards at 40 pairs, which keeps the spend at 2,800 of the 3,000 cap.",
+   "steps": [12, 13],
+   "steps_takeaway": "The marketing lead counts every Friday and reports cost and result on 30 June.",
+   "close": "The plan can be judged on 30 June against the 40 referred sign-ups it assumes."
+  }
+ },
+ "method": {"takeaway": "The plan starts with the director's approval of the budget."}
+}

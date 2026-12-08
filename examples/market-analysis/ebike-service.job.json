@@ -1,0 +1,57 @@
+{
+  "task": "market-analysis",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "decision": {
+      "value": "Whether the chain should add e-bike servicing at its five shops next year (go or no-go, and if go, how many shops first).",
+      "source": "document"
+    },
+    "scope": {
+      "value": "Servicing and repair of privately owned e-bikes (battery, motor, electrics and ordinary mechanical work on e-bikes) for riders in our mid-sized home city, next calendar year. Sales of e-bikes are out of scope.",
+      "source": "document"
+    },
+    "known": {
+      "value": "Chain repair-request log: e-bikes 9 percent of repair requests two years ago, 22 percent last year; front-desk turn-away tally of about 30 e-bike jobs a month; competitor phone check: dealer centres quote a 3-week wait; course price list: certified e-bike technician course 1,800 per person; supplier quote: battery and motor diagnostic tool set about 6,000 per shop.",
+      "source": "document"
+    },
+    "rivals": {
+      "value": "Two dealer-run e-bike service centres and one mobile e-bike mechanic serving the city.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "795391ddba412041f9c89bb15e2a6b6268b6d0b2821067426197da5336960f00",
+      "findings": [
+        {
+          "rule": "gap",
+          "quote": "The criterion is how much we risk before the supply question is answered",
+          "why": "The go is already conditional on the parts check coming back positive, so by the time any shop starts the supply question is answered and this criterion no longer separates two shops from five, which the table shows earn more gross profit a year.",
+          "fix": "Justify the two-shop start with a criterion that still applies after a positive parts check (for example unquoted licence and parts-stock costs, or untested demand capture), or state what result would justify all five shops at once."
+        },
+        {
+          "rule": "criterion",
+          "quote": "on the condition that the parts check below comes back positive",
+          "why": "The owner is asked to approve a conditional go, but no line says what counts as positive (which makers, what licence cost, what recalculated payback) or what result turns the go into a no-go.",
+          "fix": "State the threshold for the condition, for example parts and software available from at least two of the three main motor systems and recalculated two-shop payback under a stated number of years."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Our shops turn away about 30 e-bike repair jobs a month, and e-bikes are a fast-growing share of our repair requests.",
+      "for": "The owner of the five-shop bike chain, who decides which services the shops offer next year.",
+      "achieve": "A go or no-go on adding e-bike servicing next year, grounded in the local market, and how many shops start first.",
+      "state": "The owner has decided go or no-go on e-bike servicing for next year and, if go, has named the shops that start first.",
+      "at": "2026-12-01T20:22:29",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "795391ddba412041f9c89bb15e2a6b6268b6d0b2821067426197da5336960f00"
+}

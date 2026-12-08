@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.logicstack/
+
+# A deck file an example builds; its builder makes it again byte for byte.
+examples/**/*.pptx

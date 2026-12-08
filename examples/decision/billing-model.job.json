@@ -1,0 +1,44 @@
+{
+  "task": "decision",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "decider": {
+      "value": "The two founding partners of the 12-person design studio, deciding together at the quarterly meeting; the operations manager prepares the request.",
+      "source": "document"
+    },
+    "deadline": {
+      "value": "The quarterly meeting on the 28th. If no decision is made there, next quarter starts on monthly billing in arrears by default.",
+      "source": "document"
+    },
+    "constraints": {
+      "value": "Existing contracts cannot be changed before renewal, so any new model applies only to new contracts and renewals.",
+      "source": "document"
+    },
+    "options": {
+      "value": "Keep monthly billing in arrears (doing nothing); move to milestone billing; require a 30 percent deposit plus monthly billing.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "e5f98ed1d3e05e8b8ba21df8eb17edf131bfc2e25177708f455cc8ce66ba72b1",
+      "findings": [],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "The cash reserve fell below one month of fixed costs twice last year, because clients pay about 47 days after invoice.",
+      "for": "The two founding partners, who decide the billing model together at the quarterly meeting.",
+      "achieve": "A billing model for new contracts and renewals that brings cash in earlier without losing a renewal.",
+      "state": "At the 28 December quarterly meeting the partners have chosen one billing model, so the renewal terms for the six contracts can go out on the date that model needs.",
+      "at": "2026-12-01T20:22:07",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "e5f98ed1d3e05e8b8ba21df8eb17edf131bfc2e25177708f455cc8ce66ba72b1"
+}

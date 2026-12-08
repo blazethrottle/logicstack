@@ -1,0 +1,10 @@
+{
+ "title": "E-bike servicing at our shops next year",
+ "ask": "Your go-ahead for the parts and software check at the two central shops, so that the technician course can be booked once it passes.",
+ "groups": {
+  "Riders: demand is growing and already reaches our counters": {"takeaway": "E-bike riders already come to us first, and we turn away about 360 of their jobs a year."},
+  "Rival servicers: capacity is short and waits are long": {"takeaway": "The rivals quote waits of 10 days to 3 weeks, so a shop with a wait under one week would win jobs."},
+  "Our position: two shops hold most of the demand, set-up cost is modest": {"takeaway": "The two central shops hold 19 of the 30 turned-away jobs a month and could recover the set-up cost in about a year."},
+  "Parts and software supply: not found": {"takeaway": "Whether motor makers will sell us parts and software is the open question that decides whether we can repair, not only diagnose."}
+ }
+}

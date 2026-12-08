@@ -1,0 +1,276 @@
+{
+  "purpose": {
+    "why": "We must raise gross profit by 25 percent within 12 months without new outside funding, while two new coffee shops press on our retail sales.",
+    "for": "The owner of the roastery, who sets next year's focus.",
+    "achieve": "One direction for next year that can reach the target within our cash and roasting capacity.",
+    "state": "At the December owner meeting the owner has chosen next year's direction, so the first moves can start in January."
+  },
+  "questions": [
+    {
+      "text": "Which direction should we focus on next year to raise gross profit by 25 percent within 12 months without new outside funding?",
+      "type": "which"
+    }
+  ],
+  "expected_response": "decide",
+  "form": "explain",
+  "conclusion": {
+    "text": "Lead with subscriptions and grow wholesale only through our existing cafes: it is the only direction that can reach the target within our cash and roasting capacity, if three assumptions hold.",
+    "choice": "e",
+    "because": [
+      "c1",
+      "c2",
+      "c3"
+    ]
+  },
+  "options": [
+    {
+      "id": "a",
+      "name": "Grow wholesale to new independent cafes"
+    },
+    {
+      "id": "b",
+      "name": "Grow online subscriptions alone"
+    },
+    {
+      "id": "c",
+      "name": "Open a second retail shop"
+    },
+    {
+      "id": "f",
+      "name": "Raise prices and change nothing else"
+    },
+    {
+      "id": "d",
+      "name": "Carry on as now"
+    },
+    {
+      "id": "e",
+      "name": "Subscriptions first, plus more sales to existing cafes"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "c1",
+      "name": "Gross profit added by month 12",
+      "why": "This is the goal: monthly gross profit must rise from $80.6k to $100.8k (+$20.2k). It decides among the directions that pass the two limits."
+    },
+    {
+      "id": "c2",
+      "name": "Cash needed",
+      "why": "There is no outside funding. New spend plus working capital must be covered by the reserve and the extra gross profit, without the reserve falling below the owner's $30k floor. A hard limit: it outranks gross profit."
+    },
+    {
+      "id": "c3",
+      "name": "Fit with roastery and team",
+      "why": "The roastery can run at up to 95 percent while keeping maintenance days and the December peak, and we have 18 staff. A direction that overruns either fails in delivery. A hard limit: it outranks gross profit."
+    }
+  ],
+  "matrix": {
+    "a": {
+      "c1": "+$7.6k: the target needs about 40 new cafes in a year; we added 9 this year. A realistic 18 new cafes adds $32k revenue, less the retail drift",
+      "c2": "Fits: a second sales rep and van, about $70k a year, plus about $30k working capital",
+      "c3": "Fails at target scale: 65 percent more wholesale volume takes the roastery to about 106 percent, above the 95 percent ceiling"
+    },
+    "b": {
+      "c1": "+$15.1k: about 2,300 subscribers, 2,200 paying in a month, if churn falls to 2.5 percent and new subscribers reach 150 a month, less the retail drift",
+      "c2": "Fits: about $105k for acquisition, one packer and stock; lowest reserve about $85k",
+      "c3": "Fits: roastery at about 80 percent, one extra packer"
+    },
+    "c": {
+      "c1": "+$4k at best: fit-out takes 6 to 9 months, so the shop trades 3 to 6 months by month 12, still ramping, near two new competitors",
+      "c2": "Fails: fit-out about $180k against $90k usable cash above the floor",
+      "c3": "Strained: about 6 new staff to hire and train"
+    },
+    "f": {
+      "c1": "+$6.8k at most: 4 percent on wholesale, $2 on subscriptions, 3 percent in the shop, if no customer leaves, less the retail drift",
+      "c2": "Fits: no new spend",
+      "c3": "Fits: roastery stays at 70 percent"
+    },
+    "d": {
+      "c1": "-$1.4k: the retail drift continues and nothing offsets it",
+      "c2": "Fits: no new spend",
+      "c3": "Fits: roastery stays at 70 percent"
+    },
+    "e": {
+      "c1": "+$22.1k: +$16.5k from subscriptions, +$7.0k from existing cafes, less $1.4k retail drift. Reaches $102.7k, $1.9k above the target; a 4 percent wholesale price rise held in reserve adds about $5.4k if one assumption fails",
+      "c2": "Fits: about $120k including $20k working capital; lowest reserve about $80k in month 4, above the $30k floor",
+      "c3": "Fits: roastery at about 92 percent, under the 95 percent ceiling, one extra packer"
+    }
+  },
+  "groups": [
+    {
+      "title": "Customers",
+      "basis": "customer / competitor / company: the customers",
+      "items": [
+        {
+          "text": "Wholesale to 60 independent cafes is 55 percent of revenue, $110k a month, at a 28 percent gross margin. We added 9 cafes this year.",
+          "kind": "fact",
+          "source": "finance pack, November"
+        },
+        {
+          "text": "Subscriptions are 15 percent of revenue, $30k a month from about 1,000 subscribers, at a 46 percent margin, with 4 percent monthly churn and about 45 new subscribers a month.",
+          "kind": "fact",
+          "source": "subscription platform export, November"
+        },
+        {
+          "text": "22 of our 60 cafes buy only one blend, and 35 do not stock our retail bags.",
+          "kind": "fact",
+          "source": "wholesale account review, October"
+        },
+        {
+          "text": "In a pilot with 6 cafes, retail bags added $600 a month per cafe and a second blend $500.",
+          "kind": "fact",
+          "source": "wholesale pilot, October"
+        },
+        {
+          "text": "Subscriptions earn more per dollar than wholesale but lose about 39 percent of subscribers a year, and our existing cafes have room to buy more.",
+          "kind": "judgment",
+          "criterion": "the margin, churn, account and pilot figures above"
+        }
+      ]
+    },
+    {
+      "title": "Competitors",
+      "basis": "customer / competitor / company: the competitors",
+      "items": [
+        {
+          "text": "Two competitors opened coffee shops in our city this year, in March and August.",
+          "kind": "fact",
+          "source": "general manager site visits"
+        },
+        {
+          "text": "Our shop's sales are down 4 percent in the three months since the second one opened, about $2.4k a month of revenue and $1.4k of gross profit.",
+          "kind": "fact",
+          "source": "till export, November"
+        },
+        {
+          "text": "Neither competitor sells wholesale or subscriptions.",
+          "kind": "fact",
+          "source": "competitor menus and websites, checked November"
+        },
+        {
+          "text": "The new pressure is on retail only. Wholesale and subscriptions face no new local rival.",
+          "kind": "judgment",
+          "criterion": "the three competitor facts above"
+        }
+      ]
+    },
+    {
+      "title": "Our own position",
+      "basis": "customer / competitor / company: the company",
+      "items": [
+        {
+          "text": "The shop is 30 percent of revenue, $60k a month, at a 60 percent gross margin. Total gross profit is $80.6k a month.",
+          "kind": "fact",
+          "source": "finance pack, November"
+        },
+        {
+          "text": "The roastery runs at 70 percent of capacity and can run at up to 95 percent. Wholesale is 78 percent of roasted kilos, subscriptions 12 percent, the shop 10 percent.",
+          "kind": "fact",
+          "source": "roast log, October; head roaster"
+        },
+        {
+          "text": "Cash reserve is $120k, the owner wants it kept above $30k, there are 18 staff, and the owner will take no outside funding.",
+          "kind": "fact",
+          "source": "finance pack, November; owner"
+        },
+        {
+          "text": "A paid acquisition test brought new subscribers at $35 each.",
+          "kind": "fact",
+          "source": "paid social test, September to October"
+        },
+        {
+          "text": "The target is $100.8k a month by month 12. Capacity allows about 35 percent more volume, and $90k of cash is usable.",
+          "kind": "judgment",
+          "criterion": "the gross profit, capacity and cash facts above"
+        }
+      ]
+    },
+    {
+      "title": "What we will do and what we will not",
+      "basis": "what follows from the choice: what starts and what stops",
+      "items": [
+        {
+          "text": "Cut subscription churn from 4 to 2.5 percent with skip, pause and roast choice, and lift new subscribers from 45 to 150 a month.",
+          "kind": "judgment",
+          "criterion": "c1"
+        },
+        {
+          "text": "Sell retail bags to 30 of the 35 cafes without them and a second blend to 14 of the 22 single-blend cafes: about $25k a month.",
+          "kind": "judgment",
+          "criterion": "c1, c3"
+        },
+        {
+          "text": "Keep a 4 percent wholesale price rise in reserve, to apply from May only if the April review shows one assumption failing: on month-12 wholesale revenue of about $135k it adds about $5.4k if no cafe leaves, enough to cover any one failed assumption.",
+          "kind": "judgment",
+          "criterion": "c1; applied from January it would land on the same cafes asked to add bags and a second blend, putting the $25k at risk"
+        },
+        {
+          "text": "Do not raise subscription or shop prices in the next 12 months: a subscription rise pushes churn up when the plan needs it to fall from 4 to 2.5 percent, and shop sales are already down 4 percent since the second competitor opened.",
+          "kind": "judgment",
+          "criterion": "c1"
+        },
+        {
+          "text": "Shelve the second shop for 12 months.",
+          "kind": "judgment",
+          "criterion": "c2"
+        },
+        {
+          "text": "Do not chase new cafe accounts or cut wholesale prices to win volume, and do not price-match the new shops.",
+          "kind": "judgment",
+          "criterion": "c1, c3"
+        }
+      ]
+    },
+    {
+      "title": "First moves",
+      "basis": "sequence: the first three months",
+      "items": [
+        {
+          "text": "Head roaster hires one packer by 31 January.",
+          "kind": "judgment",
+          "criterion": "c3"
+        },
+        {
+          "text": "Online lead starts paid acquisition and shop-counter sign-up in January, at $35 or less per new subscriber.",
+          "kind": "judgment",
+          "criterion": "c1, c2"
+        },
+        {
+          "text": "Online lead launches skip, pause and roast choice by 28 February.",
+          "kind": "judgment",
+          "criterion": "c1"
+        },
+        {
+          "text": "Wholesale manager offers bags and the second blend to the target cafes by 31 March.",
+          "kind": "judgment",
+          "criterion": "c1"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    "The plan rests on three untested assumptions. At 4 percent churn it adds about $18.9k, $1.3k short of the target. At 100 new subscribers a month it adds about $15.2k. If cafes add only half the $25k it adds about $18.6k. Revisit if churn is above 3.2 percent at the end of April, new subscribers stay under 110 a month for two months, or cafe sales add under $8k a month by the end of April. If one of these fails, the 4 percent wholesale rise from May brings the total back to about $24.3k, $20.6k and $23.5k, each above the target, if no cafe leaves. If two fail, it reaches the target only for high churn plus half the cafe sales (about $20.3k); with fewer new subscribers plus either other, it falls short (about $17.4k and $16.6k).",
+    "At about 92 percent the roastery has little room for a large unplanned wholesale order."
+  ],
+  "if_not": "Monthly gross profit drifts from $80.6k to about $79k as shop sales slip, about $22k a month short of the target.",
+  "unverified": [
+    "The measure (month-12 monthly gross profit against this year's monthly average) is the general manager's reading of 'within 12 months'; the owner should confirm it.",
+    "The 60 percent shop margin comes from unaudited management accounts.",
+    "The effect of skip, pause and roast choice on churn is untested; the plan assumes 5 percent of subscribers skip or pause in a month and pay nothing that month.",
+    "The $35 acquisition cost comes from a six-week test at small spend, and the cafe pilot covered only 6 cafes."
+  ],
+  "stamp": {
+    "sha256": "50ecc3f71f94d246532d7de6b7004d750084433e8b55bc501891e9499d51b49a",
+    "format": 2,
+    "engine": true,
+    "task": "strategy",
+    "reviewed": "before-edit",
+    "review_rounds": 1,
+    "skeleton_first": false,
+    "assumed_inputs": [],
+    "rules": 34,
+    "purpose": "card",
+    "purpose_confirmed": "2026-12-01T20:22:39"
+  }
+}

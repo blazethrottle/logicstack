@@ -1,0 +1,51 @@
+{
+  "task": "research",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "question": {
+      "value": "Why did trial-to-paid conversion fall from 18 percent to 11 percent in the second quarter?",
+      "source": "document"
+    },
+    "use": {
+      "value": "The head of product will use the answer to pick what to fix first.",
+      "source": "document"
+    },
+    "scope": {
+      "value": "Second quarter (April to June) against the first quarter; all regions; only internal sources: billing export, support ticket log, eight customer interview notes, release log, pricing-page history. Out: public benchmarks, competitor data, marketing spend.",
+      "source": "document"
+    },
+    "depth": {
+      "value": "About three working days. Certain enough to rank the causes by size and pick one fix; exact attribution to a percentage point is not needed.",
+      "source": "assumed"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "65c165840dc54203d91d6860b838ef3aa9d01e1ef7048a61b672f2e543b7a2c2",
+      "findings": [
+        {
+          "rule": "purpose",
+          "quote": "Engineering needs to give them before the order is final",
+          "why": "The document asks the head of product to put the importer fix first now, but by its own words the order is not final until engineering gives the effort and date, so acting on the ask does not reach the stated end state of one fix picked to go first (state).",
+          "fix": "Get engineering's effort and delivery date for the importer fix (and the trial-length setting) before asking for the decision, or ask for a decision that is explicitly conditional on that estimate with the condition stated."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "Trial-to-paid conversion fell from 18 percent to 11 percent in the second quarter, and nobody knows why.",
+      "for": "The head of product, who picks what the team fixes first.",
+      "achieve": "The causes of the fall, ranked by size from our own data, so that one fix can be chosen with confidence.",
+      "state": "The head of product has picked the one fix that goes first.",
+      "at": "2026-12-01T20:22:35",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "65c165840dc54203d91d6860b838ef3aa9d01e1ef7048a61b672f2e543b7a2c2"
+}

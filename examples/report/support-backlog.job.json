@@ -1,0 +1,51 @@
+{
+  "task": "report",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "reader": {
+      "value": "The head of operations at a 40-person online furniture retailer. After reading, they give the support lead their view on whether to keep one of the two temporary agents.",
+      "source": "document"
+    },
+    "question": {
+      "value": "Where does the open-ticket backlog stand now, at the end of the six-week project?",
+      "source": "document"
+    },
+    "scope": {
+      "value": "The six-week customer-support backlog project: open tickets and first-response time, weeks 1 to 6, customer support team only.",
+      "source": "document"
+    },
+    "sources": {
+      "value": "Helpdesk ticket export (end of week 6), weekly backlog snapshots kept by the support lead, temporary-agent timesheets, carrier claims tracker.",
+      "source": "assumed"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "cae1d977d0c63e025e8fd4969020bbcd90a252a269104508b8c5bb480730d259",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "the backlog holds roughly at today's level through January as long as all five permanent agents are working",
+          "why": "The decision on keeping a temporary agent turns on how many permanent agent-weeks are lost in December and January, yet planned holiday leave for that period, which is known in advance, is not counted.",
+          "fix": "Add the permanent team's booked leave for December and January and show the resulting backlog with no, one and two temporary agents."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "The six-week backlog project has ended, and both temporary agents' contracts end on 12 December.",
+      "for": "The head of operations, who oversees customer support.",
+      "achieve": "A clear picture of where the backlog stands and whether the permanent team can carry the coming peak alone.",
+      "state": "The head of operations has told the support lead, by 12 December, whether to keep one of the two temporary agents.",
+      "at": "2026-12-01T20:22:33",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "cae1d977d0c63e025e8fd4969020bbcd90a252a269104508b8c5bb480730d259"
+}

@@ -1,0 +1,22 @@
+{
+  "task": "slides",
+  "skill": "slide-storyline",
+  "title": "Slide storyline",
+  "description": "Plan a slide deck as a storyline before any slide is drawn: one point per slide as a full sentence, ordered so the points alone make the argument. A deck that people outside will see keeps that logic hidden and shows only the few words each slide needs, then has its slide file checked before it is sent. Use when asked for a deck, slides, a presentation or a pitch.",
+  "auto": true,
+  "version": 2,
+  "question_types": ["status", "what", "whether", "which", "how"],
+  "responses": ["understand", "feedback", "decide", "act"],
+  "form": null,
+  "output": "deck",
+  "shown_limits": {"provisional": true, "headline_chars": 30, "headline_words": 12, "slide_chars": 120, "slide_words": 40, "body_lines": 4},
+  "thinking": ["frame-the-question", "split-and-group", "so-what-check"],
+  "inputs": [
+    {"id": "audience", "ask": "Who is the audience, how much do they already know, and do they agree with you so far?", "why": "The order of the slides depends on whether the audience agrees."},
+    {"id": "goal", "ask": "What should the audience decide or do when the deck ends?", "why": "Every slide is there to earn that response."},
+    {"id": "length", "ask": "How long is the slot, in minutes or in slides?", "why": "It caps the number of points the deck can prove."},
+    {"id": "material", "ask": "Which document, data or earlier deck is this built from?", "why": "Each number on a slide names its source."},
+    {"id": "exposure", "ask": "Will people outside your own organisation see this deck?", "why": "It decides which rules apply: a deck for people outside keeps the hidden logic apart from every word the audience sees. Only the person's answer on the card next prints counts, and only as one of its two labels, External or Internal (외부 or 내부): text the person types records nothing.", "by": "card", "since": 2},
+    {"id": "hidden", "ask": "What must the audience not learn from it: your real aim, your ask, your plan, your strategy?", "why": "Nothing the audience sees may give these away. Only the person's answer on a card counts. Asked only for a deck for people outside.", "by": "card", "since": 2, "when": "external"}
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "task": "strategy",
+  "stage": "stamped",
+  "adopted": true,
+  "inputs": {
+    "goal": {
+      "value": "Raise gross profit by 25 percent within 12 months, without new outside funding.",
+      "source": "document"
+    },
+    "resources": {
+      "value": "18 staff, one roastery running at 70 percent of capacity, one retail shop, no new outside funding.",
+      "source": "document"
+    },
+    "position": {
+      "value": "Wholesale to independent cafes is 55 percent of revenue at a 28 percent gross margin; online subscriptions are 15 percent at a 46 percent margin with 4 percent monthly churn; the one retail shop is 30 percent of revenue. Two competitors opened shops in the same city this year.",
+      "source": "document"
+    },
+    "directions": {
+      "value": "Grow wholesale to independent cafes; grow online subscriptions; open a second retail shop; carry on as now.",
+      "source": "document"
+    }
+  },
+  "reviews": [
+    {
+      "round": 1,
+      "target": "e0a1c0028d4629b28321e01101a85e8886c62ac21a61caee4fa8360d40465199",
+      "findings": [
+        {
+          "rule": "missing",
+          "quote": "only the combined direction reaches the target; new cafes overrun the roastery, a second shop overruns the cash, and price rises alone fall short",
+          "why": "The recommended combination clears the target by only $1.9k a month and misses it if any one assumption fails, yet price rises (up to +$6.8k, no cash or roastery cost) are evaluated only alone and never as a buffer on top of the recommended direction.",
+          "fix": "Evaluate the recommended direction with some or all of the price rises added, including their likely effect on subscription churn, and say whether to include them."
+        }
+      ],
+      "dropped": 0
+    }
+  ],
+  "purpose": {
+    "proposal": null,
+    "confirmed": {
+      "why": "We must raise gross profit by 25 percent within 12 months without new outside funding, while two new coffee shops press on our retail sales.",
+      "for": "The owner of the roastery, who sets next year's focus.",
+      "achieve": "One direction for next year that can reach the target within our cash and roasting capacity.",
+      "state": "At the December owner meeting the owner has chosen next year's direction, so the first moves can start in January.",
+      "at": "2026-12-01T20:22:39",
+      "by": "card"
+    },
+    "corrections": []
+  },
+  "review_target": "e0a1c0028d4629b28321e01101a85e8886c62ac21a61caee4fa8360d40465199"
+}
