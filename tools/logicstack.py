@@ -82,6 +82,15 @@ CARD_HEADER = "purpose"
 LABELS = {"ko": ("맞다", "다르다"), "en": ("Correct", "Not quite")}
 CONFIRM = {pair[0] for pair in LABELS.values()}
 NOT_QUITE = {pair[1] for pair in LABELS.values()}
+# The person's own words that mean a label (owner's decision, 2026-12-09): compared with spaces and punctuation removed.
+SAME_AS_CONFIRM = {"맞다", "맞아", "맞아요", "맞습니다", "맞음", "맞네", "맞네요", "맞죠", "맞지", "응", "웅", "ㅇㅇ", "네", "넵", "넹",
+                   "예", "그래", "그래요", "그렇다", "그렇습니다", "좋아", "좋아요", "좋습니다", "오케이", "ok", "okay", "yes", "yep",
+                   "yeah", "correct", "right", "thatsright", "confirmed"}
+SAME_AS_NOT_QUITE = {"다르다", "달라", "달라요", "다릅니다", "아니", "아니야", "아니요", "아뇨", "아니다", "틀려", "틀렸어", "틀립니다",
+                     "no", "nope", "notquite", "wrong"}
+# Words after a yes that change what was proposed: such an answer is a correction, not a confirmation.
+CHANGES = ("다르", "다른", "아니", "바꿔", "바꾸", "수정", "고쳐", "대신", "근데", "그런데", "하지만", "다만", "빼고", "말고", "말고는",
+           " but ", "except", "change", "instead")
 # How the person confirmed the purpose. Agents cannot invent a channel: each one is tied to a person input path.
 PURPOSE_CHANNELS = frozenset({"card", "prompt", "tty", "work-definition"})
 # The exposure card is closed: two fixed labels per language, each with its description. Only an exact label is recorded;
@@ -301,6 +310,30 @@ def register_line(doc: Path) -> str:
     return f'{ME} purpose {sh(doc)} --why="..." --for="..." --achieve="..." --state="..."'
 
 
+def answer_kind(text) -> str | None:
+    """What a person's answer to a purpose question means: "confirm", "not_quite", "correction", or None when it is not an
+    answer to the question at all. The first clause decides (맞아 / 맞습니다 / "맞아. 그리고 ..." confirm); a yes that goes on
+    to change something (CHANGES) is a correction; a no (달라 / 아니요 / "아니 그건 다르다") is a not-quite."""
+    said = lt.flat(text)
+    if not said:
+        return None
+    if said in CONFIRM:
+        return "confirm"
+    if said in NOT_QUITE:
+        return "not_quite"
+    def key(part: str) -> str:
+        return re.sub(r"[\s\W_]+", "", part).lower()
+    first = re.split(r"[.,!?~。、\n]", said, maxsplit=1)[0]
+    rest = said[len(first):]
+    words = said.split()
+    if key(first) in SAME_AS_NOT_QUITE or (words and key(words[0]) in SAME_AS_NOT_QUITE):
+        return "not_quite"
+    if key(first) in SAME_AS_CONFIRM:
+        low = f" {rest.lower()} "
+        return "correction" if any(w in low for w in CHANGES) else "confirm"
+    return None
+
+
 def purpose_disagrees(doc: Path, job: dict) -> str:
     """Why the confirmed purpose in the job file is not one the log shows the person confirming since the job started, or
     "". Only a person channel logs purpose-confirmed, so a confirmation written into the job file by hand does not match.
@@ -367,7 +400,8 @@ def confirm_purpose_from_person(docs, question: str, answer: str, *, channel: st
                 f"purpose word for word, and this one did not. Ask again with the card that {ME} next {sh(doc)} prints. "
                 f"The person answered: {said!r}.")
     block = purpose_block(job)
-    if said in CONFIRM:
+    kind = answer_kind(said)
+    if kind == "confirm":
         conf = {**parts_of(prop), "at": now(), "by": channel, "reviews_before": len(job["reviews"])}
         if extra:
             conf.update(extra)
@@ -386,7 +420,7 @@ def confirm_purpose_from_person(docs, question: str, answer: str, *, channel: st
     record(doc, "purpose-corrected", channel=channel)
     return (f"purpose not confirmed for {_doc_label(doc, root)}: the person answered {said!r}, kept as a correction. Register a "
             "new proposal that takes the correction in"
-            + (" (the person gave no detail: ask what is different first)" if said in NOT_QUITE else "")
+            + (" (the person gave no detail: ask what is different first)" if kind == "not_quite" and len(said) <= 12 else "")
             + f", then ask again: {register_line(doc)}")
 
 
@@ -396,11 +430,11 @@ def answer_purpose_card(docs, question: str, answer: str, root: Path | None = No
 
 
 def prompt_confirm_purpose(docs, answer: str, root: Path | None = None) -> str:
-    """Record a person's submitted prompt as a purpose answer when it is exactly a confirm or not-quite label and exactly
-    one open job waits. Called in process by the prompt hook (hooks/gate.py prompt-confirm), the only caller: no engine
+    """Record a person's submitted prompt as a purpose answer when it answers the purpose question (answer_kind: the labels
+    or the person's own words for them) and exactly one open job waits. Called in process by the prompt hook (hooks/gate.py prompt-confirm), the only caller: no engine
     command takes a typed prompt, because an agent could run it with any text. Returns "" when the prompt is unrelated."""
     said = lt.flat(answer)
-    if said not in CONFIRM and said not in NOT_QUITE:
+    if answer_kind(said) is None:
         return ""
     pending = pending_purpose_jobs(docs)
     if not pending:
@@ -1385,7 +1419,7 @@ def purpose_step(doc: Path, job: dict) -> str:
         "as a correction: register a new proposal that takes it in, and ask again. A card that does not show these four parts",
         "word for word confirms nothing.",
         "Confirmation channels: the card-answer hook (Claude Code AskUserQuestion / Grok AskQuestion), the person's next",
-        f"chat message that is exactly {yes!r} or {no!r} (prompt-confirm hook), or the person running",
+        f"chat message that says {yes!r} or {no!r} in their own words (prompt-confirm hook), or the person running",
         f"{ME} confirm-purpose {d} in an interactive terminal. Unattended bots may use adopt-purpose from an approved",
         "work definition. A non-interactive agent command cannot confirm a purpose, and the job stays here until one of",
         "those channels does.",

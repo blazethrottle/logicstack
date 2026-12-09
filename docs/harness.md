@@ -18,7 +18,7 @@ Every job starts with its purpose. The agent registers a proposal in four parts.
 | channel | `by` in the job | how |
 |---|---|---|
 | card | `card` | AskUserQuestion / AskQuestion; card-answer hook |
-| prompt | `prompt` | the person's next chat message is exactly `맞다` / `Correct` (or the not-quite label); prompt-confirm hook |
+| prompt | `prompt` | the person's next chat message says `맞다` / `Correct` or the same in their own words (`맞아`, `맞습니다`, `네`, `yes`, or a first sentence like that followed by something else to do); a yes that goes on to change the proposal (`맞아, 근데 대상은 …`) is kept as a correction, and a no (`달라`, `아니요`) as not quite; prompt-confirm hook |
 | tty | `tty` | the person runs `logicstack.py confirm-purpose <doc>` in an interactive terminal |
 | work-definition | `work-definition` | unattended `adopt-purpose --from <file.json> --unattended` when the file's purpose matches the proposal |
 
