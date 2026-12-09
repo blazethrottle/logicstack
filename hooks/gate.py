@@ -124,7 +124,14 @@ def ignored(cfg: Path) -> list[Path]:
     folders = data.get("ignore", []) if isinstance(data, dict) else []
     if not isinstance(folders, list) or not all(isinstance(f, str) and f.strip() for f in folders):
         raise lt.BadInput(f'{cfg.as_posix()}: ignore must be a list of folder names such as ["tests/fixtures"].')
-    return [cfg.parent / f for f in folders]
+    out = []
+    for f in folders:
+        folder = Path(os.path.realpath(cfg.parent / f))
+        if Path(f).is_absolute() or ".." in Path(f).parts or not inside(folder, Path(os.path.realpath(cfg.parent))) \
+                or folder == Path(os.path.realpath(cfg.parent)):
+            raise lt.BadInput(f"{cfg.as_posix()}: ignore entry {f!r} must be a folder below the config's own folder.")
+        out.append(folder)
+    return out
 
 
 def configs_above(path: Path) -> list[Path]:
@@ -422,8 +429,9 @@ def unstamped(root: Path) -> dict[str, str]:
     """Every deliverable under the root that is not done, with what to do about it."""
     files = list(walk(root))
     bad: dict[str, tuple[Path, str]] = {}
+    configs = [f for f in files if f.name == CONFIG] + [d / CONFIG for d in root.parents if (d / CONFIG).is_file()]
     left_out = []
-    for cfg in [f for f in files if f.name == CONFIG] + [d / CONFIG for d in root.parents if (d / CONFIG).is_file()]:
+    for cfg in configs:
         try:
             left_out += ignored(cfg)
         except (lt.BadInput, OSError) as e:
@@ -445,8 +453,7 @@ def unstamped(root: Path) -> dict[str, str]:
     for f in files:
         if f.name.endswith(".logic.json") and sibling(f, ".logic.json", ".md").is_file():
             docs.setdefault(key(sibling(f, ".logic.json", ".md")), sibling(f, ".logic.json", ".md"))
-    configs = [f for f in files if f.name == CONFIG] + [d / CONFIG for d in root.parents if (d / CONFIG).is_file()]
-    for cfg in configs:
+    for cfg in configs:  # from the whole walk: an ignored folder cannot hide a config that names deliverables
         try:
             folders = deliverables(cfg)
         except (lt.BadInput, OSError) as e:

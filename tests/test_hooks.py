@@ -773,6 +773,17 @@ def stop_skips_ignored_folders(expect) -> None:
         (t / ".logicstack.json").write_text(json.dumps({"deliverables": ["reports"], "ignore": "tests"}), encoding="utf-8")
         code, _, err = hook("stop", {"cwd": str(t)})
         expect(code == 2 and "ignore must be a list" in err, f"stop did not report a bad ignore list: {code} {err[-200:]}")
+        for entry in (".", "..", "/", "tests/../.."):
+            (t / ".logicstack.json").write_text(json.dumps({"deliverables": [], "ignore": [entry]}), encoding="utf-8")
+            code, _, err = hook("stop", {"cwd": str(t)})
+            expect(code == 2 and "below the config" in err and "sample.md" in err,
+                   f"an ignore entry {entry!r} outside the config's folder was accepted: {code} {err[-200:]}")
+        # a config inside an ignored folder still names its deliverables
+        (t / ".logicstack.json").write_text(json.dumps({"ignore": ["team"]}), encoding="utf-8")
+        team = project(t / "team" / "x", folders=("out",))
+        (team / "out" / "memo.md").write_text("# memo\n\ndraft\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "memo.md" in err, f"an ignored folder hid a config that names deliverables: {code} {err[-200:]}")
 
 
 def cursor_note_names_the_workspace(expect) -> None:
