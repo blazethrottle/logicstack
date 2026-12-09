@@ -951,6 +951,30 @@ def purpose_comes_first(c: Case) -> None:
     out = ls.prompt_confirm_purpose([d], "Correct")
     c.expect("confirmed" in out and ls.confirmed(job_of(d)) and job_of(d)["purpose"]["confirmed"]["by"] == "prompt",
              f"the prompt channel did not confirm: {out.strip()[-200:]}")
+    # the person's own words count when they mean the label (owner's decision, 2026-12-09): 맞아, 맞습니다, "맞아. 그리고 ...";
+    # a yes that goes on to change something is a correction, a no is a not-quite, and unrelated text records nothing
+    for text, want in (("맞아", "confirm"), ("맞습니다!", "confirm"), ("네", "confirm"), ("yes", "confirm"),
+                       ("맞아. 그리고, 계획도 같이 검토해줘.", "confirm"), ("맞아, 진행해", "confirm"),
+                       ("맞아, 근데 대상은 팀장 말고 CEO야", "correction"), ("네. 그런데 목적을 바꿔야 해", "correction"),
+                       ("달라", "not_quite"), ("아니요", "not_quite"), ("아니 그건 다르다", "not_quite"), ("Not quite", "not_quite"),
+                       ("please continue the draft", None), ("맞춤법 고쳐줘", None), ("네이버 검색해줘", None), ("", None)):
+        c.expect(ls.answer_kind(text) == want, f"answer_kind({text!r}) is {ls.answer_kind(text)!r}, not {want!r}")
+    variants = c.new()  # a folder of its own, so the P-12 log counts below stay those of this test's folder
+    for text, confirms in (("맞아. 그리고, 계획도 같이 검토해줘.", True), ("맞아, 근데 대상은 팀장 말고 CEO야", False),
+                           ("please continue the draft", False)):
+        w = variants / f"variant-{abs(hash(text)) % 10000}.md"
+        call("start", "decision", w)
+        register(w)
+        out = ls.prompt_confirm_purpose([w], text)
+        job = job_of(w)
+        c.expect(bool(ls.confirmed(job)) == confirms, f"the prompt channel {'did not confirm' if confirms else 'confirmed'} {text!r}: {out[-200:]!r}")
+        if not confirms and text.startswith("맞아"):
+            c.expect(job["purpose"]["corrections"] and job["purpose"]["corrections"][-1]["text"] == text,
+                     f"a yes that changes something was not kept as a correction: {job['purpose']}")
+        if not confirms and not text.startswith("맞아"):
+            c.expect(not out and ls.proposal(job) and not job["purpose"]["corrections"],
+                     f"the prompt channel touched a job on an unrelated prompt: {out!r}")
+        call("drop", w)
     # adopt-purpose with --unattended confirms when the work definition matches
     adopted = t / "adopted.md"
     call("start", "decision", adopted)

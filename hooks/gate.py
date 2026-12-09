@@ -18,8 +18,8 @@ card-answer   : after AskUserQuestion or AskQuestion, record the person's answer
                 deck's exposure and hidden) is recorded in process (answer_card_input), and a later card answer replaces an
                 earlier one. The added card and the exposed card are recorded in process too. It looks for jobs in the
                 project that holds the working directory, like stop; outside a project, only in the working directory itself.
-prompt-confirm: after the person submits a chat prompt (UserPromptSubmit / beforeSubmitPrompt), if the text is exactly a
-                confirm or not-quite label and exactly one open job waits for a purpose confirmation, record it (channel
+prompt-confirm: after the person submits a chat prompt (UserPromptSubmit / beforeSubmitPrompt), if the text answers the
+                purpose question (a label, or the person's own words for one: logicstack.answer_kind) and exactly one open job waits for a purpose confirmation, record it (channel
                 prompt). Unrelated prompts are ignored.
 stop          : before the agent ends its turn, check the project that holds the working directory (the nearest folder at
                 or above it with a .logicstack.json or a .git; with neither, nothing is checked): every job must be
@@ -173,7 +173,7 @@ def session_start() -> int:
         f"Open a job first: `{ENGINE_TEXT} start <task> <path/to/document.md>`. "
         "Work starts by confirming the purpose with the person on a person channel: register the four parts you draft from "
         "the conversation (why, for what, what to achieve, the end state), then ask the card `next` prints (AskUserQuestion "
-        "or AskQuestion). The card-answer hook, the person's next chat message that is exactly a confirm label "
+        "or AskQuestion). The card-answer hook, the person's next chat message that says the confirm label, in their own words too, "
         "(prompt-confirm), or the person running confirm-purpose in a terminal records the confirmation; a non-interactive "
         "agent command cannot. Nothing is written before the person confirms it. Then do what `next` says and run `check` "
         "until the engine stamps the document. "
