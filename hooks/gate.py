@@ -117,6 +117,16 @@ def deliverables(cfg: Path) -> list[Path]:
     return [cfg.parent / f for f in folders]
 
 
+def ignored(cfg: Path) -> list[Path]:
+    """The folders a config tells the Stop hook to leave out (test fixtures, templates). A config that cannot be read raises
+    lt.BadInput naming it and the fault."""
+    data = lt.read_json(cfg, "logicstack config")
+    folders = data.get("ignore", []) if isinstance(data, dict) else []
+    if not isinstance(folders, list) or not all(isinstance(f, str) and f.strip() for f in folders):
+        raise lt.BadInput(f'{cfg.as_posix()}: ignore must be a list of folder names such as ["tests/fixtures"].')
+    return [cfg.parent / f for f in folders]
+
+
 def configs_above(path: Path) -> list[Path]:
     """Every config in a folder above the path, both as the path is written and with its links resolved."""
     out, seen = [], set()
@@ -412,6 +422,14 @@ def unstamped(root: Path) -> dict[str, str]:
     """Every deliverable under the root that is not done, with what to do about it."""
     files = list(walk(root))
     bad: dict[str, tuple[Path, str]] = {}
+    left_out = []
+    for cfg in [f for f in files if f.name == CONFIG] + [d / CONFIG for d in root.parents if (d / CONFIG).is_file()]:
+        try:
+            left_out += ignored(cfg)
+        except (lt.BadInput, OSError) as e:
+            bad[key(cfg)] = (cfg, f"{e} Until it is fixed, every folder is checked.")
+    # an ignored folder hides jobs and skeletons only: the deliverables folders are walked below whatever it says
+    files = [f for f in files if not any(inside(f, folder) for folder in left_out)]
     parked: set[str] = set()
     docs: dict[str, Path] = {}
     for f, job, problem in read_jobs(f for f in files if f.name.endswith(".job.json")):
@@ -564,6 +582,12 @@ def main():
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = run_mode(mode, data)
     code, text = for_cursor(mode, data, code, out.getvalue(), err.getvalue())
+    if mode == "session-start" and data.get("cwd"):
+        said = json.loads(text)
+        said["additional_context"] = (said.get("additional_context", "") + f" This workspace is {data['cwd']}. Give the engine "
+                                      "an absolute path under it: the shell keeps a cd from earlier in the session, and a "
+                                      "relative path would open the job in another project.")
+        text = json.dumps(said, ensure_ascii=False)
     print(text)
     return code
 
