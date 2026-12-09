@@ -19,7 +19,7 @@ Every job starts with its purpose. The agent registers a proposal in four parts.
 |---|---|---|
 | card | `card` | AskUserQuestion / AskQuestion; card-answer hook |
 | prompt | `prompt` | the person's next chat message says `맞다` / `Correct` or the same in their own words (`맞아`, `맞습니다`, `네`, `yes`, or a first sentence like that followed by something else to do); a yes that goes on to change the proposal (`맞아, 근데 대상은 …`) is kept as a correction, and a no (`달라`, `아니요`) as not quite; prompt-confirm hook |
-| tty | `tty` | the person runs `logicstack.py confirm-purpose <doc>` in an interactive terminal |
+| tty | `tty` | the person runs `logicstack.py confirm-purpose <doc>` in an interactive terminal. The check stops a piped answer, not an agent that starts a pseudo-terminal (`script`): treat it as the person's own terminal only |
 | work-definition | `work-definition` | unattended `adopt-purpose --from <file.json> --unattended` when the file's purpose matches the proposal |
 
 A purpose the agent assumes or forges with `answer` / a piped fake card is the guess the purpose step exists to stop.
@@ -60,7 +60,7 @@ Only `Write`, `Edit` and `MultiEdit` reach the write hooks. A file written by a 
 
 Folders named `.git`, `.claude` (which holds the plugin cache), `node_modules`, `.venv`, `venv`, `dist` and `build`, and any folder with a `pyvenv.cfg` (a virtual environment), are skipped. A draft you want to keep unstamped should not sit beside a `.logic.json` or a `.job.json` or inside a deliverables folder, or should live in one of those folders.
 
-Deliverables folders are named in `.logicstack.json`: `{"deliverables": ["reports"]}`.
+Deliverables folders are named in `.logicstack.json`: `{"deliverables": ["reports"]}`. Folders whose skeletons and jobs are not deliverables (test fixtures, templates) can be left out of the `Stop` check with `"ignore": ["tests/fixtures"]`; a deliverables folder is checked even when it is listed there.
 
 `logicstack.py assemble <doc>` writes the document itself, so no write hook sees it: it runs check on what it wrote. In any harness, `logicstack.py` refuses a command that the job's stage does not accept. Purpose confirmation and a deck's `exposure` and `hidden` answers need a person channel; without them a job stays in intake.
 

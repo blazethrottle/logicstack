@@ -751,6 +751,39 @@ def cursor_reads_its_own_answers(expect) -> None:
         expect(code == 0 and json.loads(out or "{}") == {}, f"Cursor stop followed up more than once: {code} {out[:200]!r}")
 
 
+def stop_skips_ignored_folders(expect) -> None:
+    """A config's ignore list names folders whose skeletons and jobs are not deliverables (test fixtures, templates): Stop
+    does not look in them. A deliverables folder is checked even when it is listed, and a bad list is reported."""
+    with tempfile.TemporaryDirectory() as t:
+        t = project(Path(t))
+        fixtures = t / "tests" / "fixtures"
+        fixtures.mkdir(parents=True)
+        (fixtures / "sample.md").write_text("# sample\n\ntext\n", encoding="utf-8")
+        (fixtures / "sample.logic.json").write_text("{}", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "tests/fixtures/sample.md" in err, f"stop did not see an unstamped skeleton before ignore: {code} {err[-200:]}")
+        (t / ".logicstack.json").write_text(json.dumps({"deliverables": ["reports"], "ignore": ["tests/fixtures", "reports"]}),
+                                            encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 0 and "sample.md" not in err, f"stop looked in an ignored folder: {code} {err[-200:]}")
+        (t / "reports" / "q3.md").write_text("# q3\n\ndraft\n", encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "reports/q3.md" in err, f"an ignore entry hid a deliverables folder: {code} {err[-200:]}")
+        (t / "reports" / "q3.md").unlink()
+        (t / ".logicstack.json").write_text(json.dumps({"deliverables": ["reports"], "ignore": "tests"}), encoding="utf-8")
+        code, _, err = hook("stop", {"cwd": str(t)})
+        expect(code == 2 and "ignore must be a list" in err, f"stop did not report a bad ignore list: {code} {err[-200:]}")
+
+
+def cursor_note_names_the_workspace(expect) -> None:
+    """Cursor's shell keeps a cd from earlier in the session, so a relative document path can open a job in another
+    project. The session note names the workspace and asks for absolute paths under it."""
+    with tempfile.TemporaryDirectory() as t:
+        code, out, _ = hook("session-start", {"cursor_version": "2026.12.04", "workspace_roots": [t], "hook_event_name": "sessionStart"})
+        ctx = json.loads(out or "{}").get("additional_context") or ""
+        expect(code == 0 and t in ctx and "absolute path" in ctx, f"Cursor's session note does not name the workspace: {ctx[-300:]!r}")
+
+
 def main() -> int:
     bad = []
 
@@ -762,7 +795,8 @@ def main() -> int:
                     config_and_path_variants, stop_reads_only_job_files, stop_stays_inside_the_project, stop_waits_for_a_background_reviewer,
                     card_answer_finds_the_job_that_asked, card_answer_stays_inside_the_project, stop_verifies_in_process, post_edit_reports_an_unreadable_skeleton,
                     old_slides_stamp_ends_the_turn, exposure_card_through_the_hook, added_card_through_the_hook,
-                    exposed_card_through_the_hook, prompt_confirm_through_the_hook, install_keeps_other_hooks, cursor_reads_its_own_answers):
+                    exposed_card_through_the_hook, prompt_confirm_through_the_hook, install_keeps_other_hooks, cursor_reads_its_own_answers,
+                    stop_skips_ignored_folders, cursor_note_names_the_workspace):
         try:
             section(expect)
         except Exception as e:
