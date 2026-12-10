@@ -2492,9 +2492,9 @@ def docs_match_the_code(c: Case) -> None:
 
     # Every skill finds the engine two folders above itself, so an install that copies skills/ alone loses it.
     for name, copy in (("README.md", "copy"), ("README.ko.md", "복사")):
-        lines = [l for l in docs[ROOT / name].splitlines() if l.startswith("Cursor")]
+        lines = [l for l in docs[ROOT / name].splitlines() if l.startswith("Grok Build")]
         c.expect(lines and all(copy not in l and "tools/" in l for l in lines),
-                 f"{name} tells Cursor users to copy the skills away from tools/ and specs/: {lines}")
+                 f"{name} tells Grok Build users to copy the skills away from tools/ and specs/: {lines}")
     c.expect(chr(0x2014) not in docs[ROOT / "README.ko.md"], "README.ko.md holds an em dash")
 
     # The purpose: the reviewer looks for it, the router and every task skill start with it, and the docs state the limit.

@@ -15,7 +15,7 @@
 - **바깥 사람이 볼 덱**은 두 층으로 나눈다. 숨길 논리와, 장마다 보여 줄 몇 단어다. 보이는 글은 우리의 목적, 요청, 계획, 전략을 말하지 않고, 한국어 서술형 존댓말 어미는 장에 오르지 않으며, 원본 덱에 없는 장은 사람의 카드 허락이 있어야 하고, 도장에는 검토가 읽은 보이는 글만 오르며, 슬라이드 파일은 보내기 전에 도장과 대조한다.
 - 글을 쓰지 않은 **독립 에이전트**가 논리를 깨 보려고 시도한다. 지적은 문서 속 문장을 정확히 인용해야 살아남는다.
 - 모두 통과하면 바로 그 문서와 뼈대에 **도장**을 찍는다. 도장에는 검토가 최종 본문을 읽었는지도 기록된다. 도장의 해시는 본문과 도장이 내세우는 모든 항목을 덮는다. 문서, 뼈대, 도장 중 하나라도 고치면 도장은 무효가 된다.
-- **훅**(Claude Code · Grok · Cursor, `install_harness.py`로 배선)이 세션을 시작할 때 엔진을 안내하고, 사람 채널로 목적 확인을 기록하고, 작업 없이 산출물 폴더에 쓰는 것을 거부하고, 저장할 때마다 검사를 돌리고, 도장 없는 작업이나 산출물 폴더의 도장 없는 파일이 있으면 에이전트가 끝내지 못하게 한 번 멈춰 세운다.
+- **훅**(Claude Code · Grok · Grok Build, `install_harness.py`로 배선)이 세션을 시작할 때 엔진을 안내하고, 사람 채널로 목적 확인을 기록하고, 작업 없이 산출물 폴더에 쓰는 것을 거부하고, 저장할 때마다 검사를 돌리고, 도장 없는 작업이나 산출물 폴더의 도장 없는 파일이 있으면 에이전트가 끝내지 못하게 한 번 멈춰 세운다.
 
 ## 설치
 
@@ -28,7 +28,7 @@ Claude Code:
 
 설치하지 않고 써 보려면 `claude --plugin-dir <logicstack 폴더>`.
 
-Cursor · Grok 등 다른 환경은 logicstack 폴더 전체를 한곳에 두고, 그 안의 `skills/` 를 그 환경이 읽는 폴더에 연결한다(또는 `python tools/install_harness.py`). 스킬마다 두 단계 위 폴더의 `tools/` 에서 엔진을 실행하고 `specs/` 를 읽으므로, 폴더 밖으로 옮긴 스킬은 이것들을 찾지 못한다. [docs/harness.md](docs/harness.md) 참고. 목적 확인은 사람 채널이 필요하다. 카드 답변 훅(Claude AskUserQuestion / Grok AskQuestion), 사람이 채팅에 확인 라벨을 보낸 prompt-confirm 훅, 대화형 단말의 `confirm-purpose`, 또는 승인된 작업 정의에서 오는 무인 `adopt-purpose`다. 에이전트가 비대화형 명령으로 목적을 확정할 수는 없다.
+Grok Build · Grok 등 다른 환경은 logicstack 폴더 전체를 한곳에 두고, 그 안의 `skills/` 를 그 환경이 읽는 폴더에 연결한다(또는 `python tools/install_harness.py`). 스킬마다 두 단계 위 폴더의 `tools/` 에서 엔진을 실행하고 `specs/` 를 읽으므로, 폴더 밖으로 옮긴 스킬은 이것들을 찾지 못한다. [docs/harness.md](docs/harness.md) 참고. 목적 확인은 사람 채널이 필요하다. 카드 답변 훅(Claude AskUserQuestion / Grok AskQuestion), 사람이 채팅에 확인 라벨을 보낸 prompt-confirm 훅, 대화형 단말의 `confirm-purpose`, 또는 승인된 작업 정의에서 오는 무인 `adopt-purpose`다. 에이전트가 비대화형 명령으로 목적을 확정할 수는 없다. 디스크·훅 페이로드에는 호환을 위해 `~/.cursor/` 경로와 `cursor_version` 필드 이름을 그대로 둔다.
 
 Python 3.9 이상이 `python3`, `python`, `py -3` 중 하나로 실행되어야 한다. 추가 패키지는 없다. Windows에서는 훅이 Git Bash로 돌아가므로 Git for Windows를 설치한다.
 

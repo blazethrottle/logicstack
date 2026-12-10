@@ -687,8 +687,9 @@ def prompt_confirm_through_the_hook(expect) -> None:
 
 
 def install_keeps_other_hooks(expect) -> None:
-    """tools/install_harness.py adds its Cursor hooks beside the ones already there, once, and --check fails until they
-    are there. A machine's hooks.json often holds guards of its own: replacing an event's list would switch them off."""
+    """tools/install_harness.py adds its Grok Build hooks (~/.cursor/hooks.json) beside the ones already there, once, and
+    --check fails until they are there. A machine's hooks.json often holds guards of its own: replacing an event's list
+    would switch them off."""
     with tempfile.TemporaryDirectory() as t:
         home = Path(t)
         hooks_file = home / ".cursor" / "hooks.json"

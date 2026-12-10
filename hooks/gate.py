@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Harness hook entry for logicstack. hooks/run.sh starts it with the Python it finds.
 
-Works with Claude Code, Grok (AskQuestion / UserPromptSubmit), and Cursor (beforeSubmitPrompt via prompt-confirm).
-Cursor's AskQuestion tool does not fire tool hooks, so purpose confirmation there uses the person's next prompt.
+Works with Claude Code, Grok (AskQuestion / UserPromptSubmit), and Grok Build (beforeSubmitPrompt via prompt-confirm).
+Grok Build's AskQuestion tool does not fire tool hooks, so purpose confirmation there uses the person's next prompt.
+On-disk and in payloads the product still uses cursor paths and cursor_version; is_cursor() keeps that detection name.
 
 session-start : tell the agent that deliverables go through the engine and what the hooks cannot see, and list the tasks.
 pre-write     : before Write/Edit/MultiEdit of a markdown file inside a deliverables folder, refuse it unless a job exists,
@@ -528,12 +529,12 @@ def stop(data: dict) -> int:
 
 
 def is_cursor(data: dict) -> bool:
-    """Cursor sends cursor_version with every hook; Claude Code and Grok do not."""
+    """Grok Build sends cursor_version with every hook (field name kept); Claude Code and Grok do not."""
     return isinstance(data, dict) and "cursor_version" in data
 
 
 def for_cursor(mode: str, data: dict, code: int, out: str, err: str) -> tuple[int, str]:
-    """Cursor reads a different JSON per event and ignores what Claude Code reads: additional_context instead of
+    """Grok Build reads a different JSON per event and ignores what Claude Code reads: additional_context instead of
     hookSpecificOutput, permission for preToolUse (where output that fits no schema blocks the tool), continue for
     beforeSubmitPrompt, and followup_message for stop, which cannot hold the turn open the way exit 2 does in Claude Code."""
     try:
