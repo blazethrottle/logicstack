@@ -143,7 +143,7 @@ Takeaway: the further down the table, the harder to skip.
 | on commit or merge | `ENGINE verify` in pre-commit or CI, which accepts only an engine stamp | not without changing the repository's settings |
 | the rules themselves | CI: every rule has a proving test, `RULES.md` matches the code, the skills match the specs | no |
 
-Harnesses wire person channels through `hooks/hooks.json`, `hooks/cursor-hooks.json` or `tools/install_harness.py`. Without a person channel a job cannot pass intake; `lt_check.py` can still check a skeleton and a document, and the last two rows still apply.
+Harnesses wire person channels through `hooks/hooks.json`, `hooks/cursor-hooks.json` (Grok Build; file name kept) or `tools/install_harness.py`. Without a person channel a job cannot pass intake; `lt_check.py` can still check a skeleton and a document, and the last two rows still apply.
 
 To require the gate in your own repository, add a CI step:
 

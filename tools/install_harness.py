@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Wire logicstack skills and hooks into Claude Code, Cursor, and Grok on this machine.
+"""Wire logicstack skills and hooks into Claude Code, Grok Build, and Grok on this machine.
 
 Does not copy skills out of the repo (skills need tools/ and specs/ two folders above).
 Writes or updates user-level config so each harness can discover the plugin folder.
+
+Service name: people open **Grok Build**. On-disk paths stay under ~/.cursor/ and the hook
+payload still uses cursor_version so existing installs keep working.
 
   python tools/install_harness.py
   python tools/install_harness.py --check
@@ -49,7 +52,8 @@ def link_skill_dir(target: Path) -> None:
             f"Point your harness skills path at:\n{SKILLS}\n", encoding="utf-8")
 
 
-def write_cursor_hooks() -> Path:
+def write_grok_build_hooks() -> Path:
+    """Write Grok Build hooks. Destination stays ~/.cursor/hooks.json (product on-disk name)."""
     dest = home() / ".cursor" / "hooks.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
     run = str(HOOKS_RUN).replace("\\", "/")
@@ -93,6 +97,10 @@ def write_cursor_hooks() -> Path:
     return dest
 
 
+# Old name kept as an alias so imports and older scripts keep working.
+write_cursor_hooks = write_grok_build_hooks
+
+
 def write_grok_config() -> Path:
     cfg = home() / ".grok" / "config.toml"
     cfg.parent.mkdir(parents=True, exist_ok=True)
@@ -115,45 +123,57 @@ def write_grok_config() -> Path:
 
 def check() -> int:
     bad = 0
-    for label, path in (("skills", SKILLS), ("hooks/run.sh", HOOKS_RUN), ("cursor-hooks", CURSOR_HOOKS_SRC)):
+    for label, path in (("skills", SKILLS), ("hooks/run.sh", HOOKS_RUN), ("grok-build-hooks-src", CURSOR_HOOKS_SRC)):
         ok = path.exists()
         report(ok, f"{label}: {path}")
         bad += 0 if ok else 1
-    cursor_hooks = home() / ".cursor" / "hooks.json"
+    grok_build_hooks = home() / ".cursor" / "hooks.json"
     run = str(HOOKS_RUN).replace("\\", "/")
     try:
-        wired = run in cursor_hooks.read_text(encoding="utf-8")
+        wired = run in grok_build_hooks.read_text(encoding="utf-8")
     except OSError:
         wired = False
-    report(wired, f"Cursor hooks point at {run}: {cursor_hooks}")
+    report(wired, f"Grok Build hooks (~/.cursor/hooks.json) point at {run}: {grok_build_hooks}")
     bad += 0 if wired else 1
     grok_cfg = home() / ".grok" / "config.toml"
-    report(grok_cfg.exists(), f"Grok config: {grok_cfg}")
+    try:
+        grok_text = grok_cfg.read_text(encoding="utf-8")
+        grok_ok = grok_cfg.exists() and (
+            str(SKILLS).replace("\\", "/") in grok_text.replace("\\", "/") or "logicstack" in grok_text)
+    except OSError:
+        grok_ok = False
+    report(grok_ok, f"Grok config mentions logicstack skills: {grok_cfg}")
+    bad += 0 if grok_ok else 1
     claude = home() / ".claude" / "settings.json"
     if claude.exists():
         try:
             settings = json.loads(claude.read_text(encoding="utf-8"))
             enabled = (settings.get("enabledPlugins") or {}).get("logicstack@logicstack")
-            report(bool(enabled), "Claude enabledPlugins logicstack@logicstack")
+            report(bool(enabled), "Claude Code enabledPlugins logicstack@logicstack")
+            bad += 0 if enabled else 1
         except json.JSONDecodeError:
             report(False, "Claude settings.json unreadable")
             bad += 1
     else:
-        report(False, f"Claude settings missing: {claude}")
+        # Missing settings is a reminder, not a failed Grok Build/Grok wire: the plugin is installed in Claude Code itself.
+        report(False, f"Claude Code settings missing (install plugin on the machine): {claude}")
+    print("Grok Bot: no machine hooks. Use adopt-purpose --unattended from an approved work definition; see docs/harness.md.")
     return bad
 
 
 def install() -> int:
     link_skill_dir(home() / ".cursor" / "skills" / "logicstack-skills")
     link_skill_dir(home() / ".grok" / "skills" / "logicstack-skills")
-    cursor = write_cursor_hooks()
+    grok_build = write_grok_build_hooks()
     grok = write_grok_config()
-    print(f"Cursor hooks written: {cursor}")
+    print(f"Grok Build hooks written: {grok_build}")
     print(f"Grok config touched: {grok}")
     print("Grok hooks: Grok runs the hooks of the Claude Code plugin logicstack@logicstack (check: grok inspect, under Hooks).")
     print("  This tool writes no Grok hook file of its own, so the hooks do not fire twice.")
     print(f"Skills root (keep in place): {SKILLS}")
-    print("Claude Code: keep the marketplace path pointed at this repo and reload the plugin.")
+    print("Claude Code: /plugin marketplace add blazethrottle/logicstack && /plugin install logicstack@logicstack")
+    print("  Then reload the plugin after a version bump so the machine does not keep an older build.")
+    print("Grok Bot: no install step here; use examples/work-definition.json and adopt-purpose --unattended.")
     return check()
 
 

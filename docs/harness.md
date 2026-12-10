@@ -2,14 +2,27 @@
 
 The skills are plain markdown, and the engine and the checker are two Python files, so they run anywhere an agent can read a file and run a command. What differs is how the person confirms a purpose and how much is enforced without the agent's cooperation.
 
-Takeaway: a job needs a person channel to confirm its purpose. Claude Code, Grok, Cursor and unattended bots each have a channel; a non-interactive agent command does not.
+Takeaway: a job needs a person channel to confirm its purpose. Claude Code, Grok, Grok Build and unattended bots each have a channel; a non-interactive agent command does not.
+
+Service name: the product people open is **Grok Build**. On disk and in hook payloads the paths and fields still say `cursor` (`~/.cursor/hooks.json`, `cursor_version`, `hooks/cursor-hooks.json`) so existing installs keep working. Do not rename those keys.
 
 | harness | skills | review agent | hooks | what enforces the gate |
 |---|---|---|---|---|
-| Claude Code | installed as a plugin, invoked as `/logicstack:<name>` | `logicstack:logic-adversary` subagent | yes | person channel (AskUserQuestion card), stages, hooks, CI if you add it |
-| Grok / Grok Build | keep the whole folder; `python tools/install_harness.py` adds it to `[skills] paths` | spawn a subagent with `agents/logic-adversary.md` | yes: Grok runs the hooks of the Claude Code plugin (`grok inspect` lists them under Hooks), so install the plugin rather than a second hook file | person channel, stages, hooks |
-| Cursor Agent | keep the whole folder; `python tools/install_harness.py` adds the hooks beside the ones already in `~/.cursor/hooks.json` | spawn a general subagent with `agents/logic-adversary.md` | yes (`beforeSubmitPrompt`; AskQuestion does not fire tool hooks) | person channel (prompt label or TTY), stages, hooks |
-| Grok Bot (unattended) | point at the folder or the public repo | a second agent with `agents/logic-adversary.md` | no: nothing holds the turn while a deliverable has no stamp | `adopt-purpose --unattended` from a work definition that already holds the four parts. The engine checks that the parts match, not that a person approved the file |
+| Claude Code | install the plugin (`/plugin marketplace add blazethrottle/logicstack` then `/plugin install logicstack@logicstack`) | `logicstack:logic-adversary` subagent | yes (plugin `hooks/hooks.json`) | person channel (AskUserQuestion card), stages, hooks, CI if you add it |
+| Grok | keep the whole folder; `python tools/install_harness.py` adds it to `[skills] paths` | spawn a subagent with `agents/logic-adversary.md` | yes: Grok runs the hooks of the Claude Code plugin (`grok inspect` lists them under Hooks), so install the plugin rather than a second hook file | person channel, stages, hooks |
+| Grok Build | keep the whole folder; `python tools/install_harness.py` adds the hooks beside the ones already in `~/.cursor/hooks.json` | spawn a general subagent with `agents/logic-adversary.md` | yes (`beforeSubmitPrompt`; AskQuestion does not fire tool hooks) | person channel (prompt label or TTY), stages, hooks |
+| Grok Bot (unattended) | clone or point at this repo; run `tools/logicstack.py` with Python 3.9+ | a second agent with `agents/logic-adversary.md` | no: nothing holds the turn while a deliverable has no stamp | `adopt-purpose --unattended` from a work definition that already holds the four parts. The engine checks that the parts match, not that a person approved the file |
+
+## Wire once (Grok Build · Grok · check)
+
+```text
+python tools/install_harness.py
+python tools/install_harness.py --check
+```
+
+`--check` reports: skills and `hooks/run.sh` present, Grok Build hooks wired under `~/.cursor/hooks.json`, Grok `~/.grok/config.toml`, and whether Claude Code has `enabledPlugins.logicstack@logicstack`.
+
+Claude Code still needs the marketplace plugin install (or `claude --plugin-dir /path/to/logicstack`). After a version bump, reload the plugin so the machine does not keep an older build.
 
 ## Person channels for the purpose
 
@@ -24,16 +37,20 @@ Every job starts with its purpose. The agent registers a proposal in four parts.
 
 A purpose the agent assumes or forges with `answer` / a piped fake card is the guess the purpose step exists to stop.
 
+### Grok Bot: work definition
+
+Unattended bots do not get a live person channel. Put the four parts the person already approved in a JSON file (see [examples/work-definition.json](../examples/work-definition.json)), register that purpose on the job, then:
+
+```text
+python tools/logicstack.py purpose <doc.md> --why="..." --for="..." --achieve="..." --state="..."
+python tools/logicstack.py adopt-purpose <doc.md> --from work-definition.json --unattended
+```
+
+The registered proposal and the file must match word for word. There is no Stop hook for the bot: run `logicstack.py verify <doc.md>` (and your own CI) before treating the document as done.
+
 ## Paths
 
 Skills refer to `<plugin>`: the folder that holds `skills/`, `agents/` and `tools/`. From any `SKILL.md` it is two levels up. The engine is `python <plugin>/tools/logicstack.py`; the rules it runs live in `tools/lt_check.py`. On systems where Python 3 is `python3`, use that. The commands the engine and the hooks print name the interpreter that ran them, so they run as printed.
-
-Wire a machine once:
-
-```text
-python tools/install_harness.py
-python tools/install_harness.py --check
-```
 
 ## The review agent without subagents
 
@@ -45,16 +62,16 @@ A harness that can run `tools/lt_check.py` but not the engine can still check a 
 
 ## Hooks
 
-`hooks/hooks.json` is the Claude / Grok matcher-group form. `hooks/cursor-hooks.json` is the Cursor form. Each runs `sh hooks/run.sh <mode>`, which starts `hooks/gate.py` with the first of `python3`, `python` and `py -3` that runs Python 3.9 or later. On Windows without Git for Windows, `sh` is usually missing: install Git for Windows. When no Python is found, the session-start hook tells the person and the other hooks report an error without blocking.
+`hooks/hooks.json` is the Claude Code / Grok matcher-group form. `hooks/cursor-hooks.json` is the Grok Build form (file name kept for compatibility). Each runs `sh hooks/run.sh <mode>`, which starts `hooks/gate.py` with the first of `python3`, `python` and `py -3` that runs Python 3.9 or later. On Windows without Git for Windows, `sh` is usually missing: install Git for Windows. When no Python is found, the session-start hook tells the person and the other hooks report an error without blocking.
 
 - `SessionStart` / `sessionStart`: deliverables go through the engine; purpose first on a person channel; list of tasks.
 - `PreToolUse` on write tools: refuse markdown in a deliverables folder without a job, confirmed purpose and passed skeleton.
 - `PostToolUse` on write tools: run `lt_check doc` when a skeleton sits beside the file.
-- `PostToolUse` on `AskUserQuestion|AskQuestion`: card-answer (channel card). Cursor's AskQuestion does not fire this; use prompt-confirm there.
+- `PostToolUse` on `AskUserQuestion|AskQuestion`: card-answer (channel card). Grok Build's AskQuestion does not fire this; use prompt-confirm there.
 - `UserPromptSubmit` / `beforeSubmitPrompt`: prompt-confirm (channel prompt).
-- `Stop` / `stop`: block once while a deliverable has no valid engine stamp. Cursor cannot hold a turn open, so there the hook sends the list back once as a follow-up message (`followup_message`, only while `loop_count` is 0).
+- `Stop` / `stop`: block once while a deliverable has no valid engine stamp. Grok Build cannot hold a turn open, so there the hook sends the list back once as a follow-up message (`followup_message`, only while `loop_count` is 0).
 
-Cursor sends `cursor_version` and `workspace_roots` and reads its own answers (`additional_context`, `permission`, `continue`, `followup_message`); `gate.py` takes the first workspace root as the working directory and answers in that form. Claude Code and Grok get the Claude Code form.
+Grok Build sends `cursor_version` and `workspace_roots` and reads its own answers (`additional_context`, `permission`, `continue`, `followup_message`); `gate.py` takes the first workspace root as the working directory and answers in that form. Claude Code and Grok get the Claude Code form.
 
 Only `Write`, `Edit` and `MultiEdit` reach the write hooks. A file written by a shell command, a connector (a docs or drive tool) or an artifact skips them, and the `Stop` hook catches it only as a markdown file inside a deliverables folder, or beside a job or a skeleton. A copy sent to a connector is not covered by the stamp: send only text the engine has stamped.
 

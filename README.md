@@ -15,7 +15,7 @@ Agents write fluent documents that bury the answer, recommend without criteria, 
 - A **deck that people outside will see** keeps two layers: the hidden logic, and the few words each slide shows. Nothing shown may state your aim, ask, plan or strategy, no Korean written polite ending reaches a slide, a slide whose content the source deck lacks needs the person's card, the stamp carries only shown copy a review read, and the slide file is checked against the stamp before it is sent.
 - An **independent agent** that did not write the document tries to break its reasoning. A finding survives only if it quotes the document exactly.
 - A **stamp** records that all of this passed for exactly this document and skeleton, and whether the review read the final text. Its hash covers the text and every claim the stamp makes. Edit the document, the skeleton or the stamp and the stamp is void.
-- **Hooks** (Claude Code, Grok, Cursor via `install_harness.py`) tell the agent about the engine when a session starts, record purpose confirmation on a person channel, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job, or a file in a deliverables folder, has no stamp.
+- **Hooks** (Claude Code, Grok, Grok Build via `install_harness.py`) tell the agent about the engine when a session starts, record purpose confirmation on a person channel, refuse a write into a deliverables folder that has no job, run the checks after every write, and stop the agent from ending its turn while a job, or a file in a deliverables folder, has no stamp.
 
 ## Install
 
@@ -28,7 +28,7 @@ Claude Code:
 
 Or try it without installing: `claude --plugin-dir /path/to/logicstack`.
 
-Cursor, Grok and other harnesses: keep the whole logicstack folder in one place and link its `skills/` into the folder your harness reads (or run `python tools/install_harness.py`). Every skill runs the engine in `tools/` and reads `specs/` two folders above itself, so a skill moved out of the folder cannot find them. See [docs/harness.md](docs/harness.md). Purpose confirmation needs a person channel: the card-answer hook (Claude AskUserQuestion / Grok AskQuestion), the prompt-confirm hook on the person's next chat label, interactive `confirm-purpose`, or unattended `adopt-purpose` from an approved work definition. A non-interactive agent command cannot confirm a purpose.
+Grok Build, Grok and other harnesses: keep the whole logicstack folder in one place and link its `skills/` into the folder your harness reads (or run `python tools/install_harness.py`). Every skill runs the engine in `tools/` and reads `specs/` two folders above itself, so a skill moved out of the folder cannot find them. See [docs/harness.md](docs/harness.md). Purpose confirmation needs a person channel: the card-answer hook (Claude AskUserQuestion / Grok AskQuestion), the prompt-confirm hook on the person's next chat label, interactive `confirm-purpose`, or unattended `adopt-purpose` from an approved work definition. A non-interactive agent command cannot confirm a purpose. On disk, Grok Build still uses `~/.cursor/` paths and `cursor_version` hook fields; those names stay for compatibility.
 
 Requires Python 3.9 or later on the PATH as `python3`, `python` or `py -3`. No packages. On Windows the hooks run under Git Bash, so install Git for Windows.
 
